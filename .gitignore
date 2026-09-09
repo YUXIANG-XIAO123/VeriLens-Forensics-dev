@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+.pytest_tmp/
+
+# 模型权重（一律不入库）
+*.pth
+*.pt
+*.onnx
+*.safetensors
+
+# 运行产物与数据
+outputs/
+data/*
+!data/.gitkeep
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store

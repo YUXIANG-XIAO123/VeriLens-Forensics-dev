@@ -1,0 +1,7 @@
+# VeriLens · 明鉴 — Gear 1 基础依赖（CPU 可跑，不含训练框架）
+flask>=3.0
+opencv-python>=4.8
+pillow>=10.0
+numpy>=1.24
+reportlab>=4.0
+pytest>=7.0

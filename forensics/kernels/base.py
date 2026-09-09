@@ -1,0 +1,67 @@
+"""内核适配层：统一的"检测内核"插槽（契约 v1 §2-§3）。
+
+设计要点：
+- 三个内核（teacher_dfstunet / open_vmunet / traditional）实现同一抽象接口
+- 上层（编排/融合/前端）只依赖 get_provider / analyze 的统一返回 dict
+- 任何内核失败都返回 status="failed" + 中文 message，绝不抛异常（Fail Gracefully）
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Optional
+
+_REGISTRY: dict[str, type["KernelAdapter"]] = {}
+_PRIORITY = ("teacher_dfstunet", "open_vmunet", "traditional")
+
+
+class KernelAdapter(ABC):
+    """定位内核统一适配接口。实现类必须设置 provider 与 label。"""
+
+    provider: str = "base"
+    label: str = ""
+
+    @abstractmethod
+    def available(self) -> bool:
+        """检查权重/依赖是否就绪（启动时调用，供前端展示可用内核）。"""
+
+    @abstractmethod
+    def analyze(self, image_path: str) -> dict:
+        """返回统一 schema dict：
+        {provider, status: ok|degraded|failed, message, score(0-100)|None,
+         mask_path|None, heatmap_path|None, overlay_path|None,
+         type_hint|None, elapsed_ms, meta}
+        内部捕获所有异常，失败时 status="failed" + 中文 message。
+        """
+
+
+def register(cls: type["KernelAdapter"]) -> type["KernelAdapter"]:
+    """注册内核类（provider 属性作为键）。"""
+    _REGISTRY[cls.provider] = cls
+    return cls
+
+
+def get_provider(name: Optional[str] = None) -> Optional[KernelAdapter]:
+    """按名取内核；name 为 None 时按优先级取第一个 available 的内核，
+    兜底返回 traditional（始终可用）。"""
+    if name:
+        cls = _REGISTRY.get(name)
+        return cls() if cls else None
+    for key in _PRIORITY:
+        cls = _REGISTRY.get(key)
+        if cls:
+            inst = cls()
+            if inst.available():
+                return inst
+    cls = _REGISTRY.get("traditional")
+    return cls() if cls else None
+
+
+def list_providers() -> list[dict]:
+    """[{provider, label, available}]，供前端内核选择与状态展示。"""
+    out = []
+    for key in _PRIORITY:
+        cls = _REGISTRY.get(key)
+        if cls:
+            inst = cls()
+            out.append({"provider": key, "label": cls.label, "available": inst.available()})
+    return out
