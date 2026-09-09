@@ -1,6 +1,7 @@
 # Development Handbook v1（新人上手指南）
 
-> 2026-09-09 ｜ 面向：周子健、庾杨发（第一次参与这类项目的队友）
+> 版本：v2（2026-09-10 增补） ｜ 面向：周子健、庾杨发、周健豪（第一次参与这类项目的队友）
+> v2 变更：新增附录 A · PyCharm 用户指引（含「必须 clone 不要 git init」真实教训）
 > 配套《项目执行计划_Gear1主线_v1》与《GitHub框架与团队分工》
 > 原则：**先跑起来，再求理解**。遇到卡点 15 分钟解决不了就问，不要硬扛。
 
@@ -55,7 +56,7 @@ python -c "import flask, cv2, numpy, PIL, reportlab; print('OK')"
 
 ## 3. 仓库与分支（Git 从零速成）
 
-**概念一句话**：Git 是"存档 + 平行世界"工具。`commit`=存档，`branch`=平行世界，`PR`=申请把你的平行世界合并回去（Owner Review 后才合）。
+**概念一句话**：Git 是"存档 + 平行世界"工具。`commit`=存档，`branch`=平行世界，`PR`=申请把你的平行世界合并回去（队长 review 后才合）。
 
 **日常四连（每天重复）**：
 
@@ -68,14 +69,14 @@ git commit -m "模块: 做了什么"  # ④ 存档（写清楚！）
 git push origin feature/你的活  # ⑤ 推到 GitHub
 ```
 
-**提交信息格式**（重要，Owner Review 靠它）：
+**提交信息格式**（重要，队长 review 靠它）：
 
 ```
 后端: 新增上传文件 SHA256 记录
 取证: 修复 ELA 热力图在灰度图上的报错
 ```
 
-**完成一个功能后 → 发起 PR**：GitHub 网页上点 Compare & pull request → 标题写功能名 → 描述写"做了什么 + 怎么验证"→ 等Owner Review。**项目负责人 merge 前不要自己合。**
+**完成一个功能后 → 发起 PR**：GitHub 网页上点 Compare & pull request → 标题写功能名 → 描述写"做了什么 + 怎么验证"→ 等队长 review。**队长 merge 前不要自己合。**
 
 **常见坑**
 
@@ -114,7 +115,7 @@ git push origin feature/你的活  # ⑤ 推到 GitHub
 
 ---
 
-## 6. 你的第一个任务（项目负责人确认分工后开始）
+## 6. 你的第一个任务（队长确认分工后开始）
 
 **周子健（后端）**：跑通最小闭环——写一个上传接口，接收图片 → 计算 SHA256 → 保存到 `uploads/` → 返回"文件名+哈希"给前端。（验收：浏览器上传一张图能看到哈希）
 
@@ -126,17 +127,82 @@ git push origin feature/你的活  # ⑤ 推到 GitHub
 
 1. 看报错第一行（红色字里找"哪行代码"）
 2. 复制报错 → 在群里发 → **附上：你执行了什么命令 / 期望结果 / 实际结果**
-3. 15 分钟没头绪 → 直接问项目负责人，别不好意思（这是比赛项目，时间宝贵）
+3. 15 分钟没头绪 → 直接问队长，别不好意思（这是比赛项目，时间宝贵）
 4. 本手册没写到的 → 看 `docs/architecture/` 或问
 
 ---
 
 ## 8. 学习资源（按需看，别焦虑）
 
-- 本地 demo（团队自己的代码，最贴合本项目）：`examples/reference-demos/`（团队早期原理讲解型 demo）
-- 概念速查：ELA（误差级别分析）、噪声不一致取证、JPEG 重压缩痕迹——项目负责人答辩时都会讲，先会用再懂原理
-- 遇到 Python/Flask 语法问题：直接搜索引擎/问项目负责人，别啃大部头书
+- 本地 demo（团队自己的代码，最贴合本项目）：`篡改vsAI检测评估_20260905/demo/` 五个脚本从易到难
+- 概念速查：ELA（误差级别分析）、噪声不一致取证、JPEG 重压缩痕迹——队长答辩时都会讲，先会用再懂原理
+- 遇到 Python/Flask 语法问题：直接搜索引擎/问队长，别啃大部头书
 
 ---
 
 > **记住**：这个项目 3 个月后要上台给评委演示。你现在写的每一行能跑的代码，都是到时候的底气。加油 ✌️
+
+
+---
+
+## 附录 A · PyCharm 用户指引（针对用 PyCharm 的队友）
+
+### A.0 先看一个真实教训（2026-09-10，重要）
+
+有成员第一次拿代码时**没有 clone 团队仓库**，而是用 PyCharm 新建了空项目 + `git init` 从零写，最后把代码推到了 `master` 分支——结果他的代码和团队 `main` 完全脱节（两套不相干的历史），还要返工整合。
+
+**记住三条铁律：**
+1. 仓库里**已有全部代码**，你的第一步永远是 **CLONE（复制团队代码）**；
+2. ❌ **永远不要 File → New Project 空建** 来写团队项目；
+3. ❌ **永远不要 `git init`**——我们不是从零开始的项目。
+
+### A.1 第一次拿代码（Clone）
+
+1. 打开 PyCharm → 欢迎页点 **Get from VCS**（或 File → New → Project from Version Control）
+2. Version control 选 **Git**；URL 填：`https://github.com/YUXIANG-XIAO123/VeriLens-Forensics.git`
+3. 目录选你找得到的位置 → **Clone** → 等待下载
+4. 若提示登录：用户名 = 你的 GitHub 用户名；密码 = **Personal Access Token**（生成方法见 A.7）
+5. 完成后项目自动打开（能看到 README.md、app/、docs/、forensics/ 等——说明拿对了）
+
+### A.2 配置 Python 环境（PyCharm 内）
+
+1. File → Settings → Project → Python Interpreter → Add Interpreter → **Virtualenv Environment → New** → 确定
+2. 打开 PyCharm 底部 **Terminal**，粘贴执行：
+```
+venv\Scriptsctivate
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple flask opencv-python pillow numpy reportlab pytest
+```
+3. 验证：`python -c "import flask, cv2, numpy, PIL, reportlab; print('OK')"` → 看到 OK
+
+### A.3 分支（别直接在 main 上写）
+
+- PyCharm **右下角**显示当前分支（如 main）→ 点击 → **New Branch** → 输入 `feature/你的任务名`（如 `feature/demo-cases`）→ Create
+- 切换分支：点右下角分支名 → 选其他分支
+- 每天开工先 **Update Project**（Ctrl+T）拉最新团队代码
+
+### A.4 提交（commit）
+
+1. 改完代码 → 右上角绿色对勾 **Commit**（或 Ctrl+K）
+2. 勾选要提交的文件 ⚠️ **不要勾 `.idea/` 和 `venv/`**（本机配置/环境，仓库 .gitignore 已忽略；若出现在列表里说明被误跟踪，见 A.6）
+3. 写提交说明：`模块: 做了什么`（如 `feat(cases): make_cases 拼接功能第一版`）
+4. 点 **Commit**（仅本地存档）或 **Commit and Push**（存档并推送）
+
+### A.5 推送 + 发 PR（Pull Request）
+
+1. 推送：**Ctrl+Shift+K** → Push
+2. 发 PR：浏览器打开仓库页面 `https://github.com/YUXIANG-XIAO123/VeriLens-Forensics` → 若你刚推送过会出现黄色横幅 **Compare & pull request** → 点它 → 按模板填「改了什么 / 怎么自测」→ Create pull request
+3. 等队长 review；有修改意见在 PR 评论区改完再推送（自动更新 PR）
+
+### A.6 出错了怎么办（常见自救）
+
+| 情况 | 处理 |
+|---|---|
+| 不小心提交了 `.idea/` | 本地文件别删，只取消跟踪：`git rm -r --cached .idea` → commit |
+| 推错到 master 分支 | **停下别继续推**，群里问队长（保留现场，队长教你合并/转移） |
+| 提交信息写错 | `git commit --amend -m "正确说明"`（仅限还没 push 时） |
+| 改了文件想放弃 | PyCharm 右键文件 → Git → Rollback（谨慎用，会丢改动） |
+
+### A.7 Personal Access Token（clone/push 登录用）
+
+GitHub 网页 → 右上头像 → **Settings** → **Developer settings** → **Personal access tokens** → Tokens(classic) → **Generate new token** → 勾 `repo` → Generate → **复制保存**（只显示一次）→ 登录时当密码粘贴。
+不会操作 → 私聊队长，视频带一遍。
