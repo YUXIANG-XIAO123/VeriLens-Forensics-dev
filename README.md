@@ -34,7 +34,7 @@
 | Project Lead & Architect | 肖宇翔 |
 | Backend & Inference Engineer | 周子健 |
 | Forensics & Frontend Engineer | 庾杨发 |
-| 竞赛顾问（不碰代码） | 周健豪 |
+| 竞赛顾问 & 测试/演示工程 | 周健豪 |
 
 ## 项目结构
 
