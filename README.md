@@ -56,6 +56,14 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
 
 - 分支：`main`（可演示，受保护）← `dev`（集成）← `feature/*`
 - 文档与开发细则见 `docs/`（handbook 先读）
+- 发 PR 前套用 `.github/PULL_REQUEST_TEMPLATE.md` 模板
+
+## 第一次贡献（新人从这里开始）
+
+1. 读 `docs/development-handbook.md`（环境搭建 + Git 流程，约 30 分钟）
+2. 认领 `Issues` 里 Assignee 是自己的任务（按 Issue 内"一步步"执行）
+3. 开分支 → 写代码 → 提交 → 发 **Pull Request** → 等 review
+4. 卡住 15 分钟没头绪 → 群/评论区提问，附报错截图
 
 ## 里程碑（Gear 1）
 
