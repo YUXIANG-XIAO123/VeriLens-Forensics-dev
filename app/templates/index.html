@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriLens Forensics - 图片上传入口</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+            padding: 48px;
+            width: 520px;
+            max-width: 90vw;
+        }
+        h1 { font-size: 22px; color: #1a1a1a; margin-bottom: 8px; }
+        .subtitle { color: #888; font-size: 14px; margin-bottom: 32px; }
+        .drop-zone {
+            border: 2px dashed #c0c4cc;
+            border-radius: 8px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #409eff;
+            background: #ecf5ff;
+        }
+        .drop-zone p { color: #606266; font-size: 14px; }
+        .drop-zone .icon { font-size: 48px; margin-bottom: 12px; }
+        #fileInput { display: none; }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #337ecc; }
+        .btn:disabled { background: #a0cfff; cursor: not-allowed; }
+        .result {
+            margin-top: 24px;
+            padding: 16px;
+            background: #f5f7fa;
+            border-radius: 8px;
+            display: none;
+        }
+        .result.show { display: block; }
+        .result .row { display: flex; margin-bottom: 8px; }
+        .result .label { color: #909399; width: 100px; font-size: 14px; flex-shrink: 0; }
+        .result .value { color: #303030; font-size: 14px; word-break: break-all; font-family: "Consolas", monospace; }
+        .error {
+            margin-top: 16px;
+            padding: 12px 16px;
+            background: #fef0f0;
+            color: #f56c6c;
+            border-radius: 6px;
+            font-size: 14px;
+            display: none;
+        }
+        .error.show { display: block; }
+        .file-info { margin-top: 12px; color: #606266; font-size: 13px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>VeriLens Forensics</h1>
+        <p class="subtitle">上传截图，系统将计算文件的 SHA256 指纹并存储</p>
+
+        <form id="uploadForm">
+            <div class="drop-zone" id="dropZone">
+                <div class="icon">📷</div>
+                <p>点击选择文件或将图片拖拽到此处</p>
+                <p style="font-size: 12px; color: #c0c4cc; margin-top: 8px;">支持 PNG / JPG / BMP / WEBP / TIFF / GIF，最大 20MB</p>
+                <input type="file" id="fileInput" name="file" accept="image/*">
+            </div>
+            <div class="file-info" id="fileInfo"></div>
+            <button type="submit" class="btn" id="submitBtn" disabled>上传并计算指纹</button>
+        </form>
+
+        <div class="error" id="errorBox"></div>
+        <div class="result" id="resultBox">
+            <div class="row">
+                <span class="label">文件名：</span>
+                <span class="value" id="rFilename">-</span>
+            </div>
+            <div class="row">
+                <span class="label">SHA256：</span>
+                <span class="value" id="rSha256">-</span>
+            </div>
+            <div class="row">
+                <span class="label">大小：</span>
+                <span class="value" id="rSize">-</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById("dropZone");
+        const fileInput = document.getElementById("fileInput");
+        const fileInfo = document.getElementById("fileInfo");
+        const submitBtn = document.getElementById("submitBtn");
+        const form = document.getElementById("uploadForm");
+        const errorBox = document.getElementById("errorBox");
+        const resultBox = document.getElementById("resultBox");
+
+        dropZone.addEventListener("click", () => fileInput.click());
+
+        dropZone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropZone.classList.add("dragover");
+        });
+        dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+        dropZone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropZone.classList.remove("dragover");
+            if (e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                showFileInfo();
+            }
+        });
+
+        fileInput.addEventListener("change", showFileInfo);
+
+        function showFileInfo() {
+            const file = fileInput.files[0];
+            if (file) {
+                fileInfo.textContent = `已选择: ${file.name} (${formatSize(file.size)})`;
+                submitBtn.disabled = false;
+            }
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + " B";
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+            return (bytes / 1048576).toFixed(1) + " MB";
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "正在上传...";
+            errorBox.classList.remove("show");
+            resultBox.classList.remove("show");
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            try {
+                const resp = await fetch("/api/upload", { method: "POST", body: formData });
+                const data = await resp.json();
+                if (resp.ok) {
+                    const d = data.data;
+                    document.getElementById("rFilename").textContent = d.original_name || d.filename;
+                    document.getElementById("rSha256").textContent = d.sha256;
+                    document.getElementById("rSize").textContent = formatSize(d.size);
+                    resultBox.classList.add("show");
+                } else {
+                    errorBox.textContent = data.message || "上传失败";
+                    errorBox.classList.add("show");
+                }
+            } catch (err) {
+                errorBox.textContent = "网络错误：" + err.message;
+                errorBox.classList.add("show");
+            }
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = "上传并计算指纹";
+        });
+    </script>
+</body>
+</html>
