@@ -26,7 +26,12 @@ def create_app() -> Flask:
         return jsonify({
             "service": "VeriLens · 明鉴",
             "status": "running",
-            "api": ["POST /api/upload (multipart: file)"],
+            "api": [
+                "POST /api/upload (multipart: file, case_id?)",
+                "POST /api/cases (case_id, label?)",
+                "GET  /api/cases",
+                "GET  /api/cases/<case_id>",
+            ],
         })
 
     return app

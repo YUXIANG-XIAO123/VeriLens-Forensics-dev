@@ -13,14 +13,15 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 24px;
         }
         .container {
             background: #fff;
             border-radius: 12px;
             box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
             padding: 48px;
-            width: 520px;
-            max-width: 90vw;
+            width: 560px;
+            max-width: 92vw;
         }
         h1 { font-size: 22px; color: #1a1a1a; margin-bottom: 8px; }
         .subtitle { color: #888; font-size: 14px; margin-bottom: 32px; }
@@ -54,6 +55,16 @@
         }
         .btn:hover { background: #337ecc; }
         .btn:disabled { background: #a0cfff; cursor: not-allowed; }
+        .field { margin-top: 16px; }
+        .field-label { display: block; color: #606266; font-size: 13px; margin-bottom: 6px; }
+        .field input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .field input:focus { border-color: #409eff; outline: none; }
         .result {
             margin-top: 24px;
             padding: 16px;
@@ -76,21 +87,65 @@
         }
         .error.show { display: block; }
         .file-info { margin-top: 12px; color: #606266; font-size: 13px; }
+
+        .cases { margin-top: 32px; border-top: 1px solid #ebeef5; padding-top: 20px; }
+        .cases-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .cases-header h2 { font-size: 16px; color: #1a1a1a; }
+        .btn-mini {
+            padding: 6px 14px;
+            background: #fff;
+            border: 1px solid #409eff;
+            color: #409eff;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .btn-mini:hover { background: #ecf5ff; }
+        .case-list { list-style: none; }
+        .case-item {
+            padding: 10px 12px;
+            border: 1px solid #ebeef5;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.15s;
+        }
+        .case-item:hover { background: #f5f7fa; }
+        .case-item .cid { color: #303030; font-size: 14px; }
+        .case-item .meta { color: #909399; font-size: 12px; }
+        .case-detail { margin-top: 12px; }
+        .case-detail h3 { font-size: 14px; color: #303030; margin-bottom: 8px; }
+        .case-detail ul { list-style: none; }
+        .case-detail li {
+            font-size: 13px;
+            color: #606266;
+            padding: 6px 0;
+            border-bottom: 1px dashed #ebeef5;
+            font-family: "Consolas", monospace;
+        }
+        .empty { color: #c0c4cc; font-size: 13px; padding: 8px 0; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>VeriLens Forensics</h1>
-        <p class="subtitle">上传截图，系统将计算文件的 SHA256 指纹并存储</p>
+        <p class="subtitle">上传截图，系统将计算文件的 SHA256 指纹并归入案例</p>
 
         <form id="uploadForm">
             <div class="drop-zone" id="dropZone">
                 <div class="icon">📷</div>
                 <p>点击选择文件或将图片拖拽到此处</p>
-                <p style="font-size: 12px; color: #c0c4cc; margin-top: 8px;">支持 PNG / JPG / BMP / WEBP / TIFF / GIF，最大 20MB</p>
+                <p style="font-size: 12px; color: #c0c4cc; margin-top: 8px;">支持 PNG / JPG / BMP / WEBP，最大 20MB</p>
                 <input type="file" id="fileInput" name="file" accept="image/*">
             </div>
             <div class="file-info" id="fileInfo"></div>
+            <div class="field">
+                <label class="field-label" for="caseInput">案例编号（可选，默认 default）</label>
+                <input type="text" id="caseInput" name="case_id" placeholder="如 case-2026-0001" maxlength="64">
+            </div>
             <button type="submit" class="btn" id="submitBtn" disabled>上传并计算指纹</button>
         </form>
 
@@ -101,6 +156,10 @@
                 <span class="value" id="rFilename">-</span>
             </div>
             <div class="row">
+                <span class="label">案例：</span>
+                <span class="value" id="rCase">-</span>
+            </div>
+            <div class="row">
                 <span class="label">SHA256：</span>
                 <span class="value" id="rSha256">-</span>
             </div>
@@ -108,6 +167,15 @@
                 <span class="label">大小：</span>
                 <span class="value" id="rSize">-</span>
             </div>
+        </div>
+
+        <div class="cases">
+            <div class="cases-header">
+                <h2>案例列表</h2>
+                <button type="button" class="btn-mini" id="refreshCases">刷新</button>
+            </div>
+            <ul class="case-list" id="caseList"></ul>
+            <div class="case-detail" id="caseDetail"></div>
         </div>
     </div>
 
@@ -119,6 +187,9 @@
         const form = document.getElementById("uploadForm");
         const errorBox = document.getElementById("errorBox");
         const resultBox = document.getElementById("resultBox");
+        const caseInput = document.getElementById("caseInput");
+        const caseList = document.getElementById("caseList");
+        const caseDetail = document.getElementById("caseDetail");
 
         dropZone.addEventListener("click", () => fileInput.click());
 
@@ -164,16 +235,21 @@
 
             const formData = new FormData();
             formData.append("file", file);
+            if (caseInput.value.trim()) {
+                formData.append("case_id", caseInput.value.trim());
+            }
 
             try {
                 const resp = await fetch("/api/upload", { method: "POST", body: formData });
                 const data = await resp.json();
-                if (resp.ok) {
+                if (resp.ok && data.success) {
                     const d = data.data;
                     document.getElementById("rFilename").textContent = d.original_name || d.filename;
+                    document.getElementById("rCase").textContent = d.case_id;
                     document.getElementById("rSha256").textContent = d.sha256;
                     document.getElementById("rSize").textContent = formatSize(d.size);
                     resultBox.classList.add("show");
+                    loadCases();
                 } else {
                     errorBox.textContent = data.message || "上传失败";
                     errorBox.classList.add("show");
@@ -186,6 +262,57 @@
             submitBtn.disabled = false;
             submitBtn.textContent = "上传并计算指纹";
         });
+
+        async function loadCases() {
+            try {
+                const resp = await fetch("/api/cases");
+                const data = await resp.json();
+                caseList.innerHTML = "";
+                const cases = (data.data && data.data.cases) || [];
+                if (cases.length === 0) {
+                    caseList.innerHTML = '<li class="empty">暂无案例，上传时填写案例编号即可自动创建</li>';
+                    return;
+                }
+                cases.forEach((c) => {
+                    const li = document.createElement("li");
+                    li.className = "case-item";
+                    const label = c.label ? `（${c.label}）` : "";
+                    li.innerHTML = `<span class="cid">${c.case_id}${label}</span><span class="meta">${c.file_count} 个文件</span>`;
+                    li.addEventListener("click", () => showCaseDetail(c.case_id));
+                    caseList.appendChild(li);
+                });
+            } catch (err) {
+                caseList.innerHTML = '<li class="empty">案例列表加载失败</li>';
+            }
+        }
+
+        async function showCaseDetail(caseId) {
+            try {
+                const resp = await fetch("/api/cases/" + encodeURIComponent(caseId));
+                const data = await resp.json();
+                if (!data.success) {
+                    caseDetail.innerHTML = `<h3>案例 ${caseId}</h3><p class="empty">${data.message}</p>`;
+                    return;
+                }
+                const d = data.data;
+                let html = `<h3>案例 ${d.case_id} ${d.label ? "（" + d.label + "）" : ""}</h3>`;
+                if (d.files && d.files.length > 0) {
+                    html += "<ul>";
+                    d.files.forEach((f) => {
+                        html += `<li>${f.filename} · ${formatSize(f.size)}</li>`;
+                    });
+                    html += "</ul>";
+                } else {
+                    html += '<p class="empty">该案例暂无存证文件</p>';
+                }
+                caseDetail.innerHTML = html;
+            } catch (err) {
+                caseDetail.innerHTML = '<p class="empty">案例详情加载失败</p>';
+            }
+        }
+
+        document.getElementById("refreshCases").addEventListener("click", loadCases);
+        loadCases();
     </script>
 </body>
 </html>

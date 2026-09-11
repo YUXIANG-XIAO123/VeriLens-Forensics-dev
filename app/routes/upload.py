@@ -1,17 +1,30 @@
-"""上传存证路由（#3 初版）。
+"""上传存证与案例管理路由（#3）。
 
-接口：POST /api/upload
-请求：multipart/form-data，字段名 file（图片文件）
-成功：{"success": true, "data": {filename, original_name, sha256, size, saved_path}}
-失败：{"success": false, "message": "中文原因"}（HTTP 400）
+接口：
+    POST /api/upload           上传图片（multipart: file，可选 case_id）
+    POST /api/cases            创建案例（JSON/form: case_id, label?）
+    GET  /api/cases            案例列表
+    GET  /api/cases/<case_id>  案例详情（含存证文件列表）
+
+统一返回结构：
+    成功：{"success": true, "data": {...}}
+    失败：{"success": false, "message": "中文原因"}
 """
 from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
-from ..services.storage import handle_upload
+from ..services.storage import create_case, get_case, handle_upload, list_cases
 
 upload_bp = Blueprint("upload", __name__)
+
+
+def _payload() -> dict:
+    """取 JSON 或表单数据（统一按 dict 读取）。"""
+    data = request.get_json(silent=True)
+    if isinstance(data, dict):
+        return data
+    return request.form.to_dict()
 
 
 @upload_bp.post("/api/upload")
@@ -19,7 +32,33 @@ def api_upload():
     f = request.files.get("file")
     if f is None or not f.filename:
         return jsonify({"success": False, "message": "请选择需要上传的图片文件（multipart 字段名：file）"}), 400
-    result = handle_upload(f.read(), f.filename)
+    case_id = request.form.get("case_id", "default")
+    try:
+        result = handle_upload(f.read(), f.filename, case_id=case_id)
+    except Exception:  # 兜底，避免 500 暴露内部堆栈
+        return jsonify({"success": False, "message": "上传处理失败，请稍后重试"}), 500
     if not result["success"]:
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+@upload_bp.post("/api/cases")
+def api_create_case():
+    data = _payload()
+    case_id = data.get("case_id")
+    if not case_id:
+        return jsonify({"success": False, "message": "缺少 case_id 参数"}), 400
+    label = data.get("label", "")
+    return jsonify(create_case(case_id, label=label)), 201
+
+
+@upload_bp.get("/api/cases")
+def api_list_cases():
+    return jsonify(list_cases()), 200
+
+
+@upload_bp.get("/api/cases/<case_id>")
+def api_get_case(case_id: str):
+    result = get_case(case_id)
+    code = 200 if result["success"] else 404
+    return jsonify(result), code

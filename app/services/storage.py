@@ -1,11 +1,12 @@
-"""文件存证服务（#3 初版）：类型/大小校验、SHA256 计算、归档保存。
+"""文件存证服务（#3）：类型/大小校验、SHA256 计算、案例（case_id）归档与列表/详情。
 
 核心逻辑与 Flask 解耦（handle_upload 接收 bytes），便于 pytest 直接单测。
-TODO(#3)：案例（case_id）管理、文件重名策略、更多图片格式支持。
+案例即 `uploads/<case_id>/` 目录，元信息存于目录内 `case.json`。
 """
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +14,8 @@ ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 MAX_BYTES = 20 * 1024 * 1024  # 20MB（与 README/契约保持一致）
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_UPLOAD_DIR = PROJECT_ROOT / "uploads"
+META_NAME = "case.json"
+DEFAULT_CASE_ID = "default"
 
 
 def _safe_stem(name: str) -> str:
@@ -20,6 +23,97 @@ def _safe_stem(name: str) -> str:
     stem = Path(name).stem.strip()
     cleaned = "".join(ch for ch in stem if ch.isalnum() or ch in "_-.").strip(" ._")
     return cleaned or "upload"
+
+
+def sanitize_case_id(case_id: str) -> str:
+    """规范化 case_id：仅保留字母/数字/下划线/连字符，最长 64；空或非法回退 default。"""
+    if not isinstance(case_id, str):
+        return DEFAULT_CASE_ID
+    cleaned = "".join(ch for ch in case_id if ch.isalnum() or ch in "_-").strip("_-")
+    return (cleaned or DEFAULT_CASE_ID)[:64]
+
+
+def _resolve_upload_dir(upload_dir) -> Path:
+    return Path(upload_dir) if upload_dir is not None else DEFAULT_UPLOAD_DIR
+
+
+def _case_dir(upload_dir: Path, case_id: str) -> Path:
+    return upload_dir / sanitize_case_id(case_id)
+
+
+def _read_meta(case_dir: Path) -> dict:
+    mp = case_dir / META_NAME
+    if mp.exists():
+        try:
+            return json.loads(mp.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+    return {}
+
+
+def _write_meta(case_dir: Path, meta: dict) -> None:
+    (case_dir / META_NAME).write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def _list_files(case_dir: Path) -> list[dict]:
+    """列出案例目录下的存证文件（不含元信息），按文件名排序。"""
+    if not case_dir.is_dir():
+        return []
+    files = []
+    for p in sorted(case_dir.iterdir()):
+        if p.is_file() and p.name != META_NAME:
+            files.append({"filename": p.name, "size": p.stat().st_size})
+    return files
+
+
+def _case_summary(case_dir: Path, case_id: str) -> dict:
+    meta = _read_meta(case_dir)
+    return {
+        "case_id": case_id,
+        "label": meta.get("label", ""),
+        "created_at": meta.get("created_at", ""),
+        "file_count": len(_list_files(case_dir)),
+    }
+
+
+def create_case(case_id: str, label: str = "", upload_dir=None) -> dict:
+    """创建（或复用）一个案例目录并写入元信息。"""
+    upload_dir = _resolve_upload_dir(upload_dir)
+    cid = sanitize_case_id(case_id)
+    case_dir = _case_dir(upload_dir, cid)
+    case_dir.mkdir(parents=True, exist_ok=True)
+    meta = _read_meta(case_dir)
+    meta["case_id"] = cid
+    meta.setdefault("created_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    if label:
+        meta["label"] = label
+    _write_meta(case_dir, meta)
+    return {"success": True, "data": _case_summary(case_dir, cid)}
+
+
+def list_cases(upload_dir=None) -> dict:
+    """列出全部案例（含文件数）。"""
+    upload_dir = _resolve_upload_dir(upload_dir)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    cases = []
+    for d in sorted(upload_dir.iterdir()):
+        if d.is_dir():
+            cases.append(_case_summary(d, d.name))
+    return {"success": True, "data": {"cases": cases}}
+
+
+def get_case(case_id: str, upload_dir=None) -> dict:
+    """查看单个案例详情（含存证文件列表）。"""
+    upload_dir = _resolve_upload_dir(upload_dir)
+    cid = sanitize_case_id(case_id)
+    case_dir = _case_dir(upload_dir, cid)
+    if not case_dir.is_dir():
+        return {"success": False, "message": f"案例 {cid} 不存在"}
+    summary = _case_summary(case_dir, cid)
+    summary["files"] = _list_files(case_dir)
+    return {"success": True, "data": summary}
 
 
 def validate_file(filename: str, size: int) -> tuple[bool, str]:
@@ -31,7 +125,7 @@ def validate_file(filename: str, size: int) -> tuple[bool, str]:
     if size <= 0:
         return False, "文件内容为空"
     if size > MAX_BYTES:
-        return False, "文件超过 20MB 限制"
+        return False, f"文件过大（{size / 1024 / 1024:.1f}MB），超过 20MB 限制"
     return True, "ok"
 
 
@@ -40,33 +134,45 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def handle_upload(file_bytes: bytes, filename: str, upload_dir: Path | None = None) -> dict:
+def handle_upload(
+    file_bytes: bytes,
+    filename: str,
+    case_id: str = DEFAULT_CASE_ID,
+    upload_dir=None,
+) -> dict:
     """核心存证逻辑（与 Flask 解耦，便于单测）。
 
     参数：
         file_bytes: 上传文件的完整字节流
         filename:   原始文件名（用于后缀白名单与归档命名）
+        case_id:    目标案例 ID（目录不存在时自动创建；默认 default）
         upload_dir: 归档根目录（测试可注入 tmp_path；默认项目 uploads/）
 
     返回统一 dict：
-        success=True  → data={filename, original_name, sha256, size, saved_path}
+        success=True  → data={filename, original_name, sha256, size, case_id, saved_path}
         success=False → message=中文原因
     """
-    upload_dir = Path(upload_dir or DEFAULT_UPLOAD_DIR)
+    upload_dir = _resolve_upload_dir(upload_dir)
     ok, msg = validate_file(filename, len(file_bytes))
     if not ok:
         return {"success": False, "message": msg}
 
+    cid = sanitize_case_id(case_id)
     ext = Path(filename).suffix.lower()
     digest = sha256_bytes(file_bytes)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     saved_name = f"{_safe_stem(filename)}_{ts}_{digest[:8]}{ext}"
 
-    # 归档目录先按 case 分（初版固定 default，案例管理见 TODO）
-    dest_dir = upload_dir / "default"
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / saved_name
-    dest.write_bytes(file_bytes)
+    case_dir = _case_dir(upload_dir, cid)
+    case_dir.mkdir(parents=True, exist_ok=True)
+    if not (case_dir / META_NAME).exists():
+        create_case(cid, upload_dir=upload_dir)
+
+    dest = case_dir / saved_name
+    try:
+        dest.write_bytes(file_bytes)
+    except OSError:
+        return {"success": False, "message": "保存文件失败，请稍后重试"}
 
     return {
         "success": True,
@@ -75,6 +181,7 @@ def handle_upload(file_bytes: bytes, filename: str, upload_dir: Path | None = No
             "original_name": Path(filename).name,
             "sha256": digest,
             "size": len(file_bytes),
+            "case_id": cid,
             "saved_path": str(dest.relative_to(upload_dir)),
         },
     }

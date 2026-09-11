@@ -12,6 +12,7 @@ venv/
 *.safetensors
 
 # 运行产物与数据
+uploads/
 outputs/
 data/*
 !data/.gitkeep
