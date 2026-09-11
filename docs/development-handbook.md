@@ -217,7 +217,7 @@ GitHub 网页 → 右上头像 → **Settings** → **Developer settings** → *
 
 ### B.1 PR 正文建议结构
 
-- 关联：`Closes #<编号>`
+- 关联：`Refs #<编号>`（**不要用 `Closes`**——PR 合并会自动关闭 Issue，绕过验收；Issue 由 Owner 统一关闭）
 - 本版内容（`v_ — YYYY-MM-DD`）
 - 本次修正（基于 `<reviewer>` 对 `<commit>` 的意见）——迭代 PR 必填；首次提交可写「首次提交」
 - 变更清单（表格），状态分级严格：
