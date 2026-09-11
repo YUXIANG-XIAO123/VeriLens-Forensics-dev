@@ -1,7 +1,8 @@
 """传统取证内核（契约 v1 §4）：包装 forensics/traditional 引擎，始终可用。
 
-状态：骨架版 —— run_traditional 当前返回占位结果（见 forensics/traditional），
-由 Issue #4（庾杨发）实现真实四线索后自动生效。
+状态：可用 —— run_traditional 为真实四线索实现（ELA / 噪声 / JPEG-ghost / 边缘，
+Issue #4 已交付）；本内核无外部权重依赖，作为 Fail Gracefully 的兜底内核。
+降级透明：线索失败时透传 run_traditional 的 status / message（契约 §7.2）。
 """
 from __future__ import annotations
 
@@ -42,8 +43,8 @@ class TraditionalKernel(KernelAdapter):
                     f.write(buf.tobytes())
             return {
                 "provider": self.provider,
-                "status": "ok",
-                "message": "传统取证线索分析完成（骨架版，待 #4 接入真实算法）",
+                "status": trad.get("status", "ok"),
+                "message": trad.get("message", "传统取证线索分析完成"),
                 "score": float(trad["score"]),
                 "mask_path": str(p),
                 "heatmap_path": str(p),

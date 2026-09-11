@@ -1,14 +1,19 @@
 """传统取证线索包（契约 v1 §5 · 段1 保强度 / 段2 唯一聚合 §12）。
 
-进度（#4）：
-- analyze_ela     ✅ ELA 完整实现（段1 ÷255 保强度）
-- analyze_noise   ✅ NLMeans 残差局部 std（段1 ÷255 保强度）
-- analyze_ghost   ✅ 单质量重存误差（段1 ÷255 保强度）
-- analyze_edge    ✅ Sobel 梯度幅值（段1 ÷255 保强度）
+四线索：
+- analyze_ela     ELA 重存误差（段1 ÷255 保强度）
+- analyze_noise   NLMeans 残差局部 std（段1 ÷255 保强度）
+- analyze_ghost   单质量重存误差（段1 ÷255 保强度）
+- analyze_edge    Sobel 梯度幅值（段1 ÷255 保强度）
 
-段1 归一化：各线索直接 ÷255 clip 到 [0,1]，保留绝对强度差异（clean 全图响应
-天然低，tampered 局部异常天然高）。段2 聚合全系统唯一：score_from_map(S)
-（契约 §12.3，forensics/utils/scoring.py）。
+段1 归一化：各线索直接 ÷255 clip 到 [0,1]，保留绝对强度差异。
+段2 聚合：score_from_map(S)（契约 §12.3，v1.3：连通域过滤 + 面积相对归一）。
+
+v1.3 透明度修订（2026-09-11，代码评审处置）：
+- 线索异常不再静默：失败线索被记录，返回 status="degraded" 并把 message 透传
+  （契约 §7.2 降级透明不藏）；
+- 失败线索的权重按剩余权重重新归一，分数不被静默稀释；
+- 线索输出统一 resize（2D/3D 都处理），消除形状不匹配导致的整内核失败风险。
 """
 from __future__ import annotations
 
@@ -21,16 +26,22 @@ from ..utils import score_from_map
 import cv2
 import numpy as np
 
+# 四线索基础权重（未标定起点，阶段 B 标定后回写契约 §5.1）
+_W_BASE = {"ela": 0.30, "noise": 0.25, "ghost": 0.25, "edge": 0.20}
 
-def _run_or_zero(fn, image_path, ref_shape):
-    """安全执行线索函数；未实现/异常时返回与 ref 同尺寸零图。"""
+
+def _run_or_zero(fn, name: str, image_path: str, ref_shape, failed: list) -> np.ndarray:
+    """执行线索函数；失败时记录线索名并返回同尺寸零图（调用方需透传 degraded）。"""
     try:
         out = np.asarray(fn(image_path), dtype=np.float32)
-        if out.ndim == 2:
+        if out.ndim == 3:
+            out = out.max(axis=2)  # 3 通道 → 取最大响应，避免融合时形状不匹配
+        if out.shape != tuple(ref_shape):
             out = cv2.resize(out, (ref_shape[1], ref_shape[0]))
-        return out
-    except (NotImplementedError, Exception):
-        return np.zeros(ref_shape, dtype=np.float32)
+        return np.clip(out, 0.0, 1.0).astype(np.float32)
+    except Exception as exc:  # 记录并降级，不静默
+        failed.append(f"{name}({type(exc).__name__})")
+        return np.zeros(tuple(ref_shape), dtype=np.float32)
 
 
 def _count_regions(mask_bin: np.ndarray) -> int:
@@ -46,34 +57,47 @@ def run_traditional(image_path: str) -> dict:
     """汇总四线索，输出供内核包装与融合层消费（契约 §5）。
 
     段 1 · 归一化：四条线索各自 ÷255 clip 到 [0,1]（保强度）。
-    融合：S = 0.30·ela + 0.25·noise + 0.25·ghost + 0.20·edge
-          权重依据：ELA 对 JPEG 压缩历史最直接给最高权重；noise/ghost 对
-          设备/压缩历史各 0.25；edge 对抠图边界敏感但易误报给 0.20。
-          待阶段 B 标定后回写契约 §5.1。
+    融合：S = Σ w_i · clue_i（权重见 _W_BASE；线索失败时按剩余权重重新归一）
     段 2 · 唯一聚合：score_from_map(S)（契约 §12.3）。
 
     返回：
-        {"heatmap": np.ndarray(0-1), "maps": {ela/noise/ghost/edge: np.ndarray},
-         "score": float(0-100), "regions": int}
+        {"heatmap", "maps", "score", "regions", "status", "message"}
+        status ∈ {"ok", "degraded"}；degraded 时 message 说明失败线索。
     """
-    ela = analyze_ela(image_path)  # 必成功
+    ela = analyze_ela(image_path)  # 基准：ELA 必成功（失败直接抛出，由 provider 兜底）
     h, w = ela.shape
 
-    noise = _run_or_zero(analyze_noise, image_path, (h, w))
-    ghost = _run_or_zero(analyze_ghost, image_path, (h, w))
-    edge = _run_or_zero(analyze_edge, image_path, (h, w))
+    failed: list = []
+    maps_raw = {
+        "ela": ela,
+        "noise": _run_or_zero(analyze_noise, "noise", image_path, (h, w), failed),
+        "ghost": _run_or_zero(analyze_ghost, "ghost", image_path, (h, w), failed),
+        "edge": _run_or_zero(analyze_edge, "edge", image_path, (h, w), failed),
+    }
 
-    # 段 1 · 融合（契约 §12.2 + 段 2 前置）
-    raw = ela * 0.30 + noise * 0.25 + ghost * 0.25 + edge * 0.20
-    # 对数压缩：raw 动态范围极端（clean 全图 ≈ 0.003，tampered 局部可达 0.27，
-    # 超过 90×），直接传给 score_from_map 会被 sqrt(r) 压扁到 ≤6 分。
-    # 用 log(1 + k·x) 把动态范围压缩到 [0, ~1]，同时保留相对排序。
-    k = 600.0  # 经验系数：使 clean 全图 ≈0.05-0.3, tampered 尾部 ≈0.4-0.9
-    heatmap = np.clip(np.log1p(k * raw) / np.log1p(k * 1.0), 0.0, 1.0).astype(np.float32)
+    # 权重：失败线索剔除后按剩余权重归一（分数不被静默稀释）
+    weights = dict(_W_BASE)
+    for f in failed:
+        weights.pop(f.split("(")[0], None)
+    total_w = sum(weights.values()) or 1.0
+    weights = {k: v / total_w for k, v in weights.items()}
+
+    raw = np.zeros((h, w), dtype=np.float32)
+    for k, wt in weights.items():
+        raw += maps_raw[k] * wt
+
+    # 动态范围压缩：raw 极端（clean 全图 ≈0.003，tampered 局部 ≈0.27，>90×），
+    # 直接传 score_from_map 会被面积项压扁；log(1+k·x) 压缩同时保留相对排序。
+    k_log = 600.0
+    heatmap = np.clip(np.log1p(k_log * raw) / np.log1p(k_log * 1.0), 0.0, 1.0).astype(np.float32)
     regions = _count_regions((heatmap > 0.5).astype(np.uint8))
 
-    # 段 2 · 唯一聚合（契约 §12.3）——全系统必须复用，禁止自创公式
+    # 段 2 · 唯一聚合（契约 §12.3，v1.3）
     score = score_from_map(heatmap)
 
-    maps = {"ela": ela, "noise": noise, "ghost": ghost, "edge": edge}
-    return {"heatmap": heatmap, "maps": maps, "score": score, "regions": regions}
+    status = "degraded" if failed else "ok"
+    message = ("传统取证线索分析完成（ELA/噪声/JPEG-ghost/边缘）" if not failed
+               else f"部分线索失败（{', '.join(failed)}），已降级：剩余线索权重按比例重分配")
+
+    return {"heatmap": heatmap, "maps": maps_raw, "score": score, "regions": regions,
+            "status": status, "message": message}
