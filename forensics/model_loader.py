@@ -1,0 +1,106 @@
+"""深度内核模型加载与预处理（Issue #5）。
+
+职责：
+- 权重路径解析：环境变量 VMUNET_WEIGHT_PATH > forensics/config_local.py > 默认路径
+- 就绪探测：权重文件存在 且 torch 可导入（不实际加载模型）
+- 模型加载：VM-UNetV2（懒加载 torch 与 vendored 架构，缺依赖时给出中文说明）
+- 预处理：PIL 读图 → resize 256×256 → 归一化 → tensor
+- 推理：sigmoid 输出 → 0/1 掩码
+
+模型权重一律不入库（.gitignore 已拦 *.pth/*.pt）；架构代码见 kernels/vmunet/。
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import numpy as np
+
+MODEL_INPUT_SIZE = 256
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "vmunet_v2.pth"
+_ENV_WEIGHT = "VMUNET_WEIGHT_PATH"
+
+
+def get_weight_path() -> str:
+    """按优先级返回权重路径：环境变量 → config_local.py → 默认路径。"""
+    env = os.environ.get(_ENV_WEIGHT, "").strip()
+    if env:
+        return env
+    local = _local_config_weight()
+    if local:
+        return local
+    return str(_DEFAULT_WEIGHT)
+
+
+def _local_config_weight() -> str | None:
+    """读取本地配置（不入库）里的权重路径。"""
+    try:
+        from forensics import config_local  # type: ignore  # 本地配置，不入库
+
+        return getattr(config_local, "OPEN_WEIGHT_PATH", None)
+    except Exception:
+        return None
+
+
+def weight_file_exists() -> bool:
+    return Path(get_weight_path()).is_file()
+
+
+def torch_available() -> bool:
+    try:
+        import torch  # noqa: F401
+
+        return True
+    except Exception:
+        return False
+
+
+def is_ready() -> bool:
+    """深度内核是否可用（权重就绪 且 torch 可导入）。"""
+    return weight_file_exists() and torch_available()
+
+
+def load_model(weight_path: str | None = None):
+    """实例化 VM-UNetV2 并加载权重（懒加载；缺依赖抛异常，由上层兜底）。"""
+    import torch  # noqa: F401
+
+    from forensics.kernels.vmunet.vmunet_v2 import VMUNetV2
+
+    path = weight_path or get_weight_path()
+    if not Path(path).is_file():
+        raise FileNotFoundError(f"权重文件不存在：{path}")
+
+    model = VMUNetV2(
+        input_channels=3,
+        num_classes=1,
+        depths=[2, 2, 9, 2],
+        depths_decoder=[2, 2, 2, 1],
+        drop_path_rate=0.2,
+        deep_supervision=True,
+    )
+    state = torch.load(path, map_location="cpu")
+    # 兼容训练 checkpoint 的 {'model': ...} 与裸 state_dict
+    state = state.get("model", state)
+    model.load_state_dict(state, strict=False)
+    model.eval()
+    return model
+
+
+def preprocess(image_path: str):
+    """读图 → resize 256×256 → 归一化到 [0,1] → [1,3,256,256] tensor。"""
+    import torch
+    from PIL import Image
+
+    img = Image.open(image_path).convert("RGB").resize((MODEL_INPUT_SIZE, MODEL_INPUT_SIZE))
+    arr = np.asarray(img, dtype=np.float32) / 255.0
+    return torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0)
+
+
+def infer(model, tensor) -> np.ndarray:
+    """模型前向 → [256,256] 0/1 掩码（numpy）。"""
+    import torch
+
+    with torch.no_grad():
+        pred = model(tensor)  # [1,1,256,256] sigmoid
+    return (pred[0, 0].cpu().numpy() >= 0.5).astype(np.uint8)
