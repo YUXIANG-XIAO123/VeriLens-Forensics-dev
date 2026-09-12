@@ -5,6 +5,7 @@ from typing import Optional, Callable
 
 import torch
 import torch.nn as nn
+import numpy as np
 import torch.nn.functional as F
 import torch.utils.checkpoint as checkpoint
 from einops import rearrange, repeat
@@ -141,6 +142,125 @@ def flops_selective_scan_ref(B=1, L=256, D=768, N=16, with_D=True, with_Z=False,
         """
     
     return flops
+    
+class HFImageProcessor(nn.Module):
+    def __init__(self, span=30):
+        super(HFImageProcessor, self).__init__()
+        self.span = span
+    
+    def high_information(self, img):
+        span = int(self.span)
+        # 傅里叶变换
+        f = np.fft.fft2(img)
+        fshift = np.fft.fftshift(f)
+        
+        # 设置理想高通滤波器
+        rows, cols = img.shape[:2]
+        crow, ccol = int(rows / 2), int(cols / 2)
+        fshift[crow - span:crow + span, ccol - span:ccol + span] = 0
+        
+        # 傅里叶逆变换
+        ishift = np.fft.ifftshift(fshift)
+        iimg = np.fft.ifft2(ishift)
+        iimg = np.abs(iimg)
+        
+        return iimg
+
+    def img_hf(self, img):
+        device = img.device
+        # 确保输入是一个Tensor
+        img = img.detach().cpu().numpy().transpose(1, 2, 0)  # (C, H, W) -> (H, W, C)
+
+        # 分离RGB通道
+        r, g, b = img[:, :, 0], img[:, :, 1], img[:, :, 2]
+
+        # 对每个通道进行高频处理
+        r = self.high_information(r)
+        g = self.high_information(g)
+        b = self.high_information(b)
+        
+        # 合并通道
+        img = np.stack((r, g, b), axis=-1)
+        
+        # 将处理后的图像转换回Tensor
+        img = torch.from_numpy(img).float().permute(2, 0, 1).to(device)  # (H, W, C) -> Tensor -> (C, H, W)
+        return img
+
+    def forward(self, x):
+        # 直接调用 img_hf 进行图像高频处理
+        res = []
+        for xi in x:
+            res.append(self.img_hf(xi))
+        #x = self.img_hf(x)
+        
+        return torch.stack(res, dim=0)
+        
+        
+class HFImageProcessor_Gauss(nn.Module):
+    def __init__(self, span=30):
+        super().__init__()
+        self.span = span
+    
+    def high_information_gauss(self, img, D0=30):
+        
+        # 傅里叶变换
+        f = np.fft.fft2(img)
+        fshift = np.fft.fftshift(f)
+    
+        # 获取图像尺寸和中心坐标
+        rows, cols = img.shape
+        crow, ccol = rows // 2, cols // 2
+    
+        # 生成坐标网格，以图像中心为原点
+        u = np.arange(rows) - crow
+        v = np.arange(cols) - ccol
+        U, V = np.meshgrid(u, v, indexing='ij')
+        D = np.sqrt(U ** 2 + V ** 2)
+    
+        # 定义截止频率（这里使用 span 作为截止频率）
+        D0 = int(D0)
+    
+        # 生成高斯高通滤波器掩码：H(u,v) = 1 - exp(-D^2/(2*D0^2))
+        H = 1 - np.exp(-(D ** 2) / (2 * (D0 ** 2)))
+    
+        # 应用高斯高通滤波器
+        fshift_filtered = fshift * H
+    
+        # 傅里叶逆变换
+        ishift = np.fft.ifftshift(fshift_filtered)
+        iimg = np.fft.ifft2(ishift)
+        iimg = np.abs(iimg)
+    
+        return iimg
+
+    def img_hf(self, img):
+        device = img.device
+        # 确保输入是一个Tensor
+        img = img.detach().cpu().numpy().transpose(1, 2, 0)  # (C, H, W) -> (H, W, C)
+
+        # 分离RGB通道
+        r, g, b = img[:, :, 0], img[:, :, 1], img[:, :, 2]
+
+        # 对每个通道进行高频处理
+        r = self.high_information_gauss(r)
+        g = self.high_information_gauss(g)
+        b = self.high_information_gauss(b)
+        
+        # 合并通道
+        img = np.stack((r, g, b), axis=-1)
+        
+        # 将处理后的图像转换回Tensor
+        img = torch.from_numpy(img).float().permute(2, 0, 1).to(device)  # (H, W, C) -> Tensor -> (C, H, W)
+        return img
+
+    def forward(self, x):
+        # 直接调用 img_hf 进行图像高频处理
+        res = []
+        for xi in x:
+            res.append(self.img_hf(xi))
+        #x = self.img_hf(x)
+        
+        return torch.stack(res, dim=0)
 
 
 class PatchEmbed2D(nn.Module):
@@ -638,8 +758,16 @@ class VSSM(nn.Module):
         self.embed_dim = dims[0]
         self.num_features = dims[-1]
         self.dims = dims
+        
+        #设置高频滤波器
+        #self.hf_image_processor = HFImageProcessor()
+        self.hf_image_processor = HFImageProcessor_Gauss()
 
         self.patch_embed = PatchEmbed2D(patch_size=patch_size, in_chans=in_chans, embed_dim=self.embed_dim,
+            norm_layer=norm_layer if patch_norm else None)
+            
+        #高频分支用
+        self.hf_patch_embed = PatchEmbed2D(patch_size=patch_size, in_chans=in_chans, embed_dim=self.embed_dim,
             norm_layer=norm_layer if patch_norm else None)
 
         # WASTED absolute position embedding vit 里面有 ======================
@@ -650,12 +778,23 @@ class VSSM(nn.Module):
             self.patches_resolution = self.patch_embed.patches_resolution
             self.absolute_pos_embed = nn.Parameter(torch.zeros(1, *self.patches_resolution, self.embed_dim))
             trunc_normal_(self.absolute_pos_embed, std=.02)
+            
+            # 高频用
+            self.hf_absolute_pos_embed = nn.Parameter(torch.zeros(1, *self.patches_resolution, self.embed_dim))
+            trunc_normal_(self.hf_absolute_pos_embed, std=.02)
+            
         self.pos_drop = nn.Dropout(p=drop_rate)
+        
+        # 高频用
+        self.hf_pos_drop = nn.Dropout(p=drop_rate)
+        
         # 采用随机深度 drp rate
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]  # stochastic depth decay rule
         dpr_decoder = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths_decoder))][::-1]
 
         self.layers = nn.ModuleList()
+        # 高频用
+        self.hf_layers = nn.ModuleList()
         for i_layer in range(self.num_layers): # 4 层
             layer = VSSLayer(
                 dim=dims[i_layer],
@@ -668,8 +807,19 @@ class VSSM(nn.Module):
                 downsample=PatchMerging2D if (i_layer < self.num_layers - 1) else None,
                 use_checkpoint=use_checkpoint,
             )
+            hf_layer = VSSLayer(
+                dim=dims[i_layer],
+                depth=depths[i_layer],
+                d_state=math.ceil(dims[0] / 6) if d_state is None else d_state, 
+                drop=drop_rate, 
+                attn_drop=attn_drop_rate,
+                drop_path=dpr[sum(depths[:i_layer]):sum(depths[:i_layer + 1])],
+                norm_layer=norm_layer,
+                downsample=PatchMerging2D if (i_layer < self.num_layers - 1) else None,
+                use_checkpoint=use_checkpoint,
+            )
             self.layers.append(layer)
-
+            self.hf_layers.append(hf_layer)
         # self.layers_up = nn.ModuleList()
         # for i_layer in range(self.num_layers):
         #     layer = VSSLayer_up(
@@ -730,6 +880,18 @@ class VSSM(nn.Module):
             skip_list.append(x) # x [1, 96, 64, 64]
             x = layer(x) # x encoder 的最终输出
         return x, skip_list # x [1, 8, 8, 768] , len(skip_list) = 4 , skip_list[0] [1, 64, 64, 96]
+        
+    def hf_forward_features(self, x):
+        skip_list = []
+        x = self.hf_patch_embed(x)
+        if self.ape:
+            x = x + self.hf_absolute_pos_embed
+        x = self.hf_pos_drop(x)
+
+        for layer in self.hf_layers:
+            skip_list.append(x)
+            x = layer(x)
+        return x, skip_list
     
     def forward_features_up(self, x, skip_list):
         for inx, layer_up in enumerate(self.layers_up): # x [1, 8, 8, 768]
@@ -764,7 +926,13 @@ class VSSM(nn.Module):
         return x
     # modified by sim  to sdi module
     def forward(self, x):
-        x, skip_list = self.forward_features(x)  # skip_list[0] [2, 64, 64, 96]   [3]  [2, 8, 8, 768]        
+        hf = self.hf_image_processor(x)
+        x, skip_list = self.forward_features(x)  # skip_list[0] [2, 64, 64, 96]   [3]  [2, 8, 8, 768]
+        hf_x, hf_skip_list = self.hf_forward_features(hf)
+        
+        for i in range(len(skip_list)):
+            skip_list[i] = skip_list[i] + hf_skip_list[i]
+      
         return skip_list[0], skip_list[1], skip_list[2], skip_list[3]
 
 
