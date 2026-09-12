@@ -17,6 +17,9 @@ from pathlib import Path
 import numpy as np
 
 MODEL_INPUT_SIZE = 256
+# 与服务端 config_deep_model.py 的 vmunetv2 预处理保持一致（legacy_minmax）
+PREPROCESS_MEAN = 148.429
+PREPROCESS_STD = 25.748
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "vmunet_v2.pth"
 _ENV_WEIGHT = "VMUNET_WEIGHT_PATH"
@@ -88,12 +91,17 @@ def load_model(weight_path: str | None = None):
 
 
 def preprocess(image_path: str):
-    """读图 → resize 256×256 → 归一化到 [0,1] → [1,3,256,256] tensor。"""
+    """读图 → resize 256×256 → legacy_minmax 归一化 → [1,3,256,256] tensor。
+
+    与服务端一致的预处理：(img - mean) / std，再 min-max 归一到 [0,255]。
+    """
     import torch
     from PIL import Image
 
     img = Image.open(image_path).convert("RGB").resize((MODEL_INPUT_SIZE, MODEL_INPUT_SIZE))
-    arr = np.asarray(img, dtype=np.float32) / 255.0
+    arr = np.asarray(img, dtype=np.float32)
+    arr = (arr - PREPROCESS_MEAN) / PREPROCESS_STD
+    arr = (arr - arr.min()) / (arr.max() - arr.min() + 1e-8) * 255.0
     return torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0)
 
 
