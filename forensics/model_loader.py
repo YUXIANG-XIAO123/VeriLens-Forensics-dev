@@ -24,6 +24,15 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "vmunet_v2.pth"
 _ENV_WEIGHT = "VMUNET_WEIGHT_PATH"
 
+# key 匹配阈值（与服务端 config_deep_model.py 的 min_key_match_ratio 一致）
+MIN_KEY_MATCH_RATIO = 0.85
+_PTFLOP_KEY_MARKERS = ("total_ops", "total_params")
+
+
+def _filter_checkpoint_keys(state: dict) -> dict:
+    """过滤训练时 ptflops 误存的元数据键（*.total_ops / *.total_params）。"""
+    return {k: v for k, v in state.items() if not any(m in k for m in _PTFLOP_KEY_MARKERS)}
+
 
 def get_weight_path() -> str:
     """按优先级返回权重路径：环境变量 → config_local.py → 默认路径。"""
@@ -65,7 +74,12 @@ def is_ready() -> bool:
 
 
 def load_model(weight_path: str | None = None):
-    """实例化 VM-UNetV2 并加载权重（懒加载；缺依赖抛异常，由上层兜底）。"""
+    """实例化 VM-UNetV2 并加载权重（懒加载；缺依赖抛异常，由上层兜底）。
+
+    返回 (model, load_info)。load_info 记录 key 匹配情况：
+    {missing_count, unexpected_count, missing_keys(样本), unexpected_keys(样本), matched_ratio}
+    matched_ratio = 命中键数 / 模型键数；低于 MIN_KEY_MATCH_RATIO 时上层应降级 degraded。
+    """
     import torch  # noqa: F401
 
     from forensics.kernels.vmunet.vmunet_v2 import VMUNetV2
@@ -85,9 +99,24 @@ def load_model(weight_path: str | None = None):
     state = torch.load(path, map_location="cpu")
     # 兼容训练 checkpoint 的 {'model': ...} 与裸 state_dict
     state = state.get("model", state)
-    model.load_state_dict(state, strict=False)
+    # 过滤训练时混入的 ptflops 元数据键（total_ops/total_params）
+    state = _filter_checkpoint_keys(state)
+
+    result = model.load_state_dict(state, strict=False)
     model.eval()
-    return model
+
+    total_keys = len(model.state_dict().keys())
+    missing_count = len(result.missing_keys)
+    unexpected_count = len(result.unexpected_keys)
+    matched_ratio = (total_keys - missing_count) / max(total_keys, 1)
+    load_info = {
+        "missing_count": missing_count,
+        "unexpected_count": unexpected_count,
+        "missing_keys": list(result.missing_keys)[:10],
+        "unexpected_keys": list(result.unexpected_keys)[:10],
+        "matched_ratio": round(float(matched_ratio), 4),
+    }
+    return model, load_info
 
 
 def preprocess(image_path: str):

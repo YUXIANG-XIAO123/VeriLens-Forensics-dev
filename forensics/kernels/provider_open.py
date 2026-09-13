@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import model_loader
+from ..utils import score_from_map
 from .base import KernelAdapter, register
 
 
@@ -39,7 +40,7 @@ class OpenVMUNet(KernelAdapter):
         if not model_loader.torch_available():
             return self._fail("深度内核未就绪：未安装 PyTorch")
         try:
-            model = model_loader.load_model()
+            model, load_info = model_loader.load_model()
             tensor = model_loader.preprocess(image_path)
             mask = model_loader.infer(model, tensor)
 
@@ -48,18 +49,32 @@ class OpenVMUNet(KernelAdapter):
             mask_path = out_dir / f"{Path(image_path).stem}_vmunet_mask.png"
             _save_mask(mask, mask_path)
 
-            tamper_ratio = float(mask.mean())
+            # 契约 §12.3：score 走唯一聚合 score_from_map（mask 为 0/1，直接作为 S）
+            score = score_from_map(mask.astype("float32"))
+            matched_ratio = load_info.get("matched_ratio", 1.0)
+            degraded = matched_ratio < model_loader.MIN_KEY_MATCH_RATIO
+            status = "degraded" if degraded else "ok"
+            message = (
+                "深度内核分析完成（权重 key 匹配度不足，结果可能不可靠）"
+                if degraded
+                else "深度内核分析完成"
+            )
             return {
                 "provider": self.provider,
-                "status": "ok",
-                "message": "深度内核分析完成",
-                "score": round(tamper_ratio * 100, 2),
+                "status": status,
+                "message": message,
+                "score": round(float(score), 2),
                 "mask_path": str(mask_path),
                 "heatmap_path": str(mask_path),
                 "overlay_path": None,
                 "type_hint": "vmunet_v2",
                 "elapsed_ms": int((time.time() - t0) * 1000),
-                "meta": {"tamper_ratio": round(tamper_ratio, 4)},
+                "meta": {
+                    "tamper_ratio": round(float(mask.mean()), 4),
+                    "missing_keys": load_info.get("missing_count", 0),
+                    "unexpected_keys": load_info.get("unexpected_count", 0),
+                    "matched_ratio": matched_ratio,
+                },
             }
         except Exception as exc:  # Fail Gracefully：任何异常不外抛
             return self._fail(f"深度内核分析失败：{exc}")

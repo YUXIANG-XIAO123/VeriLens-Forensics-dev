@@ -4,7 +4,10 @@
 - 权重路径解析优先级（环境变量优先）
 - 无权重/无 torch 时 is_ready()=False、available()=False
 - analyze() 失败时返回中文提示、不抛异常（Fail Gracefully）
+- 用 monkeypatch 假模型验证 score 走 score_from_map、meta 字段、degraded 降级
 """
+from pathlib import Path
+
 from forensics import model_loader
 from forensics.kernels import get_provider
 
@@ -35,3 +38,56 @@ def test_open_analyze_fails_gracefully(tmp_path):
     assert r["status"] == "failed"
     assert r["provider"] == "open_vmunet"
     assert "深度内核" in r["message"]
+
+
+def _fake_model():
+    class _M:
+        pass
+
+    return _M()
+
+
+def test_analyze_score_uses_score_from_map(tmp_path, monkeypatch):
+    import numpy as np
+
+    mask = np.zeros((256, 256), dtype=np.uint8)
+    mask[20:80, 20:80] = 1  # 一块 60×60 的可疑区域
+
+    monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
+    monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(
+        model_loader,
+        "load_model",
+        lambda: (_fake_model(), {"missing_count": 0, "unexpected_count": 0, "matched_ratio": 1.0}),
+    )
+    monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
+    monkeypatch.setattr(model_loader, "infer", lambda m, t: mask)
+
+    r = get_provider("open_vmunet").analyze(_png(tmp_path))
+    assert r["status"] == "ok"
+    assert r["score"] is not None and 0.0 <= r["score"] <= 100.0
+    assert r["meta"]["missing_keys"] == 0
+    assert r["meta"]["unexpected_keys"] == 0
+    assert r["meta"]["matched_ratio"] == 1.0
+    assert r["mask_path"] and Path(r["mask_path"]).exists()
+
+
+def test_analyze_degraded_when_keys_missing(tmp_path, monkeypatch):
+    import numpy as np
+
+    mask = np.zeros((256, 256), dtype=np.uint8)
+
+    monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
+    monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(
+        model_loader,
+        "load_model",
+        lambda: (_fake_model(), {"missing_count": 50, "unexpected_count": 0, "matched_ratio": 0.5}),
+    )
+    monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
+    monkeypatch.setattr(model_loader, "infer", lambda m, t: mask)
+
+    r = get_provider("open_vmunet").analyze(_png(tmp_path))
+    assert r["status"] == "degraded"
+    assert "匹配" in r["message"]
+    assert r["meta"]["missing_keys"] == 50
