@@ -28,6 +28,13 @@ _ENV_WEIGHT = "VMUNET_WEIGHT_PATH"
 MIN_KEY_MATCH_RATIO = 0.85
 _PTFLOP_KEY_MARKERS = ("total_ops", "total_params")
 
+# 推理配置版本（缓存 key 组成部分，Issue #24 / 契约 §13）。
+# 只要影响推理输出的配置发生变化（预处理参数、输入尺寸、阈值、模型定义），
+# 必须递增此版本号，使旧缓存自动失效。改这两处时同步递增：
+#   - MODEL_INPUT_SIZE / PREPROCESS_MEAN / PREPROCESS_STD 变化
+#   - MIN_KEY_MATCH_RATIO 变化 / vendored 模型结构变化
+INFERENCE_CONFIG_VERSION = "v1"
+
 
 def _filter_checkpoint_keys(state: dict) -> dict:
     """过滤训练时 ptflops 误存的元数据键（*.total_ops / *.total_params）。"""

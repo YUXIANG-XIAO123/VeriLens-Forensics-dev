@@ -31,9 +31,15 @@ def _save_heatmap(prob: np.ndarray, dest: Path) -> None:
 
 
 def _cache_key(image_path: str) -> str:
-    """缓存 key = 图片 SHA256 + 权重指纹（权重变了旧缓存自动失效）。
+    """缓存 key = 图片 SHA256 + 权重指纹 + 推理配置版本（Issue #24 / 契约 §13）。
 
     用 `-` 拼接（不能用 `:`，Windows 文件名非法）。
+
+    组成（任一变化 → key 变化 → 旧缓存自动失效）：
+    - 图片内容 SHA256
+    - 权重指纹：文件名 + 大小 + mtime（换权重即失效）
+    - 推理配置版本 `INFERENCE_CONFIG_VERSION`：覆盖预处理参数、输入尺寸、
+      阈值、模型结构等无法从权重文件推断的配置（改这些须递增版本号）
     """
     digest = result_cache.sha256_of_file(image_path)
     wp = Path(model_loader.get_weight_path())
@@ -42,7 +48,8 @@ def _cache_key(image_path: str) -> str:
         wf = f"{wp.name}-{st.st_size}-{int(st.st_mtime)}"
     else:
         wf = "no-weight"
-    return f"{digest}-{wf}"
+    cfg = model_loader.INFERENCE_CONFIG_VERSION
+    return f"{digest}-{wf}-{cfg}"
 
 
 @register
@@ -116,9 +123,11 @@ class OpenVMUNet(KernelAdapter):
                     "missing_keys": load_info.get("missing_count", 0),
                     "unexpected_keys": load_info.get("unexpected_count", 0),
                     "matched_ratio": matched_ratio,
+                    "inference_config_version": model_loader.INFERENCE_CONFIG_VERSION,
                 },
             }
-            result_cache.put(cache_key, result)
+            # 缓存写入是兜底优化，失败不影响本次结果；但必须可观测（禁止静默失败）
+            result["meta"]["cache_write_ok"] = result_cache.put(cache_key, result)
             return result
         except Exception as exc:  # Fail Gracefully：任何异常不外抛
             return self._fail(f"深度内核分析失败：{exc}")
