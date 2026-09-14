@@ -86,7 +86,7 @@ class OpenVMUNet(KernelAdapter):
                 "type_hint": "unknown",
                 "elapsed_ms": int((time.time() - t0) * 1000),
                 "meta": {
-                    "device": str(next(model.parameters()).device),
+                    "device": model_loader.get_device(),
                     "tamper_ratio": round(float((prob >= 0.5).mean()), 4),
                     "missing_keys": load_info.get("missing_count", 0),
                     "unexpected_keys": load_info.get("unexpected_count", 0),
