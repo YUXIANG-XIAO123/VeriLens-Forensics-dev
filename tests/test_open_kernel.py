@@ -8,8 +8,25 @@
 """
 from pathlib import Path
 
-from forensics import model_loader
+import pytest
+
+from forensics import model_loader, result_cache
 from forensics.kernels import get_provider
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cache(tmp_path, monkeypatch):
+    """每个测试用独立临时缓存目录，避免 SHA256 缓存跨测试污染。"""
+    monkeypatch.setattr(result_cache, "DEFAULT_CACHE_DIR", tmp_path / "cache")
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_model_cache():
+    """每个测试前后清空模型单例缓存，避免跨测试污染。"""
+    model_loader.reset_model_cache()
+    yield
+    model_loader.reset_model_cache()
 
 
 def _png(tmp_path) -> str:
@@ -103,3 +120,90 @@ def test_matched_ratio_penalizes_unexpected():
     assert model_loader._compute_matched_ratio(290, 0, 0) == 1.0
     # missing 惩罚仍然生效
     assert model_loader._compute_matched_ratio(290, 50, 0) < 0.85
+
+
+def test_load_model_caches_singleton(monkeypatch):
+    """Issue #23：二次调用 load_model 不重复实际加载。"""
+    calls = {"n": 0}
+
+    def fake_fresh(weight_path=None):
+        calls["n"] += 1
+        return _fake_model(), {"missing_count": 0, "unexpected_count": 0, "matched_ratio": 1.0}
+
+    monkeypatch.setattr(model_loader, "_load_model_fresh", fake_fresh)
+    model_loader.reset_model_cache()
+    m1, _ = model_loader.load_model()
+    m2, _ = model_loader.load_model()
+    assert calls["n"] == 1
+    assert m1 is m2
+
+
+def test_warmup_fails_gracefully_without_weight():
+    """Issue #23：无权重时 warmup 不抛异常，返回 failed + 中文提示。"""
+    r = model_loader.warmup()
+    assert r["status"] == "failed"
+    assert "预加载失败" in r["message"]
+
+
+def test_analyze_cache_hit(tmp_path, monkeypatch):
+    """Issue #24：同一图第二次分析命中缓存，source=cached 且不再推理。"""
+    import numpy as np
+
+    prob = np.zeros((256, 256), dtype=np.float32)
+    prob[20:80, 20:80] = 0.9
+
+    monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
+    monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(model_loader, "mamba_available", lambda: True)
+    monkeypatch.setattr(
+        model_loader,
+        "load_model",
+        lambda: (_fake_model(), {"missing_count": 0, "unexpected_count": 0, "matched_ratio": 1.0}),
+    )
+    monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
+    infer_calls = {"n": 0}
+
+    def fake_infer(m, t):
+        infer_calls["n"] += 1
+        return prob
+
+    monkeypatch.setattr(model_loader, "infer", fake_infer)
+
+    provider = get_provider("open_vmunet")
+    img = _png(tmp_path)
+    r1 = provider.analyze(img)
+    r2 = provider.analyze(img)
+
+    assert r1["source"] == "live"
+    assert r2["source"] == "cached"
+    assert r2["score"] == r1["score"]
+    assert infer_calls["n"] == 1  # 第二次命中缓存，未再推理
+
+
+def test_analyze_cache_miss_on_modified_image(tmp_path, monkeypatch):
+    """Issue #24：改图（内容变化）后 SHA256 变化，缓存失效走 live。"""
+    import numpy as np
+    from PIL import Image
+
+    prob = np.zeros((256, 256), dtype=np.float32)
+
+    monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
+    monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(model_loader, "mamba_available", lambda: True)
+    monkeypatch.setattr(
+        model_loader,
+        "load_model",
+        lambda: (_fake_model(), {"missing_count": 0, "unexpected_count": 0, "matched_ratio": 1.0}),
+    )
+    monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
+    monkeypatch.setattr(model_loader, "infer", lambda m, t: prob)
+
+    provider = get_provider("open_vmunet")
+    img = _png(tmp_path)
+    r1 = provider.analyze(img)
+    assert r1["source"] == "live"
+
+    # 改写同一文件（不同内容）→ SHA256 变化 → 缓存失效
+    Image.new("RGB", (64, 64), (200, 0, 0)).save(img)
+    r2 = provider.analyze(img)
+    assert r2["source"] == "live"

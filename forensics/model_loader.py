@@ -111,13 +111,12 @@ def is_ready() -> bool:
     return weight_file_exists() and torch_available() and mamba_available()
 
 
-def load_model(weight_path: str | None = None):
-    """实例化 VM-UNetV2 并加载权重（懒加载；缺依赖抛异常，由上层兜底）。
+# 进程级模型缓存（R12 模型预加载，Issue #23）：load_model 首次加载后复用
+_model_cache: dict = {"model": None, "load_info": None}
 
-    返回 (model, load_info)。load_info 记录 key 匹配情况：
-    {missing_count, unexpected_count, missing_keys(样本), unexpected_keys(样本), matched_ratio}
-    matched_ratio = 命中键数 / 模型键数；低于 MIN_KEY_MATCH_RATIO 时上层应降级 degraded。
-    """
+
+def _load_model_fresh(weight_path: str | None = None):
+    """实际加载模型（不含缓存；供 load_model 内部调用与测试注入计数）。"""
     import torch  # noqa: F401
 
     from forensics.kernels.vmunet.vmunet_v2 import VMUNetV2
@@ -156,6 +155,44 @@ def load_model(weight_path: str | None = None):
         "matched_ratio": round(float(matched_ratio), 4),
     }
     return model, load_info
+
+
+def load_model(weight_path: str | None = None):
+    """懒加载单例：首次调用实际加载，后续复用缓存（R12 模型预加载，Issue #23）。
+
+    返回 (model, load_info)。load_info 记录 key 匹配情况：
+    {missing_count, unexpected_count, missing_keys(样本), unexpected_keys(样本), matched_ratio}
+    matched_ratio = 命中键数 / 模型键数；低于 MIN_KEY_MATCH_RATIO 时上层应降级 degraded。
+    """
+    if _model_cache["model"] is not None:
+        return _model_cache["model"], _model_cache["load_info"]
+    model, load_info = _load_model_fresh(weight_path)
+    _model_cache["model"] = model
+    _model_cache["load_info"] = load_info
+    return model, load_info
+
+
+def warmup() -> dict:
+    """预热：把模型加载进进程内存（R12 模型预加载，Issue #23）。
+
+    失败不抛异常，返回 {status, message}，便于启动钩子安全调用。
+    """
+    try:
+        _, load_info = load_model()
+        return {
+            "status": "ok",
+            "message": "深度内核模型已预加载",
+            "device": get_device(),
+            "matched_ratio": load_info.get("matched_ratio"),
+        }
+    except Exception as exc:
+        return {"status": "failed", "message": f"深度内核预加载失败：{exc}"}
+
+
+def reset_model_cache() -> None:
+    """清空模型缓存（供测试或显式重载）。"""
+    _model_cache["model"] = None
+    _model_cache["load_info"] = None
 
 
 def preprocess(image_path: str):
