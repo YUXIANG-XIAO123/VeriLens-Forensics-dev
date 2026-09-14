@@ -40,7 +40,7 @@ for p in [
     "/data2/hl/IMDLBenCo/checkpoint-epoch14.pth",
     "/data2/hl/VM-UNetV2/vm_unet_epoch_11.pth",
     "/data2/hl/IMDLBenCo/stable-diffusion-v1-5",
-    "/data2/hl/NetEvidenceGuard/scripts/diagnose_vmunet_checkpoint.py",
+    "<参考项目>/scripts/diagnose_vmunet_checkpoint.py",
 ]:
     s = sh(f"ls -d '{p}' 2>/dev/null && du -sh '{p}' 2>/dev/null | cut -f1 || echo MISSING")
     line = s.splitlines()[0] if s else "MISSING"
@@ -48,7 +48,7 @@ for p in [
 
 print("=" * 64)
 print("[3] NetEvidenceGuard 上传相关路由（供第 ④ 步 curl 用）")
-print(sh("grep -n 'api/upload\\|@app.route.*upload' /data2/hl/NetEvidenceGuard/app.py 2>/dev/null | head -15"))
+print(sh("grep -n 'api/upload\\|@app.route.*upload' <参考项目>/app.py 2>/dev/null | head -15"))
 
 print("=" * 64)
 print("[4] 尝试运行官方诊断脚本（验证权重能否加载，最多 150 秒）")
