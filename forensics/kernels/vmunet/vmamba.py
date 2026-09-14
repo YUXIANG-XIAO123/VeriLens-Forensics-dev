@@ -1,3 +1,12 @@
+"""VMamba backbone（vendor 自 VM-UNetV2，上游 commit b65f04c）。
+
+【已修改】本文件相对上游原版新增「HF 高频分支」——该改动非上游所有，
+来自团队服务器 /data2/hl/VM-UNetV2 版本，作者为导师 陈艺芳。
+此分支为适配训练权重 vm_unet_epoch_11.pth（本仓库命名 vmunet_v2.pth）所必需，
+缺失会导致权重 key 不匹配（干净图误判）。
+授权：已获作者授权 vendor 进 VeriLens，使用范围含参赛作品；权重归陈艺芳。
+署名/致谢：导师 陈艺芳。
+"""
 import time
 import math
 from functools import partial
