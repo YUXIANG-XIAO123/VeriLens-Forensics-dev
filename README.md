@@ -56,7 +56,7 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
 
 - 分支：`main`（可演示，受保护）← `dev`（集成）← `feature/*`
 - 文档与开发细则见 `docs/`（handbook 先读）
-- 发 PR 前套用 `.github/PULL_REQUEST_TEMPLATE.md` 模板
+- 发 PR 前自行撰写正文（格式见 `docs/development-handbook.md` 附录 B）
 
 ## 第一次贡献（新人从这里开始）
 

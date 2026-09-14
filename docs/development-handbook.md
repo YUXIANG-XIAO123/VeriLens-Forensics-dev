@@ -212,6 +212,10 @@ GitHub 网页 → 右上头像 → **Settings** → **Developer settings** → *
 
 ## 附录 B · PR 与评论格式（参考手册，非自动模板）
 
+
+> ⚠️ **开工门禁（2026-09-14 起）**：Issue 必须带 `状态:已批准` 标签才能开工；`状态:待整改` 可直接改（无需重新申请）；**同一 PR 不得追加未讨论的新功能**（新功能先开 Issue）；PR 提出后等 Owner review 结论；交付后等验收，**不得自行关闭 Issue / 合并 PR**。例外：整改项、修阻塞（CI/环境/语法）、提问与讨论。
+
+
 > 仓库**不设自动填充的 PR 模板**：PR 正文请自行撰写（体现你的思考），以下格式供参考，按需取用。
 > 分支命名统一 `feature/<模块>-<简述>`（例：`feature/traditional-lines`、`feature/upload-case-mgr`）；禁止 `W2`、`test`、`temp` 这类随意命名。
 
