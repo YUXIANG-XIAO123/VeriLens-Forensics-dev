@@ -22,6 +22,14 @@ def _save_mask(mask: np.ndarray, dest: Path) -> None:
     Image.fromarray((mask * 255).astype("uint8")).save(dest)
 
 
+def _save_heatmap(prob: np.ndarray, dest: Path) -> None:
+    """概率图（0-1，float）归一化为灰度热力图落盘（与 0/1 mask 区分）。"""
+    from PIL import Image
+
+    u8 = (np.clip(prob, 0.0, 1.0) * 255).astype("uint8")
+    Image.fromarray(u8).save(dest)
+
+
 @register
 class OpenVMUNet(KernelAdapter):
     provider = "open_vmunet"
@@ -53,7 +61,9 @@ class OpenVMUNet(KernelAdapter):
             out_dir = Path(__file__).resolve().parents[2] / "outputs" / "masks"
             out_dir.mkdir(parents=True, exist_ok=True)
             mask_path = out_dir / f"{Path(image_path).stem}_vmunet_mask.png"
+            heatmap_path = out_dir / f"{Path(image_path).stem}_vmunet_heatmap.png"
             _save_mask(mask, mask_path)
+            _save_heatmap(prob, heatmap_path)
 
             # 契约 §12.3：score 走唯一聚合；S = sigmoid 概率图（保留置信度，勿先二值化）
             score = score_from_map(prob.astype("float32"))
@@ -71,11 +81,12 @@ class OpenVMUNet(KernelAdapter):
                 "message": message,
                 "score": round(float(score), 2),
                 "mask_path": str(mask_path),
-                "heatmap_path": str(mask_path),
+                "heatmap_path": str(heatmap_path),
                 "overlay_path": None,
                 "type_hint": "unknown",
                 "elapsed_ms": int((time.time() - t0) * 1000),
                 "meta": {
+                    "device": str(next(model.parameters()).device),
                     "tamper_ratio": round(float((prob >= 0.5).mean()), 4),
                     "missing_keys": load_info.get("missing_count", 0),
                     "unexpected_keys": load_info.get("unexpected_count", 0),
