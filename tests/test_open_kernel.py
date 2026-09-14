@@ -50,18 +50,19 @@ def _fake_model():
 def test_analyze_score_uses_score_from_map(tmp_path, monkeypatch):
     import numpy as np
 
-    mask = np.zeros((256, 256), dtype=np.uint8)
-    mask[20:80, 20:80] = 1  # 一块 60×60 的可疑区域
+    prob = np.zeros((256, 256), dtype=np.float32)
+    prob[20:80, 20:80] = 0.9  # 一块 60×60 的可疑区域（sigmoid 概率图）
 
     monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
     monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(model_loader, "mamba_available", lambda: True)
     monkeypatch.setattr(
         model_loader,
         "load_model",
         lambda: (_fake_model(), {"missing_count": 0, "unexpected_count": 0, "matched_ratio": 1.0}),
     )
     monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
-    monkeypatch.setattr(model_loader, "infer", lambda m, t: mask)
+    monkeypatch.setattr(model_loader, "infer", lambda m, t: prob)
 
     r = get_provider("open_vmunet").analyze(_png(tmp_path))
     assert r["status"] == "ok"
@@ -69,25 +70,36 @@ def test_analyze_score_uses_score_from_map(tmp_path, monkeypatch):
     assert r["meta"]["missing_keys"] == 0
     assert r["meta"]["unexpected_keys"] == 0
     assert r["meta"]["matched_ratio"] == 1.0
+    assert r["type_hint"] == "unknown"  # 契约 §6/§4 枚举，非 vmunet_v2
     assert r["mask_path"] and Path(r["mask_path"]).exists()
 
 
 def test_analyze_degraded_when_keys_missing(tmp_path, monkeypatch):
     import numpy as np
 
-    mask = np.zeros((256, 256), dtype=np.uint8)
+    prob = np.zeros((256, 256), dtype=np.float32)
 
     monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
     monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(model_loader, "mamba_available", lambda: True)
     monkeypatch.setattr(
         model_loader,
         "load_model",
         lambda: (_fake_model(), {"missing_count": 50, "unexpected_count": 0, "matched_ratio": 0.5}),
     )
     monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
-    monkeypatch.setattr(model_loader, "infer", lambda m, t: mask)
+    monkeypatch.setattr(model_loader, "infer", lambda m, t: prob)
 
     r = get_provider("open_vmunet").analyze(_png(tmp_path))
     assert r["status"] == "degraded"
     assert "匹配" in r["message"]
     assert r["meta"]["missing_keys"] == 50
+
+
+def test_matched_ratio_penalizes_unexpected():
+    # missing=0 但 unexpected 很多 → 不得接近 1.0（历史曾 unexpected=208）
+    assert model_loader._compute_matched_ratio(290, 0, 208) < 0.85
+    # 完美匹配 → 1.0
+    assert model_loader._compute_matched_ratio(290, 0, 0) == 1.0
+    # missing 惩罚仍然生效
+    assert model_loader._compute_matched_ratio(290, 50, 0) < 0.85

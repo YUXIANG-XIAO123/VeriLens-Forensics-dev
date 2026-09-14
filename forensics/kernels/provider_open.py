@@ -1,7 +1,7 @@
 """开源深度内核（契约 v1 §4）：VM-UNetV2 真实接入（Issue #5）。
 
-available()：权重文件存在且 torch 可导入。
-analyze()：加载模型 → 预处理 → 推理 → 输出 mask 图 + score；任何异常都 fail-gracefully。
+available()：权重文件存在且 torch、mamba/selective_scan 可导入。
+analyze()：加载模型 → 预处理 → 推理 → 输出 mask 图 + score（S 用 sigmoid 概率图）；任何异常都 fail-gracefully。
 权重路径：环境变量 VMUNET_WEIGHT_PATH / forensics/config_local.py / 默认 weights/vmunet_v2.pth。
 """
 from __future__ import annotations
@@ -39,18 +39,24 @@ class OpenVMUNet(KernelAdapter):
             )
         if not model_loader.torch_available():
             return self._fail("深度内核未就绪：未安装 PyTorch")
+        if not model_loader.mamba_available():
+            return self._fail(
+                "深度内核未就绪：未安装 mamba_ssm / selective_scan（vendor 架构依赖）。"
+                "请参照 requirements-gpu.txt 安装，Windows 下需用预编译 wheel"
+            )
         try:
             model, load_info = model_loader.load_model()
             tensor = model_loader.preprocess(image_path)
-            mask = model_loader.infer(model, tensor)
+            prob = model_loader.infer(model, tensor)  # [256,256] 0-1 概率图
+            mask = (prob >= 0.5).astype("uint8")  # 0/1 掩码仅用于可视化/落盘
 
             out_dir = Path(__file__).resolve().parents[2] / "outputs" / "masks"
             out_dir.mkdir(parents=True, exist_ok=True)
             mask_path = out_dir / f"{Path(image_path).stem}_vmunet_mask.png"
             _save_mask(mask, mask_path)
 
-            # 契约 §12.3：score 走唯一聚合 score_from_map（mask 为 0/1，直接作为 S）
-            score = score_from_map(mask.astype("float32"))
+            # 契约 §12.3：score 走唯一聚合；S = sigmoid 概率图（保留置信度，勿先二值化）
+            score = score_from_map(prob.astype("float32"))
             matched_ratio = load_info.get("matched_ratio", 1.0)
             degraded = matched_ratio < model_loader.MIN_KEY_MATCH_RATIO
             status = "degraded" if degraded else "ok"
@@ -67,10 +73,10 @@ class OpenVMUNet(KernelAdapter):
                 "mask_path": str(mask_path),
                 "heatmap_path": str(mask_path),
                 "overlay_path": None,
-                "type_hint": "vmunet_v2",
+                "type_hint": "unknown",
                 "elapsed_ms": int((time.time() - t0) * 1000),
                 "meta": {
-                    "tamper_ratio": round(float(mask.mean()), 4),
+                    "tamper_ratio": round(float((prob >= 0.5).mean()), 4),
                     "missing_keys": load_info.get("missing_count", 0),
                     "unexpected_keys": load_info.get("unexpected_count", 0),
                     "matched_ratio": matched_ratio,

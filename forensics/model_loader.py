@@ -5,7 +5,7 @@
 - 就绪探测：权重文件存在 且 torch 可导入（不实际加载模型）
 - 模型加载：VM-UNetV2（懒加载 torch 与 vendored 架构，缺依赖时给出中文说明）
 - 预处理：PIL 读图 → resize 256×256 → 归一化 → tensor
-- 推理：sigmoid 输出 → 0/1 掩码
+- 推理：sigmoid 输出 → 0-1 概率图（score_from_map 的 S；0/1 掩码仅可视化）
 
 模型权重一律不入库（.gitignore 已拦 *.pth/*.pt）；架构代码见 kernels/vmunet/。
 """
@@ -68,9 +68,47 @@ def torch_available() -> bool:
         return False
 
 
+def mamba_available() -> bool:
+    """检测 selective_scan 是否可导入（vendor vmamba.py 用裸 except 静默吞错，
+    这里主动探测，缺依赖时给出明确结论而非运行时 NameError）。"""
+    try:
+        from mamba_ssm.ops.selective_scan_interface import selective_scan_fn  # noqa: F401
+
+        return True
+    except Exception:
+        pass
+    try:
+        from selective_scan import selective_scan_fn  # noqa: F401
+
+        return True
+    except Exception:
+        return False
+
+
+def get_device() -> str:
+    """返回推理设备：有 CUDA 用 cuda，否则 cpu。"""
+    try:
+        import torch
+
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
+def _compute_matched_ratio(total_keys: int, missing_count: int, unexpected_count: int) -> float:
+    """权重 key 匹配度：missing 与 unexpected 同时惩罚（取较差一侧）。
+
+    避免「missing=0 而 unexpected 很多」时仍得 1.0（历史曾出现 unexpected=208）。
+    """
+    hit = total_keys - missing_count
+    ratio_missing = hit / max(total_keys, 1)
+    ratio_extra = hit / max(hit + unexpected_count, 1)
+    return min(ratio_missing, ratio_extra)
+
+
 def is_ready() -> bool:
-    """深度内核是否可用（权重就绪 且 torch 可导入）。"""
-    return weight_file_exists() and torch_available()
+    """深度内核是否可用（权重就绪 且 torch、mamba/selective_scan 可导入）。"""
+    return weight_file_exists() and torch_available() and mamba_available()
 
 
 def load_model(weight_path: str | None = None):
@@ -104,11 +142,12 @@ def load_model(weight_path: str | None = None):
 
     result = model.load_state_dict(state, strict=False)
     model.eval()
+    model.to(get_device())
 
     total_keys = len(model.state_dict().keys())
     missing_count = len(result.missing_keys)
     unexpected_count = len(result.unexpected_keys)
-    matched_ratio = (total_keys - missing_count) / max(total_keys, 1)
+    matched_ratio = _compute_matched_ratio(total_keys, missing_count, unexpected_count)
     load_info = {
         "missing_count": missing_count,
         "unexpected_count": unexpected_count,
@@ -135,9 +174,14 @@ def preprocess(image_path: str):
 
 
 def infer(model, tensor) -> np.ndarray:
-    """模型前向 → [256,256] 0/1 掩码（numpy）。"""
+    """模型前向 → [256,256] sigmoid 概率图（0-1，numpy float32）。
+
+    概率图作为 score_from_map 的 S（契约 §12.2）；0/1 掩码仅用于可视化，由上层二值化。
+    """
     import torch
 
+    device = next(model.parameters()).device
+    tensor = tensor.to(device)
     with torch.no_grad():
         pred = model(tensor)  # [1,1,256,256] sigmoid
-    return (pred[0, 0].cpu().numpy() >= 0.5).astype(np.uint8)
+    return pred[0, 0].float().cpu().numpy()
