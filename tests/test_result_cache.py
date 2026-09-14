@@ -42,3 +42,25 @@ def test_clear(tmp_path):
     result_cache.clear(cache_dir=tmp_path)
     assert result_cache.get("k1", cache_dir=tmp_path) is None
     assert result_cache.get("k2", cache_dir=tmp_path) is None
+
+
+def test_put_returns_true_on_success(tmp_path):
+    """put 成功返回 True（供调用方观测写入状态）。"""
+    assert result_cache.put("k1", {"a": 1}, cache_dir=tmp_path) is True
+    assert result_cache.get("k1", cache_dir=tmp_path) == {"a": 1}
+
+
+def test_put_failure_not_silent(tmp_path, caplog):
+    """写入失败：返回 False 且记录 warning，不得静默（项目规范：禁止静默失败）。
+
+    构造方式：让缓存目录的父路径是一个**文件**，mkdir 必然失败。
+    """
+    blocker = tmp_path / "blocker"
+    blocker.write_text("i am a file, not a dir", encoding="utf-8")
+    bad_dir = blocker / "cache"  # 父路径是文件 → mkdir 抛 NotADirectoryError
+
+    with caplog.at_level("WARNING"):
+        ok = result_cache.put("k1", {"a": 1}, cache_dir=bad_dir)
+
+    assert ok is False
+    assert any("缓存写入失败" in r.message for r in caplog.records), "must log a warning"

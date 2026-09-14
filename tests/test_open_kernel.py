@@ -207,3 +207,49 @@ def test_analyze_cache_miss_on_modified_image(tmp_path, monkeypatch):
     Image.new("RGB", (64, 64), (200, 0, 0)).save(img)
     r2 = provider.analyze(img)
     assert r2["source"] == "live"
+
+
+def test_cache_key_includes_inference_config_version(monkeypatch, tmp_path):
+    """Issue #24 补强：缓存 key 必须纳入推理配置版本。
+
+    改配置版本但图/权重不变 → key 必须变化（否则旧缓存会错误命中）。
+    """
+    from forensics.kernels import provider_open
+
+    img = _png(tmp_path)
+    monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
+
+    monkeypatch.setattr(model_loader, "INFERENCE_CONFIG_VERSION", "v1")
+    k1 = provider_open._cache_key(img)
+
+    monkeypatch.setattr(model_loader, "INFERENCE_CONFIG_VERSION", "v2")
+    k2 = provider_open._cache_key(img)
+
+    assert k1 != k2, "changing inference config version must change the cache key"
+    assert k1.endswith("-v1") and k2.endswith("-v2")
+
+
+def test_analyze_exposes_cache_write_ok(tmp_path, monkeypatch):
+    """禁止静默失败：live 结果应在 meta 中透出缓存写入状态。"""
+    import numpy as np
+
+    prob = np.zeros((256, 256), dtype=np.float32)
+    prob[20:80, 20:80] = 0.9
+
+    monkeypatch.setattr(model_loader, "weight_file_exists", lambda: True)
+    monkeypatch.setattr(model_loader, "torch_available", lambda: True)
+    monkeypatch.setattr(model_loader, "mamba_available", lambda: True)
+    monkeypatch.setattr(
+        model_loader,
+        "load_model",
+        lambda: (_fake_model(), {"missing_count": 0, "unexpected_count": 0, "matched_ratio": 1.0}),
+    )
+    monkeypatch.setattr(model_loader, "preprocess", lambda p: "tensor")
+    monkeypatch.setattr(model_loader, "infer", lambda m, t: prob)
+
+    provider = get_provider("open_vmunet")
+    r = provider.analyze(_png(tmp_path))
+
+    assert r["source"] == "live"
+    assert r["meta"]["cache_write_ok"] is True
+    assert r["meta"]["inference_config_version"] == model_loader.INFERENCE_CONFIG_VERSION
