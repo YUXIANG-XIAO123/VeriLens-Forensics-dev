@@ -1,12 +1,25 @@
-"""开源深度内核（契约 v1 §4）：VM-UNetV2 等开源篡改定位模型。
+"""开源深度内核（契约 v1 §4）：VM-UNetV2 真实接入（Issue #5）。
 
-状态：占位 —— available() 恒 False，返回"未就绪"提示。
-由 Issue #5（周子健）实现真实接入：权重加载、预处理、推理、mask 输出。
-权重文件一律不入库（.gitignore），路径走本地配置。
+available()：权重文件存在且 torch、mamba/selective_scan 可导入。
+analyze()：加载模型 → 预处理 → 推理 → 输出 mask 图 + score（S 用 sigmoid 概率图）；任何异常都 fail-gracefully。
+权重路径：环境变量 VMUNET_WEIGHT_PATH / forensics/config_local.py / 默认 weights/vmunet_v2.pth。
 """
 from __future__ import annotations
 
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .. import model_loader
+from ..utils import score_from_map
 from .base import KernelAdapter, register
+
+
+def _save_mask(mask: np.ndarray, dest: Path) -> None:
+    from PIL import Image
+
+    Image.fromarray((mask * 255).astype("uint8")).save(dest)
 
 
 @register
@@ -15,14 +28,68 @@ class OpenVMUNet(KernelAdapter):
     label = "开源深度内核（VM-UNetV2）"
 
     def available(self) -> bool:
-        # TODO(#5)：探测权重/环境就绪后返回 True
-        return False
+        return model_loader.is_ready()
 
     def analyze(self, image_path: str) -> dict:
+        t0 = time.time()
+        if not model_loader.weight_file_exists():
+            return self._fail(
+                f"深度内核未就绪：权重文件不存在（{model_loader.get_weight_path()}）。"
+                "请设置环境变量 VMUNET_WEIGHT_PATH 或 forensics/config_local.py"
+            )
+        if not model_loader.torch_available():
+            return self._fail("深度内核未就绪：未安装 PyTorch")
+        if not model_loader.mamba_available():
+            return self._fail(
+                "深度内核未就绪：未安装 mamba_ssm / selective_scan（vendor 架构依赖）。"
+                "请参照 requirements-gpu.txt 安装，Windows 下需用预编译 wheel"
+            )
+        try:
+            model, load_info = model_loader.load_model()
+            tensor = model_loader.preprocess(image_path)
+            prob = model_loader.infer(model, tensor)  # [256,256] 0-1 概率图
+            mask = (prob >= 0.5).astype("uint8")  # 0/1 掩码仅用于可视化/落盘
+
+            out_dir = Path(__file__).resolve().parents[2] / "outputs" / "masks"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            mask_path = out_dir / f"{Path(image_path).stem}_vmunet_mask.png"
+            _save_mask(mask, mask_path)
+
+            # 契约 §12.3：score 走唯一聚合；S = sigmoid 概率图（保留置信度，勿先二值化）
+            score = score_from_map(prob.astype("float32"))
+            matched_ratio = load_info.get("matched_ratio", 1.0)
+            degraded = matched_ratio < model_loader.MIN_KEY_MATCH_RATIO
+            status = "degraded" if degraded else "ok"
+            message = (
+                "深度内核分析完成（权重 key 匹配度不足，结果可能不可靠）"
+                if degraded
+                else "深度内核分析完成"
+            )
+            return {
+                "provider": self.provider,
+                "status": status,
+                "message": message,
+                "score": round(float(score), 2),
+                "mask_path": str(mask_path),
+                "heatmap_path": str(mask_path),
+                "overlay_path": None,
+                "type_hint": "unknown",
+                "elapsed_ms": int((time.time() - t0) * 1000),
+                "meta": {
+                    "tamper_ratio": round(float((prob >= 0.5).mean()), 4),
+                    "missing_keys": load_info.get("missing_count", 0),
+                    "unexpected_keys": load_info.get("unexpected_count", 0),
+                    "matched_ratio": matched_ratio,
+                },
+            }
+        except Exception as exc:  # Fail Gracefully：任何异常不外抛
+            return self._fail(f"深度内核分析失败：{exc}")
+
+    def _fail(self, message: str) -> dict:
         return {
             "provider": self.provider,
             "status": "failed",
-            "message": "深度内核未就绪：权重/环境未配置（见 Issue #5）。系统已自动使用传统取证内核。",
+            "message": message,
             "score": None,
             "mask_path": None,
             "heatmap_path": None,

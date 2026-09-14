@@ -10,6 +10,10 @@ venv/
 *.pt
 *.onnx
 *.safetensors
+weights/
+
+# 本地配置（不入库）
+forensics/config_local.py
 
 # 运行产物与数据
 uploads/

@@ -25,3 +25,5 @@ jobs:
         run: python -m pytest tests/test_kernels.py -q
       - name: Traditional tests
         run: python -m pytest tests/test_traditional.py -q
+      - name: Deep kernel adapter tests
+        run: python -m pytest tests/test_open_kernel.py -q
