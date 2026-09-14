@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import model_loader
+from .. import model_loader, result_cache
 from ..utils import score_from_map
 from .base import KernelAdapter, register
 
@@ -28,6 +28,21 @@ def _save_heatmap(prob: np.ndarray, dest: Path) -> None:
 
     u8 = (np.clip(prob, 0.0, 1.0) * 255).astype("uint8")
     Image.fromarray(u8).save(dest)
+
+
+def _cache_key(image_path: str) -> str:
+    """缓存 key = 图片 SHA256 + 权重指纹（权重变了旧缓存自动失效）。
+
+    用 `-` 拼接（不能用 `:`，Windows 文件名非法）。
+    """
+    digest = result_cache.sha256_of_file(image_path)
+    wp = Path(model_loader.get_weight_path())
+    if wp.is_file():
+        st = wp.stat()
+        wf = f"{wp.name}-{st.st_size}-{int(st.st_mtime)}"
+    else:
+        wf = "no-weight"
+    return f"{digest}-{wf}"
 
 
 @register
@@ -53,6 +68,15 @@ class OpenVMUNet(KernelAdapter):
                 "请参照 requirements-gpu.txt 安装，Windows 下需用预编译 wheel"
             )
         try:
+            # SHA256 精确缓存兜底（R12 / Issue #24）：同一图命中直接返回，跳过推理
+            cache_key = _cache_key(image_path)
+            cached = result_cache.get(cache_key)
+            if cached is not None:
+                hit = dict(cached)
+                hit["source"] = result_cache.SOURCE_CACHED
+                hit["elapsed_ms"] = int((time.time() - t0) * 1000)
+                return hit
+
             model, load_info = model_loader.load_model()
             tensor = model_loader.preprocess(image_path)
             prob = model_loader.infer(model, tensor)  # [256,256] 0-1 概率图
@@ -75,7 +99,7 @@ class OpenVMUNet(KernelAdapter):
                 if degraded
                 else "深度内核分析完成"
             )
-            return {
+            result = {
                 "provider": self.provider,
                 "status": status,
                 "message": message,
@@ -85,6 +109,7 @@ class OpenVMUNet(KernelAdapter):
                 "overlay_path": None,
                 "type_hint": "unknown",
                 "elapsed_ms": int((time.time() - t0) * 1000),
+                "source": result_cache.SOURCE_LIVE,
                 "meta": {
                     "device": model_loader.get_device(),
                     "tamper_ratio": round(float((prob >= 0.5).mean()), 4),
@@ -93,6 +118,8 @@ class OpenVMUNet(KernelAdapter):
                     "matched_ratio": matched_ratio,
                 },
             }
+            result_cache.put(cache_key, result)
+            return result
         except Exception as exc:  # Fail Gracefully：任何异常不外抛
             return self._fail(f"深度内核分析失败：{exc}")
 
@@ -107,5 +134,6 @@ class OpenVMUNet(KernelAdapter):
             "overlay_path": None,
             "type_hint": None,
             "elapsed_ms": 0,
+            "source": None,
             "meta": {},
         }
