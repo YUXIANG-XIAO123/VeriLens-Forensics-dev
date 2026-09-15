@@ -233,6 +233,8 @@ GitHub 网页 → 右上头像 → **Settings** → **Developer settings** → *
 - 验证结果：完整命令 → 结果（例：`python -m pytest tests/ -q` → `25 passed`）
 - 状态：`Draft（不合并，待 review）` / `Ready for review`；未修改声明（冻结流程 / 契约 / 他人模块）
 - 完成回报：分支名 + PR 链接 + HEAD + 测试结果 + CI 结果 + 文件 checksum
+  - **checksum 口径**：用**仓库内字节**（LF 行尾）计算。Windows 工作区默认 CRLF，同一文件算出的值会不同；
+    若用本地文件计算，请注明「Windows 工作区 CRLF 口径」，不要与仓库值混用
 
 ### B.2 复审意见格式（复审人发在 PR 评论）
 
