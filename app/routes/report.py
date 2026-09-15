@@ -1,0 +1,64 @@
+"""鉴定报告路由（#8）：生成 PDF + 浏览器下载。
+
+接口：
+    POST /api/report/generate            JSON：分析结果（`/api/analyze` 的 data 或裸 final dict）
+                                         → 生成 PDF 到 outputs/reports/，返回报告编号与下载地址
+    GET  /api/report/download/<id>       下载报告（附件）
+    GET  /api/report/download?report_id= 同上（查询参数写法，便于前端拼链接）
+
+统一返回结构：{"success": true, "data": {...}} / {"success": false, "message": "中文原因"}
+报告内容与口径见 `app/services/report_generator.py`。
+"""
+from __future__ import annotations
+
+from flask import Blueprint, jsonify, request, send_file
+
+from ..services import report_generator as reports
+
+report_bp = Blueprint("report", __name__)
+
+
+def _analysis_from_request() -> dict:
+    """取请求里的分析结果：支持 {"final": {...}, ...} 或直接传 final dict。"""
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
+
+@report_bp.post("/api/report/generate")
+def api_report_generate():
+    analysis = _analysis_from_request()
+    if not analysis:
+        return jsonify({
+            "success": False,
+            "message": "缺少分析结果（请提交 /api/analyze 返回的 data，或至少包含 final 字段）",
+        }), 400
+
+    image = analysis.get("image") if isinstance(analysis.get("image"), dict) else None
+    result = reports.generate_report(analysis, image=image)
+    if not result["success"]:
+        return jsonify(result), 500
+
+    data = result["data"]
+    data["download_url"] = f"/api/report/download/{data['report_id']}"
+    return jsonify({"success": True, "data": data}), 201
+
+
+@report_bp.get("/api/report/download")
+def api_report_download_query():
+    report_id = request.args.get("report_id", "")
+    return _download(report_id)
+
+
+@report_bp.get("/api/report/download/<report_id>")
+def api_report_download(report_id: str):
+    return _download(report_id)
+
+
+def _download(report_id: str):
+    if not report_id:
+        return jsonify({"success": False, "message": "缺少报告编号（report_id）"}), 400
+    path = reports.find_report(report_id)
+    if path is None:
+        return jsonify({"success": False, "message": f"报告 {report_id} 不存在"}), 404
+    return send_file(path, mimetype="application/pdf", as_attachment=True,
+                     download_name=f"VeriLens鉴定报告_{report_id}.pdf")

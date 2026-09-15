@@ -1,14 +1,17 @@
-"""VeriLens · 明鉴 — Flask 入口（骨架 + #3 上传存证 + 上传页）。
+"""VeriLens · 明鉴 — Flask 入口（骨架 + #3 上传存证 + 上传页 + #8 鉴定报告）。
 
-启动：python app/app.py  →  http://127.0.0.1:5000
+启动：python -m app.app  →  http://127.0.0.1:5000   （在仓库根目录执行；app 包内是相对导入）
 页面：GET /              上传页（拖拽选择图片）
 接口：POST /api/upload   multipart 字段 file，返回 SHA256 存证信息
+      POST /api/report/generate     分析结果 → PDF 鉴定报告
+      GET  /api/report/download/<id> 下载报告
 健康：GET /api/health    服务状态（JSON）
 """
 from __future__ import annotations
 
 from flask import Flask, jsonify, render_template
 
+from .routes.report import report_bp
 from .routes.upload import upload_bp
 
 
@@ -16,6 +19,7 @@ def create_app() -> Flask:
     """应用工厂：便于测试注入与后续扩展（案例管理等）。"""
     app = Flask(__name__)
     app.register_blueprint(upload_bp)
+    app.register_blueprint(report_bp)
 
     @app.route("/")
     def index():
@@ -31,6 +35,8 @@ def create_app() -> Flask:
                 "POST /api/cases (case_id, label?)",
                 "GET  /api/cases",
                 "GET  /api/cases/<case_id>",
+                "POST /api/report/generate (JSON: 分析结果 data 或 final)",
+                "GET  /api/report/download/<report_id>",
             ],
         })
 

@@ -31,3 +31,5 @@ jobs:
         run: python -m pytest tests/test_case_api.py tests/test_case_storage.py -q
       - name: Fusion decision tests
         run: python -m pytest tests/test_fusion.py -q
+      - name: Report generator tests
+        run: python -m pytest tests/test_report_generator.py -q

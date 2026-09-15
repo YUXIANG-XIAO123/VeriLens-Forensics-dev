@@ -1,0 +1,283 @@
+"""鉴定报告生成（#8）：把一次分析结果渲染成一页 PDF 鉴定报告。
+
+报告内容（Issue #8 DoD）：**文件名 / SHA256 / 上传（存证）时间 / 可疑度分数 / 风险等级 / 结论**
++ 证据图（定位热力图/掩膜）+ 内核明细 + 报告编号与生成时间 + 免责说明。
+
+设计要点：
+- `build_report_payload()` 是**纯函数**（不碰 reportlab、不落盘）—— 报告要展示的字段与表格行都在这里，
+  便于单测与契约对齐；`generate_report()` 只负责渲染。
+- 输入即契约 §2 schema 的最终结论 dict（`/api/analyze` 返回的 `data` 或 `data["final"]` 均可），
+  故可先用 **mock dict** 开发（Owner 放行说明：不必等 #6/#9）。
+- 产物落 `outputs/reports/`（`.gitignore` 已拦 `outputs/`），报告文件名即 `{report_id}.pdf`。
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import datetime
+from pathlib import Path
+
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+from ..templates import report_layout as layout
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_REPORT_DIR = PROJECT_ROOT / "outputs" / "reports"
+REPORT_ID_RE = re.compile(r"^[A-Za-z0-9\-]{4,64}$")
+
+_MODE_TEXT = {"deep": "深度融合（深度主证 + 传统佐证）", "traditional_fallback": "传统回退通道", "none": "无可用通道"}
+_SOURCE_TEXT = {"live": "live（本次实跑）", "cached": "cached（命中缓存）", "fallback": "fallback（传统回退）", "None": "—"}
+_STATUS_TEXT = {"ok": "正常", "degraded": "降级", "failed": "失败"}
+
+
+def _fmt_size(num) -> str:
+    try:
+        n = float(num)
+    except (TypeError, ValueError):
+        return "—"
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.1f} {unit}" if unit != "B" else f"{int(n)} B"
+        n /= 1024
+    return f"{n:.1f} GB"
+
+
+def _txt(value, default: str = "—") -> str:
+    return default if value is None or value == "" else str(value)
+
+
+def _resolve_uploaded_at(image: dict) -> str:
+    """上传（存证）时间：优先取调用方给的字段，其次查案例元信息（case.json）。"""
+    for key in ("uploaded_at", "created_at"):
+        if image.get(key):
+            return str(image[key])
+    case_id, filename = image.get("case_id"), image.get("filename")
+    if not case_id or not filename:
+        return "—"
+    try:
+        from . import storage
+
+        got = storage.get_case(case_id)
+        if got.get("success"):
+            return _txt(got["data"].get("created_at"))
+    except Exception:
+        pass
+    return "—"
+
+
+def _normalize(analysis: dict) -> tuple[dict, dict, dict, dict]:
+    """把入参规整为 (final, image, deep, traditional)。
+
+    兼容两种入参：`/api/analyze` 的 data（含 final/image/deep/traditional）或裸 final dict。
+    """
+    analysis = analysis if isinstance(analysis, dict) else {}
+    if isinstance(analysis.get("final"), dict):
+        final = analysis["final"]
+        image = analysis.get("image") or {}
+        deep = analysis.get("deep") or {}
+        traditional = analysis.get("traditional") or {}
+    else:
+        final, image, deep, traditional = analysis, {}, {}, {}
+    return final, image, deep, traditional
+
+
+def _engine_rows(deep: dict, traditional: dict) -> list[list[str]]:
+    rows = []
+    for label, res in (("深度（open_vmunet）", deep), ("传统（ELA/噪声/ghost/边缘）", traditional)):
+        if not isinstance(res, dict) or not res:
+            rows.append([label, "未执行", "—", "—"])
+            continue
+        rows.append([
+            label,
+            _STATUS_TEXT.get(res.get("status"), _txt(res.get("status"))),
+            _txt(res.get("score")),
+            _SOURCE_TEXT.get(str(res.get("source")), _txt(res.get("source"))),
+        ])
+    return rows
+
+
+def _evidence_images(deep: dict, traditional: dict) -> list[dict]:
+    """证据图清单（去重）。顺序：深度热力图 → 深度掩膜 → 传统热力图。"""
+    candidates = [
+        (deep, "heatmap_path", "图 1　深度内核可疑度热力图（概率图）"),
+        (deep, "mask_path", "图 2　深度内核定位掩膜（阈值 0.5）"),
+        (traditional, "heatmap_path", "图 3　传统线索综合热力图"),
+    ]
+    seen: set[str] = set()
+    images = []
+    for res, key, caption in candidates:
+        path = (res or {}).get(key) if isinstance(res, dict) else None
+        if not path or str(path) in seen:
+            continue
+        seen.add(str(path))
+        images.append({"path": str(path), "caption": caption})
+    return images
+
+
+def build_report_payload(analysis: dict, image: dict | None = None,
+                         generated_at: datetime | None = None) -> dict:
+    """整理报告要展示的全部字段（纯函数，可单测）。
+
+    返回：
+        {
+          "report_id", "generated_at", "title", "subtitle",
+          "image_fields": [[字段, 值], ...],       # 文件名 / SHA256 / 大小 / 案例 / 存证时间
+          "verdict_fields": [[字段, 值], ...],     # 分数 / 风险等级 / 结论 / 冲突 / 通道 / 来源
+          "type_text": str,                        # 整图最可疑类型（§11.2 整图级措辞）
+          "engine_rows": [[...], ...],             # 内核明细表
+          "evidence_images": [{"path","caption"}],
+          "notes": [str, ...],                     # 口径说明 / 降级透明 / 免责
+        }
+    """
+    final, img, deep, trad = _normalize(analysis)
+    if image:
+        img = {**img, **image}
+    generated_at = generated_at or datetime.now()
+
+    sha256 = _txt(img.get("sha256"))
+    stem = sha256[:8] if sha256 != "—" else "nohash"
+    report_id = f"VL-{generated_at.strftime('%Y%m%d-%H%M%S')}-{stem}"
+
+    score = final.get("score")
+    risk_level = final.get("risk_level")
+    risk_text = final.get("risk_text")
+    risk_display = f"{_txt(risk_level)}（{_txt(risk_text)}）" if risk_level else "—"
+
+    image_fields = [
+        ["文件名", _txt(img.get("filename") or img.get("original_name"))],
+        ["SHA256 指纹", sha256],
+        ["文件大小", _fmt_size(img.get("size")) if img.get("size") is not None else "—"],
+        ["案例编号", _txt(img.get("case_id"))],
+        ["上传（存证）时间", _resolve_uploaded_at(img)],
+    ]
+    verdict_fields = [
+        ["可疑度分数", "—" if score is None else f"{score} / 100"],
+        ["风险等级", risk_display],
+        ["检测结论", _txt(final.get("conclusion"), "无可用结论")],
+        ["证据冲突", "是（深度未见异常但传统线索强烈，需人工复核）" if final.get("evidence_conflict") else "否"],
+        ["判定通道", _MODE_TEXT.get(str(final.get("mode")), _txt(final.get("mode")))],
+        ["结果来源", _SOURCE_TEXT.get(str(final.get("source")), _txt(final.get("source")))],
+    ]
+
+    type_seg = final.get("type") if isinstance(final.get("type"), dict) else {}
+    type_text = f"整图最可疑类型：{type_seg.get('type') or 'unknown'}"
+    if type_seg.get("sources"):
+        type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+
+    notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"]
+    if str(final.get("source")) == "fallback":
+        notes.append("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。")
+    if final.get("status") == "degraded":
+        notes.append("本次结果处于降级状态（部分通道不可用或权重匹配度不足，见内核明细）。")
+    if layout.register_report_font()["source"] == "fallback":
+        notes.append("提示：本机未找到中文字体，报告中的中文可能显示为方块（可用 VERILENS_REPORT_FONT 指定字体文件）。")
+    notes.append("本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。")
+
+    return {
+        "report_id": report_id,
+        "generated_at": generated_at.strftime("%Y-%m-%d %H:%M:%S"),
+        "title": "VeriLens · 明鉴　图片篡改鉴定报告",
+        "subtitle": f"报告编号：{report_id}　|　生成时间：{generated_at.strftime('%Y-%m-%d %H:%M:%S')}",
+        "image_fields": image_fields,
+        "verdict_fields": verdict_fields,
+        "type_text": type_text,
+        "engine_rows": _engine_rows(deep, trad),
+        "evidence_images": _evidence_images(deep, trad),
+        "notes": notes,
+    }
+
+
+def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
+    """把 payload 渲染为 PDF（返回写入路径）。"""
+    font_name = layout.register_report_font()["name"]
+    styles = layout.report_styles(font_name)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    doc = SimpleDocTemplate(
+        str(out_path), pagesize=A4,
+        leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=20 * mm,
+        title=payload.get("report_id", "鉴定报告"), author="VeriLens · 明鉴",
+        pageCompression=1 if compress else 0,
+    )
+    content_width = doc.width
+    story = [
+        Paragraph(payload["title"], styles["title"]),
+        Paragraph(payload["subtitle"], styles["subtitle"]),
+        layout.title_divider(content_width),
+        Paragraph("一、送检图片信息", styles["h1"]),
+        layout.kv_table([[k, v] for k, v in payload["image_fields"]], styles,
+                        label_width=content_width * 0.28, value_width=content_width * 0.72),
+        layout.section_divider(content_width),
+        Paragraph("二、鉴定结论", styles["h1"]),
+        layout.kv_table([[k, v] for k, v in payload["verdict_fields"]], styles,
+                        label_width=content_width * 0.28, value_width=content_width * 0.72),
+        Spacer(1, 6),
+        Paragraph(payload["type_text"], styles["body"]),
+    ]
+
+    for item in payload["evidence_images"]:
+        # 半幅宽 + 高度上限：证据图不占满整页，报告整体控制在 1-2 页
+        flow = layout.image_with_caption(item["path"], item["caption"], styles,
+                                         max_width=content_width * 0.46, max_height=62 * mm)
+        if flow is not None:
+            story.append(flow)
+
+    story += [
+        Paragraph("三、定位内核明细", styles["h1"]),
+        layout.grid_table(["定位内核", "状态", "可疑度分数", "结果来源"],
+                          payload["engine_rows"], styles,
+                          col_widths=[content_width * 0.40, content_width * 0.15,
+                                      content_width * 0.20, content_width * 0.25]),
+        Spacer(1, 10),
+        Paragraph("四、口径与声明", styles["h1"]),
+    ]
+    story += [Paragraph(f"· {n}", styles["note"]) for n in payload["notes"]]
+
+    doc.build(story, onFirstPage=layout.page_footer(payload["report_id"]),
+              onLaterPages=layout.page_footer(payload["report_id"]))
+    return out_path
+
+
+def generate_report(analysis: dict, image: dict | None = None, out_dir=None,
+                    generated_at: datetime | None = None, compress: bool = True) -> dict:
+    """生成 PDF 鉴定报告（落盘 `outputs/reports/{report_id}.pdf`）。
+
+    参数：
+        analysis: 契约 §2 schema 结论（`/api/analyze` 的 data 或裸 final dict）
+        image:    送检图片信息（filename/sha256/size/case_id/uploaded_at），缺省时取 analysis["image"]
+        out_dir:  输出目录（测试可注入 tmp_path；默认 outputs/reports/）
+
+    返回（成功）：
+        {"success": True, "data": {report_id, path, filename, size, sha256, generated_at}}
+    失败返回 {"success": False, "message": 中文原因}（不外抛）。
+    """
+    try:
+        payload = build_report_payload(analysis, image=image, generated_at=generated_at)
+        directory = Path(out_dir) if out_dir is not None else DEFAULT_REPORT_DIR
+        out_path = directory / f"{payload['report_id']}.pdf"
+        render_report(payload, out_path, compress=compress)
+        raw = out_path.read_bytes()
+        return {
+            "success": True,
+            "data": {
+                "report_id": payload["report_id"],
+                "path": str(out_path),
+                "filename": out_path.name,
+                "size": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "generated_at": payload["generated_at"],
+            },
+        }
+    except Exception as exc:  # Fail Gracefully：任何异常都不外抛
+        return {"success": False, "message": f"报告生成失败：{exc}"}
+
+
+def find_report(report_id: str, out_dir=None) -> Path | None:
+    """按报告编号定位 PDF（严格校验编号，防路径穿越）。"""
+    if not isinstance(report_id, str) or not REPORT_ID_RE.match(report_id):
+        return None
+    directory = Path(out_dir) if out_dir is not None else DEFAULT_REPORT_DIR
+    path = directory / f"{report_id}.pdf"
+    return path if path.is_file() else None
