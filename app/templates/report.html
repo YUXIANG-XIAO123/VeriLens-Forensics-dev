@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriLens 鉴定报告</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+            background: #f0f2f5;
+            color: #303030;
+            padding: 24px;
+        }
+        .wrap { max-width: 1180px; margin: 0 auto; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #fff; border-radius: 12px; padding: 16px 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,.06); margin-bottom: 16px;
+        }
+        .topbar h1 { font-size: 20px; color: #1a365d; }
+        .topbar .sid { color: #909399; font-size: 12px; margin-top: 4px; font-family: Consolas, monospace; }
+        .actions { display: flex; gap: 10px; align-items: center; }
+        .btn {
+            padding: 10px 18px; border: none; border-radius: 6px; font-size: 14px;
+            cursor: pointer; transition: background .2s, opacity .2s;
+        }
+        .btn.primary { background: #409eff; color: #fff; }
+        .btn.primary:hover { background: #337ecc; }
+        .btn.ghost { background: #fff; color: #409eff; border: 1px solid #409eff; }
+        .btn.ghost:hover { background: #ecf5ff; }
+        .btn:disabled { opacity: .6; cursor: not-allowed; }
+        .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+        @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+        .card {
+            background: #fff; border-radius: 12px; padding: 20px 22px;
+            box-shadow: 0 2px 12px rgba(0,0,0,.06); margin-bottom: 16px;
+        }
+        .card h2 { font-size: 15px; color: #1a365d; margin-bottom: 14px; }
+        .card h2 .sub { font-size: 12px; color: #909399; font-weight: normal; margin-left: 8px; }
+        figure { margin-bottom: 18px; }
+        figure img {
+            width: 100%; border: 1px solid #ebeef5; border-radius: 8px; background: #fafafa; display: block;
+        }
+        figcaption { font-size: 12px; color: #909399; text-align: center; margin-top: 6px; }
+        .row { display: flex; padding: 8px 0; border-bottom: 1px dashed #ebeef5; font-size: 14px; }
+        .row:last-child { border-bottom: none; }
+        .row .k { color: #909399; width: 104px; flex-shrink: 0; font-size: 13px; }
+        .row .v { color: #303030; word-break: break-all; }
+        .row .v.mono { font-family: Consolas, monospace; font-size: 12.5px; }
+        .verdict { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+        .score { font-size: 40px; font-weight: 700; line-height: 1; }
+        .score small { font-size: 14px; color: #909399; font-weight: normal; }
+        .tag { padding: 4px 12px; border-radius: 999px; font-size: 13px; color: #fff; }
+        .lv-低 { background: #67c23a; } .lv-轻度 { background: #95d475; }
+        .lv-中 { background: #e6a23c; } .lv-高 { background: #f56c6c; }
+        .lv-严重 { background: #c0392b; } .lv-未知 { background: #909399; }
+        .conclusion {
+            background: #f5f7fa; border-left: 4px solid #409eff; border-radius: 6px;
+            padding: 12px 14px; font-size: 14.5px; line-height: 1.6; margin: 12px 0;
+        }
+        .conflict {
+            background: #fdf6ec; border-left: 4px solid #e6a23c; color: #b88230;
+            padding: 10px 14px; border-radius: 6px; font-size: 13.5px; margin-bottom: 12px;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #ebeef5; }
+        th { background: #f5f7fa; color: #1a365d; font-weight: 600; font-size: 13px; }
+        td.num { font-family: Consolas, monospace; }
+        .notes { font-size: 12.5px; color: #909399; line-height: 1.8; }
+        .loading { text-align: center; padding: 60px 20px; color: #606266; }
+        .spinner {
+            width: 34px; height: 34px; margin: 0 auto 16px; border: 3px solid #e4e7ed;
+            border-top-color: #409eff; border-radius: 50%; animation: spin .9s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .error { background: #fef0f0; color: #f56c6c; padding: 14px 18px; border-radius: 8px; font-size: 14px; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div>
+            <h1>VeriLens · 明鉴　图片篡改鉴定报告</h1>
+            <div class="sid" id="subline">正在读取…</div>
+        </div>
+        <div class="actions">
+            <button class="btn ghost" id="backBtn">返回上传页</button>
+            <button class="btn primary" id="pdfBtn" disabled>下载 PDF 报告</button>
+        </div>
+    </div>
+
+    <div class="card" id="loadingCard">
+        <div class="loading">
+            <div class="spinner"></div>
+            <div>正在检测…</div>
+            <div style="font-size:12.5px;color:#909399;margin-top:8px;">
+                首次分析需加载模型（约 4–8 秒）；命中缓存时约 0.01 秒
+            </div>
+        </div>
+    </div>
+    <div class="hidden" id="errorCard"><div class="error" id="errorMsg"></div></div>
+
+    <div class="hidden" id="main">
+        <div class="grid">
+            <!-- 左列：图像证据 -->
+            <div>
+                <div class="card">
+                    <h2>送检原图 <span class="sub" id="origName"></span></h2>
+                    <figure>
+                        <img id="origImg" alt="送检原图">
+                        <figcaption>原图（未叠加，作为对照与存证对象）</figcaption>
+                    </figure>
+                </div>
+                <div class="card" id="evidenceCard">
+                    <h2>定位证据图</h2>
+                    <div id="evidenceBox"></div>
+                </div>
+            </div>
+
+            <!-- 右列：结论与信息 -->
+            <div>
+                <div class="card">
+                    <h2>鉴定结论</h2>
+                    <div class="verdict">
+                        <span class="score" id="score">—<small>/100</small></span>
+                        <span class="tag lv-未知" id="riskTag">—</span>
+                    </div>
+                    <div class="conclusion" id="conclusion">—</div>
+                    <div class="conflict hidden" id="conflictBox"></div>
+                    <div class="row"><span class="k">判定通道</span><span class="v" id="mode">—</span></div>
+                    <div class="row"><span class="k">结果来源</span><span class="v" id="source">—</span></div>
+                    <div class="row"><span class="k">最可疑类型</span><span class="v" id="typeText">—</span></div>
+                </div>
+
+                <div class="card">
+                    <h2>送检图片信息</h2>
+                    <div class="row"><span class="k">文件名</span><span class="v mono" id="iName">—</span></div>
+                    <div class="row"><span class="k">案例编号</span><span class="v" id="iCase">—</span></div>
+                    <div class="row"><span class="k">SHA256</span><span class="v mono" id="iSha">—</span></div>
+                    <div class="row"><span class="k">文件大小</span><span class="v" id="iSize">—</span></div>
+                </div>
+
+                <div class="card">
+                    <h2>定位内核明细</h2>
+                    <table>
+                        <thead><tr><th>内核</th><th>状态</th><th>分数</th><th>来源</th></tr></thead>
+                        <tbody id="engineRows"></tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <h2>口径与声明</h2>
+                    <div class="notes" id="notes"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const q = new URLSearchParams(location.search);
+    const caseId = q.get("case_id");
+    const filename = q.get("filename");
+    const kernel = q.get("kernel") || "auto";
+
+    const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道", none: "无可用通道" };
+    const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
+    const STATUS_TEXT = { ok: "正常", degraded: "降级", failed: "失败" };
+
+    function fmtSize(b) {
+        if (b == null) return "—";
+        if (b < 1024) return b + " B";
+        if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+        return (b / 1048576).toFixed(1) + " MB";
+    }
+
+    // 把后端的绝对产物路径转成可访问的媒体 URL
+    function toMediaUrl(p) {
+        if (!p) return null;
+        const parts = String(p).split(/[\\/]/);
+        const kind = parts.find((s) => s === "masks" || s === "heatmaps");
+        if (!kind) return null;
+        return `/media/artifacts/${kind}/${encodeURIComponent(parts[parts.length - 1])}`;
+    }
+
+    function origUrl(image) {
+        return `/media/uploads/${encodeURIComponent(image.case_id)}/${encodeURIComponent(image.filename)}`;
+    }
+
+    function showError(msg) {
+        document.getElementById("loadingCard").classList.add("hidden");
+        document.getElementById("errorMsg").textContent = msg;
+        document.getElementById("errorCard").classList.remove("hidden");
+    }
+
+    function renderEvidence(deep, trad) {
+        const items = [
+            [deep && deep.heatmap_path, "图 1&nbsp; 深度内核可疑度热力图（概率图）"],
+            [deep && deep.mask_path, "图 2&nbsp; 深度内核定位掩膜（阈值 0.5）"],
+            [trad && trad.heatmap_path, "图 3&nbsp; 传统线索综合热力图"],
+        ].filter(([p]) => toMediaUrl(p));
+        const box = document.getElementById("evidenceBox");
+        if (items.length === 0) {
+            box.innerHTML = '<div class="notes">本次没有可展示的定位产物</div>';
+            document.getElementById("evidenceCard").classList.add("hidden");
+            return;
+        }
+        box.innerHTML = items.map(([p, cap]) =>
+            `<figure><img src="${toMediaUrl(p)}" alt="证据图" loading="lazy"><figcaption>${cap}</figcaption></figure>`
+        ).join("");
+    }
+
+    function render(data) {
+        const f = data.final, img = data.image, deep = data.deep || {}, trad = data.traditional || {};
+
+        document.getElementById("origImg").src = origUrl(img);
+        document.getElementById("origName").textContent = img.original_name || img.filename;
+        renderEvidence(deep, trad);
+
+        document.getElementById("score").innerHTML =
+            `${f.score == null ? "—" : f.score}<small>/100</small>`;
+        const tag = document.getElementById("riskTag");
+        tag.textContent = f.risk_level ? `${f.risk_level}（${f.risk_text || ""}）` : "—";
+        tag.className = "tag lv-" + (f.risk_level || "未知");
+        document.getElementById("conclusion").textContent = f.conclusion || "无可用结论";
+
+        if (f.evidence_conflict) {
+            const cb = document.getElementById("conflictBox");
+            cb.textContent = "证据冲突：深度未见异常但传统线索强烈，需人工复核。";
+            cb.classList.remove("hidden");
+        }
+
+        document.getElementById("mode").textContent = MODE_TEXT[f.mode] || f.mode || "—";
+        document.getElementById("source").textContent = SRC_TEXT[f.source] || f.source || "—";
+        const t = f.type || {};
+        document.getElementById("typeText").textContent =
+            `整图最可疑类型：${t.type || "unknown"}` + (t.sources && t.sources.length ? `（来源：${t.sources.join("、")}）` : "");
+
+        document.getElementById("iName").textContent = img.filename || "—";
+        document.getElementById("iCase").textContent = img.case_id || "—";
+        document.getElementById("iSha").textContent = img.sha256 || "—";
+        document.getElementById("iSize").textContent = fmtSize(img.size);
+
+        const rows = [
+            ["深度（open_vmunet / VM-UNetV2）", deep],
+            ["传统（ELA / 噪声 / JPEG-ghost / 边缘）", trad],
+        ];
+        document.getElementById("engineRows").innerHTML = rows.map(([label, r]) => {
+            if (!r || !r.status) return `<tr><td>${label}</td><td>未执行</td><td class="num">—</td><td>—</td></tr>`;
+            return `<tr><td>${label}</td><td>${STATUS_TEXT[r.status] || r.status}</td>
+                    <td class="num">${r.score == null ? "—" : r.score}</td>
+                    <td>${SRC_TEXT[r.source] || r.source || "—"}</td></tr>`;
+        }).join("");
+
+        const notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"];
+        if (String(f.source) === "fallback") notes.push("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。");
+        if (f.status === "degraded") notes.push("本次结果处于降级状态（部分通道不可用或权重匹配度不足）。");
+        notes.push("本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。");
+        document.getElementById("notes").innerHTML = notes.map((n) => "· " + n).join("<br>");
+
+        document.getElementById("loadingCard").classList.add("hidden");
+        document.getElementById("main").classList.remove("hidden");
+        document.getElementById("subline").textContent =
+            `案例 ${img.case_id} ｜ ${img.filename} ｜ 判定通道：${MODE_TEXT[f.mode] || f.mode}`;
+    }
+
+    async function runAnalysis() {
+        if (!caseId || !filename) {
+            showError("缺少参数：请从上传页点击「查看完整报告」，或在地址栏提供 ?case_id=...&filename=...");
+            return;
+        }
+        try {
+            const resp = await fetch("/api/analyze", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ case_id: caseId, filename: filename, kernel: kernel }),
+            });
+            const body = await resp.json();
+            if (!resp.ok || !body.success) {
+                showError(body.message || "检测失败");
+                return;
+            }
+            render(body.data);
+            window.__analysis = body.data;   // 供生成 PDF 复用
+            document.getElementById("pdfBtn").disabled = false;
+        } catch (err) {
+            showError("网络错误：" + err.message);
+        }
+    }
+
+    document.getElementById("pdfBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("pdfBtn");
+        if (!window.__analysis) return;
+        btn.disabled = true;
+        btn.textContent = "正在生成…";
+        try {
+            const resp = await fetch("/api/report/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(window.__analysis),
+            });
+            const body = await resp.json();
+            if (!resp.ok || !body.success) {
+                alert(body.message || "报告生成失败");
+                return;
+            }
+            window.open(body.data.download_url, "_blank");
+        } catch (err) {
+            alert("网络错误：" + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "下载 PDF 报告";
+        }
+    });
+
+    document.getElementById("backBtn").addEventListener("click", () => { location.href = "/"; });
+    runAnalysis();
+</script>
+</body>
+</html>
