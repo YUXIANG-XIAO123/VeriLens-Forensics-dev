@@ -1,0 +1,267 @@
+"""鉴定报告测试（#8）：报告字段整理 + PDF 渲染 + 生成/下载接口。
+
+策略：
+- **内容断言**：用 `pypdf` 提取 PDF 文本，直接验证 DoD 要求的字段（文件名 / SHA256 / 分数 / 风险等级 / 结论）
+  真的出现在报告里 —— 中文字体走「本机字体文件 → reportlab 内置 CID 字体」两级回退，
+  故 CI（无 CJK 字体文件）也能提取中文，断言无需跳过。
+- **证据图断言**：检查页面资源里确有内嵌图像对象（XObject），不是只看文件大小。
+- **不依赖权重/GPU**：入参用契约 §2 schema 的 mock dict（Owner 放行说明允许）。
+
+运行：pytest tests/test_report_generator.py -q
+"""
+import io
+from datetime import datetime
+
+import pytest
+from PIL import Image
+from pypdf import PdfReader
+
+from app.app import create_app
+from app.services import report_generator as rg
+from app.services import storage
+from app.templates import report_layout as layout
+
+
+# ------------------------------------------------------------------ 测试数据
+def _img_file(tmp_path, name="heat.png", size=(256, 256), fill=0) -> str:
+    p = tmp_path / name
+    Image.new("L", size, fill).save(p)
+    return str(p)
+
+
+def _mock_analysis(tmp_path, **final_overrides) -> dict:
+    """契约 §2 schema 风格的 mock 分析结果（final + image + deep + traditional）。"""
+    heat = _img_file(tmp_path, "heat.png", fill=0)
+    mask = _img_file(tmp_path, "mask.png", fill=128)
+    final = {
+        "score": 85, "status": "ok", "risk_level": "严重", "risk_text": "严重风险",
+        "conclusion": "检测到大面积高置信可疑区域，强烈建议人工复核。",
+        "evidence_conflict": False, "mode": "deep", "source": "live",
+        "type": {"type": "unknown", "confidence": None, "sources": []},
+        "detail": {"notes": []},
+    }
+    final.update(final_overrides)
+    return {
+        "image": {
+            "filename": "转账截图_20260915_223301_ab12cd34.png",
+            "original_name": "转账截图.png",
+            "sha256": "ab12cd34" + "0" * 56,
+            "size": 23743,
+            "case_id": "c001",
+        },
+        "final": final,
+        "deep": {"provider": "open_vmunet", "status": "ok", "score": 100.0, "source": "live",
+                 "heatmap_path": heat, "mask_path": mask, "message": "深度内核分析完成"},
+        "traditional": {"provider": "traditional", "status": "ok", "score": 51.3, "source": "live",
+                        "heatmap_path": heat, "message": "传统取证线索分析完成"},
+        "kernel": "auto",
+    }
+
+
+def _pdf_text(path) -> str:
+    reader = PdfReader(str(path))
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+def _page_image_count(path) -> int:
+    """统计 PDF 内嵌图像对象数量（证明证据图真的进了报告）。"""
+    total = 0
+    for page in PdfReader(str(path)).pages:
+        try:
+            res = page["/Resources"]
+            res = res.get_object() if hasattr(res, "get_object") else res
+            xobj = res.get("/XObject")
+            if xobj is None:
+                continue
+            xobj = xobj.get_object() if hasattr(xobj, "get_object") else xobj
+            total += sum(1 for k in xobj if str(xobj[k].get("/Subtype")) == "/Image")
+        except Exception:
+            continue
+    return total
+
+
+# ------------------------------------------------------- 报告字段整理（纯函数）
+def test_payload_contains_dod_fields(tmp_path):
+    payload = rg.build_report_payload(
+        _mock_analysis(tmp_path), generated_at=datetime(2026, 9, 15, 22, 33, 1)
+    )
+    flat = dict(payload["image_fields"]) | dict(payload["verdict_fields"])
+
+    assert flat["文件名"] == "转账截图_20260915_223301_ab12cd34.png"
+    assert flat["SHA256 指纹"] == "ab12cd34" + "0" * 56
+    assert flat["可疑度分数"] == "85 / 100"
+    assert flat["风险等级"] == "严重（严重风险）"
+    assert flat["检测结论"] == "检测到大面积高置信可疑区域，强烈建议人工复核。"
+    assert flat["结果来源"] == "live（本次实跑）"
+    assert flat["判定通道"] == "深度融合（深度主证 + 传统佐证）"
+    assert payload["report_id"] == "VL-20260915-223301-ab12cd34"
+    assert payload["generated_at"] == "2026-09-15 22:33:01"
+
+
+def test_payload_handles_bare_final_dict(tmp_path):
+    """兼容入参：直接传 final dict（无 image/deep/traditional）。"""
+    payload = rg.build_report_payload({"score": 0, "risk_level": "低", "risk_text": "低风险",
+                                       "conclusion": "未发现明显篡改痕迹。", "mode": "deep",
+                                       "source": "cached", "status": "ok"})
+    flat = dict(payload["verdict_fields"])
+    assert flat["可疑度分数"] == "0 / 100"
+    assert flat["结果来源"] == "cached（命中缓存）"
+    assert dict(payload["image_fields"])["SHA256 指纹"] == "—"
+
+
+def test_payload_notes_conflict_and_fallback(tmp_path):
+    payload = rg.build_report_payload(_mock_analysis(
+        tmp_path, evidence_conflict=True, mode="traditional_fallback", source="fallback",
+    ))
+    notes = " ".join(payload["notes"])
+    assert "传统回退" in notes
+    assert dict(payload["verdict_fields"])["证据冲突"].startswith("是")
+
+
+def test_payload_lists_engine_rows_and_images(tmp_path):
+    payload = rg.build_report_payload(_mock_analysis(tmp_path))
+    labels = [row[0] for row in payload["engine_rows"]]
+    assert labels == ["深度（open_vmunet）", "传统（ELA/噪声/ghost/边缘）"]
+    assert payload["engine_rows"][1][2] == "51.3"          # 传统分数原样展示
+    # 深度 heatmap 与传统 heatmap 同路径 → 去重后 2 张（heat + mask）
+    assert len(payload["evidence_images"]) == 2
+
+
+def test_payload_reads_attestation_time(tmp_path, monkeypatch):
+    """上传（存证）时间：缺字段时回查案例元信息（case.json）。"""
+    monkeypatch.setattr(storage, "DEFAULT_UPLOAD_DIR", tmp_path / "uploads")
+    storage.create_case("c009")
+    payload = rg.build_report_payload({"final": {"score": 1, "risk_level": "低"}},
+                                      image={"case_id": "c009", "filename": "a.png"})
+    uploaded = dict(payload["image_fields"])["上传（存证）时间"]
+    assert uploaded != "—" and len(uploaded) >= 10
+
+
+# --------------------------------------------------------------- PDF 渲染
+def test_generate_report_creates_valid_pdf(tmp_path):
+    r = rg.generate_report(_mock_analysis(tmp_path), out_dir=tmp_path / "reports")
+    assert r["success"] is True, r
+    path = r["data"]["path"]
+    raw = open(path, "rb").read()
+    assert raw.startswith(b"%PDF") and raw.rstrip().endswith(b"%%EOF")
+    assert r["data"]["size"] == len(raw) > 5000
+    assert len(r["data"]["sha256"]) == 64
+
+
+def test_report_pdf_contains_dod_text(tmp_path):
+    """DoD：PDF 里能看到 SHA256（以及分数/风险等级/结论）。"""
+    analysis = _mock_analysis(tmp_path)
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    text = _pdf_text(r["data"]["path"])
+    # 长串在版面上会折行 → 断言时去掉空白（不改变「全文可见」这一事实）
+    compact = "".join(text.split())
+
+    assert analysis["image"]["sha256"] in compact         # SHA256 全文可见
+    assert "85/100" in compact
+    assert "严重" in text and "严重风险" in text
+    assert "强烈建议人工复核" in text
+    assert "转账截图_20260915_223301_ab12cd34.png" in compact
+    assert "VeriLens" in text
+
+
+def test_report_pdf_embeds_evidence_images(tmp_path):
+    """DoD：报告里能看到热力图（内嵌图像对象，而非仅文字）。"""
+    r = rg.generate_report(_mock_analysis(tmp_path), out_dir=tmp_path / "reports")
+    images = _page_image_count(r["data"]["path"])
+    assert images >= 2, f"证据图未内嵌（count={images}）"
+
+
+def test_report_pdf_without_evidence_images_still_builds(tmp_path):
+    """证据图路径不存在时不崩（fail-graceful），报告仍可生成。"""
+    analysis = _mock_analysis(tmp_path)
+    analysis["deep"]["heatmap_path"] = str(tmp_path / "missing.png")
+    analysis["deep"]["mask_path"] = str(tmp_path / "missing2.png")
+    analysis["traditional"]["heatmap_path"] = str(tmp_path / "missing3.png")
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    assert r["success"] is True
+    assert _page_image_count(r["data"]["path"]) == 0
+    assert "强烈建议人工复核" in _pdf_text(r["data"]["path"])   # 文字结论仍在
+
+
+def test_font_registration_has_cjk_fallback():
+    """字体两级回退：本机字体文件或内置 CID 字体，都不应退化成 Helvetica。"""
+    font = layout.register_report_font()
+    assert font["source"] in ("file", "builtin")
+    assert font["name"]
+
+
+def test_generate_report_fails_gracefully(tmp_path, monkeypatch):
+    """异常不外抛：渲染失败返回 success=False + 中文原因。"""
+    monkeypatch.setattr(rg, "render_report", lambda *a, **k: (_ for _ in ()).throw(OSError("磁盘满")))
+    r = rg.generate_report(_mock_analysis(tmp_path), out_dir=tmp_path / "reports")
+    assert r["success"] is False
+    assert "报告生成失败" in r["message"]
+
+
+# ------------------------------------------------------------------ find_report
+def test_find_report_and_reject_traversal(tmp_path):
+    r = rg.generate_report(_mock_analysis(tmp_path), out_dir=tmp_path / "reports")
+    rid = r["data"]["report_id"]
+    assert rg.find_report(rid, out_dir=tmp_path / "reports") is not None
+    assert rg.find_report("../../etc/passwd", out_dir=tmp_path / "reports") is None
+    assert rg.find_report("VL-20990101-000000-deadbeef", out_dir=tmp_path / "reports") is None
+    assert rg.find_report("", out_dir=tmp_path / "reports") is None
+
+
+# ------------------------------------------------------------------ 接口
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(rg, "DEFAULT_REPORT_DIR", tmp_path / "reports")
+    monkeypatch.setattr(storage, "DEFAULT_UPLOAD_DIR", tmp_path / "uploads")
+    return create_app().test_client()
+
+
+def test_api_generate_and_download(client, tmp_path):
+    r = client.post("/api/report/generate", json=_mock_analysis(tmp_path))
+    assert r.status_code == 201
+    data = r.get_json()["data"]
+    assert data["report_id"].startswith("VL-")
+    assert data["download_url"] == f"/api/report/download/{data['report_id']}"
+
+    d = client.get(data["download_url"])
+    assert d.status_code == 200
+    assert d.mimetype == "application/pdf"
+    assert "attachment" in d.headers["Content-Disposition"]
+    assert d.data.startswith(b"%PDF")
+
+
+def test_api_download_by_query_param(client, tmp_path):
+    rid = client.post("/api/report/generate",
+                      json=_mock_analysis(tmp_path)).get_json()["data"]["report_id"]
+    d = client.get(f"/api/report/download?report_id={rid}")
+    assert d.status_code == 200 and d.data.startswith(b"%PDF")
+
+
+def test_api_generate_requires_analysis(client):
+    r = client.post("/api/report/generate", json={})
+    assert r.status_code == 400
+    assert "缺少分析结果" in r.get_json()["message"]
+
+
+def test_api_download_unknown_report(client):
+    r = client.get("/api/report/download/VL-20990101-000000-deadbeef")
+    assert r.status_code == 404
+    assert "不存在" in r.get_json()["message"]
+
+
+def test_api_download_missing_id(client):
+    r = client.get("/api/report/download")
+    assert r.status_code == 400
+    assert "报告编号" in r.get_json()["message"]
+
+
+def test_api_generate_accepts_bare_final(client):
+    """前端只拿到 final 时也应能生成（契约 §2 schema 可直接入参）。"""
+    r = client.post("/api/report/generate", json={
+        "final": {"score": 12, "risk_level": "低", "risk_text": "低风险",
+                  "conclusion": "未发现明显篡改痕迹。", "mode": "deep", "source": "live",
+                  "status": "ok"},
+        "image": {"filename": "a.png", "sha256": "f" * 64, "size": 1024},
+    })
+    assert r.status_code == 201
+    assert r.get_json()["data"]["size"] > 0
