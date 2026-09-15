@@ -44,6 +44,19 @@ def _run_or_zero(fn, name: str, image_path: str, ref_shape, failed: list) -> np.
         return np.zeros(tuple(ref_shape), dtype=np.float32)
 
 
+def _normalize_weights(failed: list) -> dict:
+    """失败线索剔除后按剩余权重归一（纯函数，供 run_traditional 与单测直调）。
+
+    failed 元素形如 "noise(ValueError)"，取 "(" 前的线索名剔除。
+    全部失败时返回空字典（调用方需兜底）。
+    """
+    weights = dict(_W_BASE)
+    for f in failed:
+        weights.pop(f.split("(")[0], None)
+    total = sum(weights.values()) or 1.0
+    return {k: v / total for k, v in weights.items()}
+
+
 def _count_regions(mask_bin: np.ndarray) -> int:
     """统计可疑连通域数量（面积 ≥ 图面积 0.05% 的才算）。"""
     if mask_bin.sum() == 0:
@@ -76,11 +89,7 @@ def run_traditional(image_path: str) -> dict:
     }
 
     # 权重：失败线索剔除后按剩余权重归一（分数不被静默稀释）
-    weights = dict(_W_BASE)
-    for f in failed:
-        weights.pop(f.split("(")[0], None)
-    total_w = sum(weights.values()) or 1.0
-    weights = {k: v / total_w for k, v in weights.items()}
+    weights = _normalize_weights(failed)
 
     raw = np.zeros((h, w), dtype=np.float32)
     for k, wt in weights.items():
