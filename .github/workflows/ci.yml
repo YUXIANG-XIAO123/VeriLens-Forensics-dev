@@ -27,3 +27,5 @@ jobs:
         run: python -m pytest tests/test_traditional.py -q
       - name: Deep kernel adapter tests
         run: python -m pytest tests/test_open_kernel.py tests/test_result_cache.py -q
+      - name: Fusion decision tests
+        run: python -m pytest tests/test_fusion.py -q

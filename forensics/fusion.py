@@ -1,0 +1,247 @@
+"""融合决策层（契约 v1 §6；Issue #6）。
+
+职责：把「深度内核结果」（契约 §2 统一 schema）与「传统线索结果」（契约 §5）
+按契约规则合成**最终结论**：合成分 + 风险分档 + 一句中文结论。
+
+## 边界（重要，避免与 §12 冲突）
+本模块**不做** heatmap/mask → score 的聚合。那是契约 §12「段 2 · 唯一聚合」的职责，
+由各 provider 调用 `forensics/utils/scoring.py::score_from_map` 完成（全系统唯一）。
+融合层只消费两路**已聚合好的 0-100 分数**，按 §6 做加权与冲突裁决，
+**禁止在此另立聚合公式**（§12.1 原则：归一化段各 provider 自由，聚合段全系统唯一）。
+
+## 规则（契约 §6）
+1. `kernel.status == "ok"` 且 `score` 非 None：
+   - `final = round(0.7 · kernel.score + 0.3 · trad.score)`
+   - 同向性检查：`kernel.score < 15` 而 `trad.score >= 40` → `final = trad.score`，
+     并置 `evidence_conflict=True`（"深度未见异常但传统线索强烈，需人工复核"）
+2. 否则（degraded / failed）：`final = trad.score`，`mode="traditional_fallback"`
+   —— 深度 `status="degraded"` 亦走本规则（§6 仅 `ok` 参与加权）；
+      传统 `status="degraded"`（部分线索失败）仍视为可用（§5）。
+
+风险分档（§6）：`<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重`。
+
+> ⚠️ 契约内部张力（已在 Issue #6 报告，待 Owner 裁定，未自行改口径）：
+> §12.7.1 在 v1.3 刻度下另给了**临时四档**（0 未发现异常 / 0<s<45 待标定 / 45-70 中高 / >70 高）。
+> 本实现按 Issue #6 的 DoD 采用 §6 五档。
+
+## `source` 字段（契约 §13）
+融合层即编排层，负责 `source` 的最终取值：
+- 深度通道成功（mode="deep"）→ 透传 provider 的 `"live"` / `"cached"`（§13.2）
+- 走降级通道（mode="traditional_fallback"）→ `"fallback"`（§13.3 只允许编排层设置）
+- 两路皆不可用 → `None` + `status="failed"`（§13.4）
+
+## `status` 字段
+§6 的返回结构未含 status，但 §13.4 以「`source=None` 与 `status="failed"` 同时出现」描述失败态，
+故此处显式返回：`ok` / `degraded`（仅深度单通道出分）/ `failed`。
+
+权重 `0.7 / 0.3` 为**未标定起点**（§11.1）：W5 前需用双集分布校准，阶段 B 标定后回写契约。
+"""
+from __future__ import annotations
+
+from typing import Any, Optional
+
+# 融合权重（契约 §6；未标定起点，见 §11.1）
+W_DEEP = 0.7
+W_TRAD = 0.3
+
+# 同向性（证据冲突）判据（契约 §6）
+CONFLICT_DEEP_MAX = 15.0   # 深度分低于此值 = 「深度未见异常」
+CONFLICT_TRAD_MIN = 40.0   # 传统分高于此值 = 「传统线索强烈」
+
+# 风险分档（契约 §6）：(上限含端点, 档位名, 档位短语, 中文一句话结论)
+_BANDS: tuple[tuple[float, str, str, str], ...] = (
+    (12.0, "低", "低风险", "未发现明显篡改痕迹。"),
+    (25.0, "轻度", "轻度风险", "存在轻微可疑迹象，建议结合原图复核。"),
+    (45.0, "中", "中风险", "检测到局部可疑区域，建议复核。"),
+    (70.0, "高", "高风险", "检测到较明显局部可疑区域，建议复核。"),
+    (float("inf"), "严重", "严重风险", "检测到大面积高置信可疑区域，强烈建议人工复核。"),
+)
+
+# 证据冲突结论（契约 §6 原文措辞，不自创）
+CONFLICT_CONCLUSION = "深度未见异常但传统线索强烈，需人工复核。"
+FAILED_CONCLUSION = "分析失败：深度与传统通道均不可用，无可用结论。"
+
+# type 枚举（契约 §2 / §11.2）
+TYPE_ENUM = ("splice", "copy_move", "recompress", "inpaint")
+
+_KERNEL_USABLE_STATUS = ("ok",)                 # §6 规则 1：仅 status="ok" 走加权
+_TRAD_USABLE_STATUS = ("ok", "degraded")        # §5：传统 degraded（部分线索失败）仍可用
+_VALID_SOURCES = ("live", "cached")
+
+
+def risk_band(score: float) -> dict:
+    """按契约 §6 把 0-100 分映射为 {risk_level, risk_text, conclusion}。
+
+    档位：<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重。
+    """
+    s = float(score)
+    for upper, level, text, conclusion in _BANDS:
+        if s <= upper:
+            return {"risk_level": level, "risk_text": text, "conclusion": conclusion}
+    raise AssertionError("unreachable: 末档上界为 +inf")  # pragma: no cover
+
+
+def _score_of(result: Any, allowed_status: tuple[str, ...]) -> Optional[float]:
+    """取「可用分数」：status 在允许集合内且 score 非 None，否则视为不可用。
+
+    深度通道只接受 `status="ok"`（§6 规则 1；degraded 走规则 2 回退传统）；
+    传统通道接受 `ok` / `degraded`（§5 部分线索失败仍出分）。
+    兼容契约 §5 的 traditional 原始 dict 与 §2 schema dict。
+    """
+    if not isinstance(result, dict):
+        return None
+    if result.get("status") not in allowed_status:
+        return None
+    score = result.get("score")
+    if score is None:
+        return None
+    try:
+        return float(score)
+    except (TypeError, ValueError):
+        return None
+
+
+def _valid_type(value: Any) -> Optional[str]:
+    """type_hint 是否为契约枚举内的有效取值（"unknown" / None / 非法值 → 视为未知）。"""
+    return value if isinstance(value, str) and value in TYPE_ENUM else None
+
+
+def _deep_source(kernel: dict, notes: list) -> str:
+    """深度通道成功时确定最终 source：透传 provider 的 live/cached（§13.2）。"""
+    src = kernel.get("source")
+    if src in _VALID_SOURCES:
+        return src
+    if src is None:
+        notes.append("深度 provider 未提供 source，融合层按「本次实跑」记为 live（契约 §13.2）")
+    else:
+        notes.append(f"深度 provider 返回非法 source={src!r}，已按契约 §13 记为 live")
+    return "live"
+
+
+def _type_segment(kernel: dict, trad: dict, notes: list) -> dict:
+    """type 段（契约 §11.2）：深度可用以深度为准 → 深度未知取传统 → 冲突无法裁决取 unknown。"""
+    k_type = _valid_type(kernel.get("type_hint"))
+    t_type = _valid_type(trad.get("type_hint"))
+    if k_type and t_type:
+        if k_type == t_type:
+            return {"type": k_type, "confidence": None, "sources": ["kernel", "traditional"]}
+        notes.append("类型冲突且无法裁决（契约 §11.2 规则 3）→ unknown，报告需标注「需人工复核」")
+        return {"type": "unknown", "confidence": None, "sources": ["kernel", "traditional"]}
+    if k_type:
+        return {"type": k_type, "confidence": None, "sources": ["kernel"]}
+    if t_type:
+        return {"type": t_type, "confidence": None, "sources": ["traditional"]}
+    return {"type": "unknown", "confidence": None, "sources": []}
+
+
+def fuse(kernel: dict, trad: dict) -> dict:
+    """融合深度内核结果与传统线索结果，输出最终结论（契约 §6）。
+
+    参数：
+        kernel: 契约 §2 统一 schema dict（provider analyze 的返回）
+        trad:   契约 §5 traditional 结果 dict（run_traditional 的返回；亦兼容 §2 schema）
+
+    返回：
+        {
+          "score": float | None,          # 最终 0-100 分（失败为 None）
+          "status": "ok" | "degraded" | "failed",
+          "risk_level": "低|轻度|中|高|严重|未知",
+          "risk_text": str,               # 档位短语
+          "evidence_conflict": bool,      # 深度与传统结论冲突（§6 同向性检查）
+          "mode": "deep" | "traditional_fallback" | "none",
+          "source": "live" | "cached" | "fallback" | None,   # 契约 §13
+          "conclusion": str,              # 可直接展示的中文一句话结论
+          "type": {"type": str, "confidence": float | None, "sources": [引擎列表]},  # §11.2
+          "detail": {...},                # 两路原始输出 + 权重 + 档位口径 + 说明
+        }
+
+    本函数不抛异常：两路都不可用时返回 failed + 中文结论（契约 §7.2 系统永远有输出）。
+    """
+    k: dict = kernel if isinstance(kernel, dict) else {}
+    t: dict = trad if isinstance(trad, dict) else {}
+    notes: list[str] = []
+
+    k_score = _score_of(k, _KERNEL_USABLE_STATUS)
+    t_score = _score_of(t, _TRAD_USABLE_STATUS)
+
+    if k_score is not None and t_score is not None:
+        # 路径 1：深度可用 → §6 加权 + 同向性检查
+        mode = "deep"
+        status = "ok"
+        source = _deep_source(k, notes)
+        evidence_conflict = k_score < CONFLICT_DEEP_MAX and t_score >= CONFLICT_TRAD_MIN
+        if evidence_conflict:
+            final = t_score
+            notes.append(
+                f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
+                f">= {CONFLICT_TRAD_MIN:g}，按契约 §6 以传统为准"
+            )
+        else:
+            final = round(W_DEEP * k_score + W_TRAD * t_score)
+    elif t_score is not None:
+        # 路径 2：深度 degraded/failed → 传统回退（§6 规则 2；source=fallback 见 §13.3）
+        mode = "traditional_fallback"
+        status = "ok"
+        source = "fallback"
+        evidence_conflict = False
+        final = t_score
+        notes.append(
+            f"深度通道不可用（status={k.get('status')!r}），已按契约 §6 规则 2 回退传统线索"
+        )
+    elif k_score is not None:
+        # 路径 3：传统不可用、深度可用（传统应始终可用，此处为防御式兜底，§7.2）
+        mode = "deep"
+        status = "degraded"
+        source = _deep_source(k, notes)
+        evidence_conflict = False
+        final = k_score
+        notes.append(
+            f"传统通道不可用（status={t.get('status')!r}），仅以深度结果出分（降级透明，契约 §7.2）"
+        )
+    else:
+        # 路径 4：两路皆不可用 → 无可用结果（§13.4：source=None 与 status="failed" 同时出现）
+        mode = "none"
+        status = "failed"
+        source = None
+        evidence_conflict = False
+        final = None
+        notes.append("深度与传统通道均不可用，无可用结论")
+
+    if final is None:
+        band = {"risk_level": "未知", "risk_text": "未知", "conclusion": FAILED_CONCLUSION}
+    else:
+        band = risk_band(final)
+        if evidence_conflict:
+            band = dict(band, conclusion=CONFLICT_CONCLUSION)
+
+    return {
+        "score": final,
+        "status": status,
+        "risk_level": band["risk_level"],
+        "risk_text": band["risk_text"],
+        "evidence_conflict": evidence_conflict,
+        "mode": mode,
+        "source": source,
+        "conclusion": band["conclusion"],
+        "type": _type_segment(k, t, notes),
+        "detail": {
+            "kernel": {
+                "provider": k.get("provider"),
+                "status": k.get("status"),
+                "score": k_score,
+                "score_raw": k.get("score"),
+                "source": k.get("source"),
+                "message": k.get("message"),
+            },
+            "traditional": {
+                "status": t.get("status"),
+                "score": t_score,
+                "score_raw": t.get("score"),
+                "regions": t.get("regions"),
+                "message": t.get("message"),
+            },
+            "weights": {"deep": W_DEEP, "traditional": W_TRAD},
+            "band_scheme": "契约 §6（<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重）",
+            "notes": notes,
+        },
+    }
