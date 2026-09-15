@@ -1,0 +1,274 @@
+"""W6 分析编排测试：`POST /api/analyze` + `GET /api/kernels`。
+
+策略：**不依赖权重/GPU** —— 用假 provider 注入（避免 CI 环境跑真推理），
+但结论必须来自真实 `forensics.fusion.fuse()`，用来验证编排层与融合层的对接口径
+（§6 加权 / §11.3 超时与像素上限 / §13 source 语义）。
+
+运行：pytest tests/test_analyze_api.py -q
+"""
+import io
+import time
+
+import pytest
+from PIL import Image
+
+from app.app import create_app
+from app.services import analysis, storage
+
+
+# ------------------------------------------------------------------ 假 provider
+class _FakeProvider:
+    """最小 provider 替身：返回固定 schema dict，可模拟耗时。"""
+
+    def __init__(self, result: dict, delay: float = 0.0):
+        self._result = result
+        self._delay = delay
+        self.calls = 0
+
+    def available(self) -> bool:
+        return True
+
+    def analyze(self, image_path: str) -> dict:
+        self.calls += 1
+        if self._delay:
+            time.sleep(self._delay)
+        return self._result
+
+
+def _deep_ok(score=80.0, source="live", type_hint="unknown") -> dict:
+    return {
+        "provider": "open_vmunet", "status": "ok", "message": "深度内核分析完成",
+        "score": score, "mask_path": "outputs/masks/x_mask.png",
+        "heatmap_path": "outputs/masks/x_heatmap.png", "overlay_path": None,
+        "type_hint": type_hint, "elapsed_ms": 100, "source": source, "meta": {},
+    }
+
+
+def _deep_failed(message="深度内核未就绪：权重文件不存在") -> dict:
+    return {
+        "provider": "open_vmunet", "status": "failed", "message": message, "score": None,
+        "mask_path": None, "heatmap_path": None, "overlay_path": None, "type_hint": None,
+        "elapsed_ms": 0, "source": None, "meta": {},
+    }
+
+
+def _trad_ok(score=60.0) -> dict:
+    return {
+        "provider": "traditional", "status": "ok", "message": "传统取证线索分析完成",
+        "score": score, "mask_path": "outputs/heatmaps/x.png",
+        "heatmap_path": "outputs/heatmaps/x.png", "overlay_path": None, "type_hint": None,
+        "elapsed_ms": 50, "source": "live",
+        "meta": {"regions": 1, "maps": ["ela", "noise", "ghost", "edge"]},
+    }
+
+
+def _trad_failed(message="传统分析失败：引擎异常") -> dict:
+    return {
+        "provider": "traditional", "status": "failed", "message": message, "score": None,
+        "mask_path": None, "heatmap_path": None, "overlay_path": None, "type_hint": None,
+        "elapsed_ms": 0, "source": None, "meta": {},
+    }
+
+
+@pytest.fixture
+def fake_providers(monkeypatch):
+    """注入假 provider；返回 dict 便于测试中断言调用次数。"""
+    fakes: dict = {}
+
+    def install(deep_result: dict, trad_result: dict, deep_delay: float = 0.0):
+        fakes["deep"] = _FakeProvider(deep_result, delay=deep_delay)
+        fakes["trad"] = _FakeProvider(trad_result)
+
+        def fake_get_provider(name=None):
+            if name == analysis.DEEP_PROVIDER:
+                return fakes["deep"]
+            if name == analysis.TRAD_PROVIDER:
+                return fakes["trad"]
+            return None
+
+        monkeypatch.setattr(analysis, "get_provider", fake_get_provider)
+        return fakes
+
+    return install
+
+
+@pytest.fixture(autouse=True)
+def _isolate_uploads(tmp_path, monkeypatch):
+    """上传目录隔离到 tmp，避免污染仓库 uploads/。"""
+    monkeypatch.setattr(storage, "DEFAULT_UPLOAD_DIR", tmp_path / "uploads")
+
+
+def _png_bytes(size=(64, 64), color=(120, 130, 140)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _client():
+    return create_app().test_client()
+
+
+# ------------------------------------------------------------ 路径 1：双通道融合
+def test_analyze_upload_then_fuse(fake_providers):
+    fake_providers(_deep_ok(score=80.0), _trad_ok(score=60.0))
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_png_bytes()), "转账截图.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["success"] is True
+
+    data = body["data"]
+    assert len(data["image"]["sha256"]) == 64          # 存证先于分析（复用 #3）
+    assert data["kernel"] == "auto"
+
+    final = data["final"]
+    assert final["score"] == round(0.7 * 80.0 + 0.3 * 60.0) == 74
+    assert final["mode"] == "deep"
+    assert final["source"] == "live"                   # §13.2：本次实跑
+    assert final["evidence_conflict"] is False
+    assert final["risk_level"] == "严重"
+    assert final["conclusion"]                         # 可直接展示的中文结论
+    assert data["traditional"]["status"] == "ok"
+    assert data["deep"]["status"] == "ok"
+
+
+def test_analyze_json_mode_uses_attested_file(fake_providers, tmp_path):
+    fake_providers(_deep_ok(score=10.0), _trad_ok(score=50.0))
+    c = _client()
+    up = c.post("/api/upload",
+                data={"file": (io.BytesIO(_png_bytes()), "证据.png"), "case_id": "c001"},
+                content_type="multipart/form-data").get_json()["data"]
+
+    r = c.post("/api/analyze", json={"case_id": "c001", "filename": up["filename"]})
+    assert r.status_code == 200
+    data = r.get_json()["data"]
+    assert data["image"]["filename"] == up["filename"]
+    assert data["image"]["sha256"] == up["sha256"]      # 与存证指纹一致
+    # 深度 10 (<15) 且传统 50 (>=40) → 冲突路径（§6 同向性检查）
+    assert data["final"]["evidence_conflict"] is True
+    assert data["final"]["score"] == 50.0
+    assert "人工复核" in data["final"]["conclusion"]
+
+
+# ------------------------------------------------- 内核切换（#9「双内核各跑一遍」）
+def test_analyze_traditional_only_marks_fallback(fake_providers):
+    fake_providers(_deep_ok(), _trad_ok(score=30.0))
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_png_bytes()), "a.png"), "kernel": "traditional"},
+        content_type="multipart/form-data",
+    )
+    data = r.get_json()["data"]
+    assert data["kernel"] == "traditional"
+    assert data["deep"] == {}                            # 未尝试深度通道
+    assert data["final"]["mode"] == "traditional_fallback"
+    assert data["final"]["source"] == "fallback"         # §13.3：编排层设置
+    assert data["final"]["score"] == 30.0
+
+
+def test_analyze_deep_unavailable_falls_back(fake_providers):
+    fake_providers(_deep_failed(), _trad_ok(score=66.0))
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_png_bytes()), "b.png")},
+        content_type="multipart/form-data",
+    )
+    final = r.get_json()["data"]["final"]
+    assert final["mode"] == "traditional_fallback"
+    assert final["source"] == "fallback"
+    assert final["score"] == 66.0
+    assert final["risk_level"] == "高"
+
+
+def test_deep_timeout_falls_back_to_traditional(fake_providers, tmp_path):
+    """§11.3：深度超时 → failed → 融合回退传统，source=fallback。"""
+    fake_providers(_deep_ok(), _trad_ok(score=40.0), deep_delay=0.3)
+    img = tmp_path / "slow.png"
+    img.write_bytes(_png_bytes())
+
+    result = analysis.run_analysis(str(img), deep_timeout=0.05)
+    assert result["deep"]["status"] == "failed"
+    assert "超时" in result["deep"]["message"]
+    assert result["final"]["mode"] == "traditional_fallback"
+    assert result["final"]["source"] == "fallback"
+
+
+# ------------------------------------------------------------ 入参与守卫（中文提示）
+def test_analyze_unknown_kernel_rejected(fake_providers):
+    fake_providers(_deep_ok(), _trad_ok())
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_png_bytes()), "a.png"), "kernel": "dfstunet"},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 400
+    assert "未知内核" in r.get_json()["message"]
+
+
+def test_analyze_pixel_limit_rejected(fake_providers, monkeypatch):
+    fake_providers(_deep_ok(), _trad_ok())
+    monkeypatch.setattr(analysis, "MAX_PIXELS", 100)     # 64×64 = 4096 > 100
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_png_bytes()), "big.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 400
+    assert "过大" in r.get_json()["message"]
+
+
+def test_analyze_requires_input():
+    r = _client().post("/api/analyze", data={}, content_type="multipart/form-data")
+    assert r.status_code == 400
+    assert r.get_json()["success"] is False
+
+
+def test_analyze_unknown_case_404():
+    r = _client().post("/api/analyze", json={"case_id": "nope", "filename": "a.png"})
+    assert r.status_code == 404
+    assert "不存在" in r.get_json()["message"]
+
+
+def test_analyze_rejects_path_traversal(fake_providers):
+    fake_providers(_deep_ok(), _trad_ok())
+    r = _client().post("/api/analyze", json={"case_id": "default", "filename": "../secret.png"})
+    assert r.status_code == 400
+    assert "非法" in r.get_json()["message"]
+
+
+def test_both_channels_failed_returns_503(fake_providers):
+    fake_providers(_deep_failed(), _trad_failed())
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_png_bytes()), "c.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 503
+    body = r.get_json()
+    assert body["success"] is False
+    assert "失败" in body["message"]
+    assert body["data"]["final"]["source"] is None       # §13.4：失败取 None
+    assert body["data"]["final"]["score"] is None
+
+
+# ------------------------------------------------------------ 内核清单 / 尺寸校验
+def test_kernels_endpoint_lists_three():
+    body = _client().get("/api/kernels").get_json()
+    assert body["success"] is True
+    names = {k["provider"] for k in body["data"]["kernels"]}
+    assert names == {"teacher_dfstunet", "open_vmunet", "traditional"}
+    assert all("available" in k and "label" in k for k in body["data"]["kernels"])
+
+
+def test_check_image_size_unreadable(tmp_path):
+    ok, msg = analysis.check_image_size(str(tmp_path / "missing.png"))
+    assert ok is False and msg
+
+
+def test_check_image_size_ok(tmp_path):
+    p = tmp_path / "ok.png"
+    p.write_bytes(_png_bytes())
+    assert analysis.check_image_size(str(p)) == (True, "ok")

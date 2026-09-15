@@ -1,0 +1,134 @@
+"""分析编排路由（W6）：上传存证 → 双通道分析 → 融合结论。
+
+接口：
+    POST /api/analyze    multipart：file（+可选 case_id、kernel）→ 存证后立即分析
+                         或 JSON：{case_id, filename, kernel?} → 分析案例内已存证文件
+    GET  /api/kernels    可用内核清单 [{provider, label, available}]
+
+统一返回结构（与 #3 一致）：
+    成功：{"success": true, "data": {...}}
+    失败：{"success": false, "message": "中文原因"}
+
+编排细节见 `app/services/analysis.py`；结论口径见 `docs/architecture/融合层接口说明_v1.md`。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from flask import Blueprint, jsonify, request
+
+from ..services import analysis, storage
+
+analyze_bp = Blueprint("analyze", __name__)
+
+
+def _kernel_of(data: dict) -> str:
+    """取内核选择参数（默认 auto），非法值交由编排层返回中文错误。"""
+    value = data.get("kernel")
+    return value if isinstance(value, str) and value else "auto"
+
+
+def _sha256_of(path: Path) -> str | None:
+    try:
+        return storage.sha256_bytes(path.read_bytes())
+    except OSError:
+        return None
+
+
+def _resolve_by_file() -> tuple[dict | None, tuple | None]:
+    """file 模式：先存证（#3），返回 (存证信息, 错误响应)。"""
+    f = request.files.get("file")
+    if f is None or not f.filename:
+        return None, (jsonify({
+            "success": False,
+            "message": "请选择需要分析的图片（multipart 字段名：file）",
+        }), 400)
+    case_id = request.form.get("case_id") or storage.DEFAULT_CASE_ID
+    try:
+        saved = storage.handle_upload(f.read(), f.filename, case_id=case_id)
+    except Exception:  # 兜底，避免 500 暴露内部堆栈
+        return None, (jsonify({"success": False, "message": "上传处理失败，请稍后重试"}), 500)
+    if not saved["success"]:
+        return None, (jsonify({"success": False, "message": saved["message"]}), 400)
+
+    data = saved["data"]
+    image_path = Path(storage.DEFAULT_UPLOAD_DIR) / data["saved_path"]
+    return {
+        "case_id": data["case_id"],
+        "filename": data["filename"],
+        "original_name": data["original_name"],
+        "sha256": data["sha256"],
+        "size": data["size"],
+        "path": str(image_path),
+    }, None
+
+
+def _resolve_by_case(data: dict) -> tuple[dict | None, tuple | None]:
+    """JSON 模式：分析案例内已存证文件（校验案例与文件名，防路径穿越）。"""
+    case_id = data.get("case_id")
+    filename = data.get("filename")
+    if not case_id or not filename:
+        return None, (jsonify({
+            "success": False,
+            "message": "需要提供 case_id 与 filename（或改用 multipart 字段 file）",
+        }), 400)
+    if Path(filename).name != filename:  # 只允许裸文件名
+        return None, (jsonify({"success": False, "message": "filename 非法（不允许路径）"}), 400)
+
+    case = storage.get_case(case_id)
+    if not case["success"]:
+        return None, (jsonify({"success": False, "message": case["message"]}), 404)
+    summary = case["data"]
+    matched = [f for f in summary["files"] if f["filename"] == filename]
+    if not matched:
+        return None, (jsonify({
+            "success": False,
+            "message": f"案例 {summary['case_id']} 中不存在文件 {filename}",
+        }), 404)
+
+    image_path = Path(storage.DEFAULT_UPLOAD_DIR) / summary["case_id"] / filename
+    return {
+        "case_id": summary["case_id"],
+        "filename": filename,
+        "original_name": filename,
+        "sha256": _sha256_of(image_path),
+        "size": matched[0]["size"],
+        "path": str(image_path),
+    }, None
+
+
+@analyze_bp.post("/api/analyze")
+def api_analyze():
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+
+    if request.files.get("file"):
+        image, error = _resolve_by_file()
+        kernel = _kernel_of(request.form.to_dict())
+    else:
+        image, error = _resolve_by_case(body)
+        kernel = _kernel_of(body)
+    if error is not None:
+        return error
+
+    result = analysis.run_analysis(image["path"], kernel=kernel)
+    if "error" in result:
+        return jsonify({"success": False, "message": result["error"]}), 400
+
+    final = result["final"]
+    payload = {
+        "image": {k: image[k] for k in ("case_id", "filename", "original_name", "sha256", "size")},
+        "kernel": result["kernel"],
+        "final": final,
+        "traditional": result["traditional"],
+        "deep": result["deep"],
+    }
+    if final.get("status") == "failed":
+        # 两路皆不可用：无可用结论（§13.4），按失败语义返回，但保留原始输出便于排查
+        return jsonify({"success": False, "message": final["conclusion"], "data": payload}), 503
+    return jsonify({"success": True, "data": payload}), 200
+
+
+@analyze_bp.get("/api/kernels")
+def api_kernels():
+    return jsonify({"success": True, "data": {"kernels": analysis.kernels_status()}}), 200
