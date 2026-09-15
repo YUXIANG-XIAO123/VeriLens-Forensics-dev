@@ -3,6 +3,7 @@
 状态：可用 —— run_traditional 为真实四线索实现（ELA / 噪声 / JPEG-ghost / 边缘，
 Issue #4 已交付）；本内核无外部权重依赖，作为 Fail Gracefully 的兜底内核。
 降级透明：线索失败时透传 run_traditional 的 status / message（契约 §7.2）。
+来源标注：传统引擎无缓存路径，成功时输出 `source="live"`（契约 §13.5）。
 """
 from __future__ import annotations
 
@@ -51,6 +52,7 @@ class TraditionalKernel(KernelAdapter):
                 "overlay_path": None,
                 "type_hint": None,
                 "elapsed_ms": int((time.time() - t0) * 1000),
+                "source": "live",  # 传统引擎无缓存，本次必然实跑（契约 §13.5）
                 "meta": {"regions": int(trad["regions"]), "maps": list(trad["maps"].keys())},
             }
         except Exception as exc:  # Fail Gracefully：任何异常都不外抛
@@ -64,5 +66,6 @@ class TraditionalKernel(KernelAdapter):
                 "overlay_path": None,
                 "type_hint": None,
                 "elapsed_ms": 0,
+                "source": None,  # 失败无可用来来源（契约 §13.4）
                 "meta": {},
             }
