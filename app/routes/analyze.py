@@ -1,9 +1,11 @@
-"""分析编排路由（W6）：上传存证 → 双通道分析 → 融合结论。
+"""分析编排路由（W6）：上传存证 → 双通道分析 → 融合结论 + 结果缓存管理。
 
 接口：
     POST /api/analyze    multipart：file（+可选 case_id、kernel）→ 存证后立即分析
                          或 JSON：{case_id, filename, kernel?} → 分析案例内已存证文件
     GET  /api/kernels    可用内核清单 [{provider, label, available}]
+    GET  /api/cache      结果缓存现状（条目数 / 占用 / 最近写入）
+    POST /api/cache/clear  清除结果缓存（{"case_id": ...} 只清该案例；缺省清全部）
 
 统一返回结构（与 #3 一致）：
     成功：{"success": true, "data": {...}}
@@ -132,3 +134,27 @@ def api_analyze():
 @analyze_bp.get("/api/kernels")
 def api_kernels():
     return jsonify({"success": True, "data": {"kernels": analysis.kernels_status()}}), 200
+
+
+@analyze_bp.get("/api/cache")
+def api_cache_stats():
+    """查看分析结果缓存现状（条目数 / 占用 / 最近写入）。"""
+    return jsonify({"success": True, "data": analysis.cache_stats()}), 200
+
+
+@analyze_bp.post("/api/cache/clear")
+def api_cache_clear():
+    """清除分析结果缓存：JSON {"case_id": "..."} 只清该案例，缺省清全部。
+
+    清完后再分析同一张图会走 live 真推理（不再命中缓存）。
+    """
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    case_id = body.get("case_id") or request.args.get("case_id") or None
+    if case_id is not None and not isinstance(case_id, str):
+        return jsonify({"success": False, "message": "case_id 必须是字符串"}), 400
+
+    result = analysis.clear_cache(case_id=case_id)
+    if not result["success"]:
+        return jsonify(result), 404
+    return jsonify(result), 200

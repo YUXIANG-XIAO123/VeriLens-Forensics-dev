@@ -41,6 +41,8 @@ def create_app() -> Flask:
                 "GET  /api/cases/<case_id>",
                 "POST /api/analyze (multipart: file, case_id?, kernel? | JSON: case_id, filename, kernel?)",
                 "GET  /api/kernels",
+                "GET  /api/cache",
+                "POST /api/cache/clear (JSON: case_id? 缺省清全部)",
                 "POST /api/report/generate (JSON: 分析结果 data 或 final)",
                 "GET  /api/report/download/<report_id>",
             ],
