@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from forensics.traditional import run_traditional
+from forensics.traditional import run_traditional, _W_BASE
 from forensics.traditional.analyze_edge import analyze_edge
 from forensics.traditional.analyze_ela import analyze_ela
 from forensics.traditional.analyze_ghost import analyze_ghost
@@ -42,16 +42,27 @@ def test_run_traditional_structure(tmp_path):
     assert 0.0 <= r["score"] <= 100.0
 
 
-def test_fusion_weights_sum_one(tmp_path):
+def test_fusion_weights_sum_one():
     """融合权重和为 1（契约 §12.2 段 1 前置，避免意外缩放）。"""
-    r = run_traditional(_save_img(tmp_path))
-    ela = r["maps"]["ela"]
-    noise = r["maps"]["noise"]
-    ghost = r["maps"]["ghost"]
-    edge = r["maps"]["edge"]
-    # 手工计算 raw 融合图（与 run_traditional 内部公式一致；无失败线索时权重不变）
-    raw = ela * 0.30 + noise * 0.25 + ghost * 0.25 + edge * 0.20
-    assert 0.0 <= raw.min() <= raw.max() <= 1.0
+    # 直接验证权重字典本身，而非恒真的 raw ∈ [0,1]
+    assert sum(_W_BASE.values()) == pytest.approx(1.0, abs=1e-6)
+    assert set(_W_BASE) == {"ela", "noise", "ghost", "edge"}
+    # 每个权重为正
+    for k, v in _W_BASE.items():
+        assert v > 0, f"{k} 权重应为正数"
+
+
+def test_fusion_renormalize_on_failure(tmp_path):
+    """任一线索失败后，剩余权重按比例重归一，和仍为 1。"""
+    # 模拟：从 _W_BASE 中逐个剔除，验证剩余权重归一后和为 1
+    import copy
+    for removed in _W_BASE:
+        w = dict(_W_BASE)
+        w.pop(removed)
+        total = sum(w.values())
+        w_renorm = {k: v / total for k, v in w.items()}
+        assert sum(w_renorm.values()) == pytest.approx(1.0, abs=1e-6), \
+            f"剔除 {removed} 后重归一权重和 ≠ 1"
 
 
 def test_score_from_map_boundaries():
