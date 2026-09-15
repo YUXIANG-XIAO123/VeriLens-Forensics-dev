@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from forensics.traditional import run_traditional, _W_BASE
+from forensics.traditional import run_traditional, _W_BASE, _normalize_weights
 from forensics.traditional.analyze_edge import analyze_edge
 from forensics.traditional.analyze_ela import analyze_ela
 from forensics.traditional.analyze_ghost import analyze_ghost
@@ -52,17 +52,36 @@ def test_fusion_weights_sum_one():
         assert v > 0, f"{k} 权重应为正数"
 
 
-def test_fusion_renormalize_on_failure(tmp_path):
-    """任一线索失败后，剩余权重按比例重归一，和仍为 1。"""
-    # 模拟：从 _W_BASE 中逐个剔除，验证剩余权重归一后和为 1
-    import copy
+def test_normalize_weights_on_failure():
+    """任一线索失败后，剩余权重按比例重归一，和仍为 1。
+
+    直接调用被测源码函数 _normalize_weights（不在测试内重新实现归一化，
+    否则"正数集除以自身总和"是数学恒等式，无鉴别力）。
+    """
+    # 逐个剔除：键集合正确减少，且权重和仍为 1
     for removed in _W_BASE:
-        w = dict(_W_BASE)
-        w.pop(removed)
-        total = sum(w.values())
-        w_renorm = {k: v / total for k, v in w.items()}
-        assert sum(w_renorm.values()) == pytest.approx(1.0, abs=1e-6), \
+        w = _normalize_weights([f"{removed}(ValueError)"])
+        assert set(w) == set(_W_BASE) - {removed}, \
+            f"剔除 {removed} 后键集合应为 {set(_W_BASE) - {removed}}，实际 {set(w)}"
+        assert sum(w.values()) == pytest.approx(1.0, abs=1e-6), \
             f"剔除 {removed} 后重归一权重和 ≠ 1"
+        # 每个剩余权重为正
+        for k, v in w.items():
+            assert v > 0
+
+    # 全部失败 → 空字典（调用方需兜底，不会 KeyError）
+    assert _normalize_weights([f"{k}(ValueError)" for k in _W_BASE]) == {}
+
+    # 无失败 → 原权重不变（除以总和小幅浮点误差，用 approx）
+    w0 = _normalize_weights([])
+    assert set(w0) == set(_W_BASE)
+    for k in w0:
+        assert w0[k] == pytest.approx(_W_BASE[k], abs=1e-6)
+
+    # 非法/未知线索名 → 不影响权重（容错：剔除不存在的键是 no-op）
+    w_unknown = _normalize_weights(["unknown(ValueError)"])
+    for k in w_unknown:
+        assert w_unknown[k] == pytest.approx(_W_BASE[k], abs=1e-6)
 
 
 def test_score_from_map_boundaries():
