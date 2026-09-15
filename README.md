@@ -39,7 +39,7 @@
 ## 项目结构
 
 ```
-├── docs/          ← 设计/契约/竞赛材料/新手手册（一切决策先进 docs）
+├── docs/          ← 设计/契约/竞赛材料/上手指南（一切决策先进 docs）
 ├── app/           ← Flask 后端：上传/案例/编排/PDF 报告
 ├── forensics/     ← 算法包：kernels(内核适配器) / traditional(传统辅证) / fusion(融合决策)
 ├── scripts/       ← 跑批/评测/案例生成
@@ -58,7 +58,7 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
 - 文档与开发细则见 `docs/`（handbook 先读）
 - 发 PR 前自行撰写正文（格式见 `docs/development-handbook.md` 附录 B）
 
-## 第一次贡献（新人从这里开始）
+## 第一次贡献（从这里开始）
 
 1. 读 `docs/development-handbook.md`（环境搭建 + Git 流程，约 30 分钟）
 2. 认领 `Issues` 里 Assignee 是自己的任务（按 Issue 内"一步步"执行）

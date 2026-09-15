@@ -1,4 +1,4 @@
-# Development Handbook v1（新人上手指南）
+# Development Handbook v1（上手指南）
 
 > 版本：v2（2026-09-10 增补） ｜ 面向：周子健、庾杨发、周健豪（第一次参与这类项目的队友）
 > v2 变更：新增附录 A · PyCharm 用户指引（含「必须 clone 不要 git init」真实教训）
@@ -127,7 +127,7 @@ git push origin feature/你的活  # ⑤ 推到 GitHub
 
 1. 看报错第一行（红色字里找"哪行代码"）
 2. 复制报错 → 在群里发 → **附上：你执行了什么命令 / 期望结果 / 实际结果**
-3. 15 分钟没头绪 → 直接问 Owner，别不好意思（这是比赛项目，时间宝贵）
+3. 15 分钟没头绪 → 直接问 Owner（这是比赛项目，时间宝贵）
 4. 本手册没写到的 → 看 `docs/architecture/` 或问
 
 ---
@@ -198,7 +198,7 @@ pip install -i https://pypi.tuna.tsinghua.edu.cn/simple flask opencv-python pill
 | 情况 | 处理 |
 |---|---|
 | 不小心提交了 `.idea/` | 本地文件别删，只取消跟踪：`git rm -r --cached .idea` → commit |
-| 推错到 master 分支 | **停下别继续推**，群里问 Owner（保留现场，Owner 教你合并/转移） |
+| 推错到 master 分支 | **停下别继续推**，群里问 Owner（保留现场，请 Owner 协助合并/转移） |
 | 提交信息写错 | `git commit --amend -m "正确说明"`（仅限还没 push 时） |
 | 改了文件想放弃 | PyCharm 右键文件 → Git → Rollback（谨慎用，会丢改动） |
 
@@ -308,7 +308,7 @@ HEAD：<sha>　CI：<结论>　未修改：<声明>
 8. **同步双写**：文档 / 契约更新必须本地源稿 ↔ 仓库双写，改前先拉最新版。
 
 
-### C.2 协作流程检查项（新手高发 · 2026-09-12 补）
+### C.2 协作流程检查项（高发易错 · 2026-09-12 补）
 
 > 来源：本项目实际发生的问题（每一条都有对应案例）。Owner 巡检与预审时逐项扫。
 
