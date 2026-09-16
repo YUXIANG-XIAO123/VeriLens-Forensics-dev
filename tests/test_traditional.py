@@ -7,6 +7,7 @@ D12（2026-09-16）新增门：
 
 运行：pytest tests/test_traditional.py
 """
+import json
 from pathlib import Path
 
 import cv2
@@ -159,3 +160,24 @@ def test_natural_texture_no_false_positive(tmp_path):
     # edge 退出打分但线索图仍输出（供目视排查），不得退化为零图
     assert r["maps"]["edge"].mean() > 0.05
     assert set(r["maps"]) == {"ela", "noise", "ghost", "edge"}
+
+
+def test_high_edge_density_fixtures_no_false_positive():
+    """D12 review-4.1 补齐：高 edge 密度（>0.15）入库样本回归锁（<=25）。
+
+    三张自造真实排版样本（文字页/聊天界面/票据，占位内容无隐私），
+    旧参数复算 87.9-88.1（假阳性区间），修复后须 <=25；
+    同时校验 edge 密度确属高档（>0.15），防样本被意外替换成低密图。
+    """
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads(
+        (root / "tests" / "fixtures" / "negative" / "manifest.json").read_text(encoding="utf-8")
+    )
+    c_samples = [s for s in manifest["samples"] if s.get("group") == "C" and s.get("in_repo")]
+    assert len(c_samples) >= 3, "高档分组入库样本不应少于 3 张（review 4.1）"
+    for s in c_samples:
+        r = run_traditional(str(root / s["path_repo"]))
+        assert r["score"] <= 25.0, f"{s['id']} {s['file']} 高档假阳性：score={r['score']:.1f}"
+        assert r["maps"]["edge"].mean() > 0.15, f"{s['id']} edge 密度应属高档（>0.15）"
+        assert r["maps"]["edge"].mean() == pytest.approx(s["edge_density"], abs=0.01), \
+            f"{s['id']} 与 manifest 登记的 edge_density 不符，样本可能被替换"

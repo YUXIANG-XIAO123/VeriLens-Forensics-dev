@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "created": "2026-09-16",
-  "purpose": "D12 传统引擎自然图像假阳性修复 —— 对照实验固定样本清单（Issue 分歧点：原 8 张中的 4 张微信转发图与 1 张证件照已不可得，缺额见 Remaining Blockers，不得用其他图顶替）",
+  "purpose": "D12 传统引擎自然图像假阳性修复 —— 对照实验固定样本清单（Issue 分歧点：原 8 张中的 4 张微信转发图与 1 张证件照已不可得，缺额见 Remaining Blockers，不得用其他图顶替）。2026-09-17 补充：C 组（高边缘密度）以自造样本补齐（PR #52 review 4.1 授权路径），不顶替缺失原图",
   "conventions": {
     "in_repo": "true 表示图片随仓库入库；false 表示仅本地留存（含 PII/隐私或运行产物），本地路径约定 data/negative/（.gitignore 豁免规则见仓库根 .gitignore）",
     "edge_density": "analyze_edge 输出图的均值（0-1）；分档：低 <0.05 / 中 0.05-0.15 / 高 >0.15",
@@ -125,6 +125,51 @@
       "edge_density_level": "中",
       "recompress_count": 0,
       "baseline_score": 79.9
+    },
+    {
+      "id": "C1",
+      "group": "C",
+      "file": "textpage.png",
+      "path_repo": "tests/fixtures/negative/textpage.png",
+      "in_repo": true,
+      "sha256": "f6d829239845f1a638632183b29e92bf3df4616b9805999ac45853464fcb74cf",
+      "content": "自造文字页（书页/文档类，白底密集中文段落，占位内容无隐私，1240x1754）",
+      "source": "自造（PR #52 review 4.1 授权路径：补高档分组，不顶替缺失原图）",
+      "edge_density": 0.3931,
+      "edge_density_level": "高",
+      "recompress_count": 0,
+      "baseline_score": 87.9,
+      "baseline_note": "旧参数复算分（W_BASE edge=0.20、k_log=600），非历史实测"
+    },
+    {
+      "id": "C2",
+      "group": "C",
+      "file": "chat_ui.png",
+      "path_repo": "tests/fixtures/negative/chat_ui.png",
+      "in_repo": true,
+      "sha256": "0109e0ab51a3717d9752d05f4210e1c9860012010bed8916e8ef743331fdc644",
+      "content": "自造聊天界面（手机聊天截图类，低饱和气泡+头像+输入栏，占位内容无隐私，440x1000）",
+      "source": "自造（PR #52 review 4.1 授权路径：补高档分组，不顶替缺失原图）",
+      "edge_density": 0.1533,
+      "edge_density_level": "高",
+      "recompress_count": 0,
+      "baseline_score": 88.1,
+      "baseline_note": "旧参数复算分（W_BASE edge=0.20、k_log=600），非历史实测"
+    },
+    {
+      "id": "C3",
+      "group": "C",
+      "file": "receipt.png",
+      "path_repo": "tests/fixtures/negative/receipt.png",
+      "in_repo": true,
+      "sha256": "6a1607cd8a77f9b38c9e9812488555c64fb4766419011b33ce11c77c9de10b43",
+      "content": "自造票据（收银小票类，明细+点线+码阵，占位内容无隐私，380x960）",
+      "source": "自造（PR #52 review 4.1 授权路径：补高档分组，不顶替缺失原图）",
+      "edge_density": 0.1599,
+      "edge_density_level": "高",
+      "recompress_count": 0,
+      "baseline_score": 87.9,
+      "baseline_note": "旧参数复算分（W_BASE edge=0.20、k_log=600），非历史实测"
     }
   ],
   "missing_from_original_set": [
