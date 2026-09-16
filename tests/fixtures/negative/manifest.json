@@ -1,0 +1,137 @@
+{
+  "version": "1.0",
+  "created": "2026-09-16",
+  "purpose": "D12 传统引擎自然图像假阳性修复 —— 对照实验固定样本清单（Issue 分歧点：原 8 张中的 4 张微信转发图与 1 张证件照已不可得，缺额见 Remaining Blockers，不得用其他图顶替）",
+  "conventions": {
+    "in_repo": "true 表示图片随仓库入库；false 表示仅本地留存（含 PII/隐私或运行产物），本地路径约定 data/negative/（.gitignore 豁免规则见仓库根 .gitignore）",
+    "edge_density": "analyze_edge 输出图的均值（0-1）；分档：低 <0.05 / 中 0.05-0.15 / 高 >0.15",
+    "recompress_count": "声明值：图像生成到送检前经历的 JPEG 重压缩次数估计（PNG 截图 0；相机/手机原图 1；微信转发 2；实验重存 q90 = 1）",
+    "baseline_score": "docs/传统引擎假阳性实测记录_20260916.md 及 #19 任务记录中的修复前实测分（对照用）"
+  },
+  "samples": [
+    {
+      "id": "A1",
+      "group": "A",
+      "file": "clean_sample.png",
+      "path_repo": "examples/testdata/clean_sample.png",
+      "in_repo": true,
+      "sha256": "7283179987e41284750a85d4a1a78cbd17d490c35734542a5b48f1ca634cd0e7",
+      "content": "合成干净样本（平滑波浪纹理）",
+      "edge_density": 0.0025,
+      "edge_density_level": "低",
+      "recompress_count": 0,
+      "baseline_score": 0.0
+    },
+    {
+      "id": "A2",
+      "group": "A",
+      "file": "tampered_sample.png",
+      "path_repo": "examples/testdata/tampered_sample.png",
+      "in_repo": true,
+      "sha256": "3efd03b471c3b704b075bfac85649070d1ad8d8904a391de2b8888fb2088ffff",
+      "content": "合成篡改样本（局部篡改块）",
+      "edge_density": 0.0055,
+      "edge_density_level": "低",
+      "recompress_count": 0,
+      "baseline_score": 51.3
+    },
+    {
+      "id": "N1",
+      "group": "B",
+      "file": "kebi.jpg",
+      "path_local": "data/negative/kebi.jpg",
+      "in_repo": false,
+      "sha256": "abf9276e79254211f67347fde2388a97cb50ba0c884535b78efb5d15950c7b9d",
+      "content": "自然照片（人像，1125x1100）",
+      "edge_density": 0.0388,
+      "edge_density_level": "低",
+      "recompress_count": 1,
+      "baseline_score": null
+    },
+    {
+      "id": "N2",
+      "group": "B",
+      "file": "nature.jpg",
+      "path_local": "data/negative/nature.jpg",
+      "in_repo": false,
+      "sha256": "605685751b3f75f4f27a85dc1e850e70e18926213b0123e629bc55edc984b38f",
+      "content": "手机实拍（书桌场景，4096x3072；即实测记录中的 IMG_20260916_004036_..._60568575.jpg，SHA256 前 8 位一致）",
+      "edge_density": 0.0924,
+      "edge_density_level": "中",
+      "recompress_count": 1,
+      "baseline_score": 88.0
+    },
+    {
+      "id": "R1",
+      "group": "R",
+      "file": "resave_B_q90.jpg",
+      "path_local": "data/negative/resave_B_q90.jpg",
+      "in_repo": false,
+      "sha256": "7a5af2f2344373bf34f4b8a5f6781a3c6471fc038067dde4e43885bf61c77305",
+      "content": "合成图1（渐变+矩形+圆+直线）仅经 JPEG q90 重存，未篡改（#19 B2 样本 B）",
+      "edge_density": null,
+      "edge_density_level": null,
+      "recompress_count": 1,
+      "baseline_score": 66.2
+    },
+    {
+      "id": "R2",
+      "group": "R",
+      "file": "resave_C_q90.jpg",
+      "path_local": "data/negative/resave_C_q90.jpg",
+      "in_repo": false,
+      "sha256": "f462afab2d8fd5d61f4e865b67cb3c4f6f1e34fe922a3be2fe7e9883cb607c3f",
+      "content": "合成图2（渐变+多边形+椭圆）仅经 JPEG q90 重存，未篡改（#19 B2 样本 C）",
+      "edge_density": null,
+      "edge_density_level": null,
+      "recompress_count": 1,
+      "baseline_score": 60.2
+    },
+    {
+      "id": "P1",
+      "group": "P",
+      "file": "food.jpg",
+      "path_local": "data/negative/food.jpg",
+      "in_repo": false,
+      "sha256": "43f7401b784eb142185f718181440fe577bc66687d38e3d1409f17f519c613d8",
+      "content": "A1 聊天/转账截图（已篡改：P 掉金额；正向参考样本，不参与负样本达标判定）",
+      "edge_density": 0.0660,
+      "edge_density_level": "中",
+      "recompress_count": 1,
+      "baseline_score": 74.4
+    },
+    {
+      "id": "P2",
+      "group": "P",
+      "file": "game.jpg",
+      "path_local": "data/negative/game.jpg",
+      "in_repo": false,
+      "sha256": "e7feaf33f28824164372523dc2240e87c29be506fa56af458c0ce5094e4f0129",
+      "content": "A1 聊天/转账截图（已篡改；正向参考样本）",
+      "edge_density": 0.0642,
+      "edge_density_level": "中",
+      "recompress_count": 1,
+      "baseline_score": 78.3
+    },
+    {
+      "id": "P3",
+      "group": "P",
+      "file": "number.png",
+      "path_local": "data/negative/number.png",
+      "in_repo": false,
+      "sha256": "3564ebe1a17dc878fa20620a5d72d7637869d812edd339d7f261264a34ec5b67",
+      "content": "A1 数字页面截图（已篡改；正向参考样本）",
+      "edge_density": 0.0644,
+      "edge_density_level": "中",
+      "recompress_count": 0,
+      "baseline_score": 79.9
+    }
+  ],
+  "missing_from_original_set": [
+    "微信图片_20260826221124_..._13c8e81a.jpg（edge 0.0260，基线 72.4）",
+    "微信图片_20260907132246_..._328dbcd6.jpg（edge 0.1221，基线 87.7）",
+    "微信图片_20260907133657_..._291a3f37.jpg（edge 0.1393，基线 87.9）",
+    "微信图片_20260910154817_..._054e0caa.jpg（edge 0.2712，基线 87.8）",
+    "证件照_..._7e85f78d.jpg（edge 0.0408，基线 79.5）"
+  ]
+}
