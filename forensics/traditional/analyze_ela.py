@@ -1,4 +1,4 @@
-"""ELA（Error Level Analysis，误差级别分析）——传统线索 1（示范模板，#4）。
+"""ELA（Error Level Analysis，误差级别分析）——传统线索 1。
 
 原理：
 1. 把图片按 JPEG quality 重存一次；
@@ -7,7 +7,6 @@
    - 被篡改区域经历过不同压缩历史 → 重存误差与周边不一致，差图局部发亮。
 
 ⚠️ 已知局限：若整张图被统一重存过（例如微信/QQ 传输），ELA 差异会被抹平。
-本文件是线索模板：其余三线索（noise/ghost/edge）照此结构补齐实现（TODO #4）。
 """
 from __future__ import annotations
 
