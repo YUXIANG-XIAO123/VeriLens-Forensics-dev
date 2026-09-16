@@ -1,6 +1,7 @@
-"""鉴定报告路由（#8）：生成 PDF + 浏览器下载。
+"""鉴定报告路由（#8）：报告页面 + 生成 PDF + 浏览器下载。
 
-接口：
+路由：
+    GET  /report                         报告页面（含送检原图、证据图、结论；页面自行调 /api/analyze）
     POST /api/report/generate            JSON：分析结果（`/api/analyze` 的 data 或裸 final dict）
                                          → 生成 PDF 到 outputs/reports/，返回报告编号与下载地址
     GET  /api/report/download/<id>       下载报告（附件）
@@ -11,11 +12,17 @@
 """
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, jsonify, render_template, request, send_file
 
 from ..services import report_generator as reports
 
 report_bp = Blueprint("report", __name__)
+
+
+@report_bp.get("/report")
+def report_page():
+    """鉴定报告页面（前端页面；数据由页面按 query 参数自行请求 /api/analyze）。"""
+    return render_template("report.html")
 
 
 def _analysis_from_request() -> dict:

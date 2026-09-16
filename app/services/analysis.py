@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
+from datetime import datetime
+from pathlib import Path
 
 from forensics.fusion import fuse
 from forensics.kernels import get_provider, list_providers
@@ -123,3 +125,102 @@ def run_analysis(image_path: str, kernel: str = "auto",
 def kernels_status() -> list[dict]:
     """可用内核清单 [{provider, label, available}]（契约 §3，供前端展示内核可用性）。"""
     return list_providers()
+
+
+# ----------------------------------------------------------------- 结果缓存管理
+def _cache_dir():
+    """结果缓存目录（`forensics/result_cache.py` 的默认目录：outputs/cache/）。"""
+    from forensics import result_cache
+
+    return result_cache.DEFAULT_CACHE_DIR
+
+
+def cache_stats() -> dict:
+    """结果缓存现状：条目数、占用字节、最近一次写入时间。
+
+    仅统计缓存的**结果 JSON**；证据图（masks/heatmaps）不算缓存——报告会引用它们，删掉会让旧报告失效。
+    """
+    directory = _cache_dir()
+    files = sorted(directory.glob("*.json")) if directory.is_dir() else []
+    total = 0
+    latest = None
+    for p in files:
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        total += st.st_size
+        mtime = int(st.st_mtime)
+        latest = mtime if latest is None else max(latest, mtime)
+    return {
+        "entries": len(files),
+        "bytes": total,
+        "latest_write": (
+            datetime.fromtimestamp(latest).strftime("%Y-%m-%d %H:%M:%S") if latest else None
+        ),
+        "cache_dir": str(directory),
+    }
+
+
+def _case_cache_files(case_id: str) -> tuple[list, str]:
+    """找某案例内「已存证文件」对应的缓存条目（缓存 key = 图片 SHA256-权重指纹）。"""
+    from . import storage
+
+    case = storage.get_case(case_id)
+    if not case.get("success"):
+        raise LookupError(case["message"])
+
+    directory = _cache_dir()
+    matched: list = []
+    for item in case["data"]["files"]:
+        path = Path(storage.DEFAULT_UPLOAD_DIR) / case["data"]["case_id"] / item["filename"]
+        try:
+            digest = storage.sha256_bytes(path.read_bytes())
+        except OSError:
+            continue
+        matched.extend(sorted(directory.glob(f"{digest}-*.json")))
+    return sorted(set(matched)), case["data"]["case_id"]
+
+
+def clear_cache(case_id: str | None = None) -> dict:
+    """清除分析结果缓存（SHA256 精确缓存），强制下次分析走 live 真推理。
+
+    参数：
+        case_id: 给定 → 只清**该案例内文件**的缓存条目；为空 → 清空全部缓存。
+
+    返回：
+        成功 → {"success": True, "data": {scope, case_id, removed, freed_bytes, cache_dir}}
+        案例不存在 → {"success": False, "message": 中文原因}
+    """
+    directory = _cache_dir()
+    try:
+        if case_id:
+            files, cid = _case_cache_files(case_id)
+            scope = "case"
+        else:
+            files, cid = (sorted(directory.glob("*.json")) if directory.is_dir() else []), None
+            scope = "all"
+    except LookupError as exc:
+        return {"success": False, "message": str(exc)}
+
+    removed = 0
+    freed = 0
+    for p in files:
+        try:
+            size = p.stat().st_size
+            p.unlink()
+        except OSError:
+            continue
+        removed += 1
+        freed += size
+
+    return {
+        "success": True,
+        "data": {
+            "scope": scope,
+            "case_id": cid,
+            "removed": removed,
+            "freed_bytes": freed,
+            "cache_dir": str(directory),
+        },
+    }

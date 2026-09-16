@@ -33,5 +33,9 @@ jobs:
         run: python -m pytest tests/test_fusion.py -q
       - name: Analyze orchestration tests
         run: python -m pytest tests/test_analyze_api.py -q
+      - name: Cache management tests
+        run: python -m pytest tests/test_cache_api.py -q
       - name: Report generator tests
         run: python -m pytest tests/test_report_generator.py -q
+      - name: Frontend page & media tests
+        run: python -m pytest tests/test_media_api.py -q
