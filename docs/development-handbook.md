@@ -169,7 +169,7 @@ git push origin feature/你的活  # ⑤ 推到 GitHub
 1. File → Settings → Project → Python Interpreter → Add Interpreter → **Virtualenv Environment → New** → 确定
 2. 打开 PyCharm 底部 **Terminal**，粘贴执行：
 ```
-venv\Scriptsactivate
+venv\Scripts\activate
 pip install -i https://pypi.tuna.tsinghua.edu.cn/simple flask opencv-python pillow numpy reportlab pytest
 ```
 3. 验证：`python -c "import flask, cv2, numpy, PIL, reportlab; print('OK')"` → 看到 OK
