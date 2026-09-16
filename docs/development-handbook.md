@@ -1,4 +1,4 @@
-# Development Handbook v1（上手指南）
+# Development Handbook v2（上手指南）
 
 > 版本：v2（2026-09-10 增补） ｜ 面向：周子健、庾杨发、周健豪（第一次参与这类项目的队友）
 > v2 变更：新增附录 A · PyCharm 用户指引（含「必须 clone 不要 git init」真实教训）
@@ -169,7 +169,7 @@ git push origin feature/你的活  # ⑤ 推到 GitHub
 1. File → Settings → Project → Python Interpreter → Add Interpreter → **Virtualenv Environment → New** → 确定
 2. 打开 PyCharm 底部 **Terminal**，粘贴执行：
 ```
-venv\Scriptsctivate
+venv\Scripts\activate
 pip install -i https://pypi.tuna.tsinghua.edu.cn/simple flask opencv-python pillow numpy reportlab pytest
 ```
 3. 验证：`python -c "import flask, cv2, numpy, PIL, reportlab; print('OK')"` → 看到 OK
