@@ -198,6 +198,12 @@
                 <label class="field-label" for="caseInput">案例编号（可选，默认 default）</label>
                 <input type="text" id="caseInput" name="case_id" placeholder="如 case-2026-0001" maxlength="64">
             </div>
+            <div class="field">
+                <label class="field-label" for="kernelSelect">检测模式</label>
+                <select id="kernelSelect" name="kernel">
+                    <option value="auto">自动（深度 + 传统）</option>
+                </select>
+            </div>
             <button type="submit" class="btn" id="submitBtn" disabled>开始检测</button>
             <div class="loading" id="loadingBox">正在检测…首次需加载模型（约 4–8 秒），请稍候</div>
         </form>
@@ -242,9 +248,33 @@
         const errorBox = document.getElementById("errorBox");
         const resultBox = document.getElementById("resultBox");
         const caseInput = document.getElementById("caseInput");
+        const kernelSelect = document.getElementById("kernelSelect");
         const caseList = document.getElementById("caseList");
         const caseDetail = document.getElementById("caseDetail");
         const reportBtn = document.getElementById("reportBtn");
+
+        // 检测模式选项：从 /api/kernels 载入可用内核（含「日常图片检测」能力包 daily_image）。
+        // 失败时静默保留「自动」，不影响主流程。
+        async function loadKernels() {
+            if (!kernelSelect) return;
+            try {
+                const resp = await fetch("/api/kernels");
+                const body = await resp.json();
+                if (!resp.ok || !body.success) return;
+                const avail = (body.data.kernels || []).filter((k) => k.available && k.provider !== "auto");
+                kernelSelect.innerHTML = "";
+                const auto = document.createElement("option");
+                auto.value = "auto";
+                auto.textContent = "自动（深度 + 传统）";
+                kernelSelect.appendChild(auto);
+                for (const k of avail) {
+                    const opt = document.createElement("option");
+                    opt.value = k.provider;
+                    opt.textContent = k.label;
+                    kernelSelect.appendChild(opt);
+                }
+            } catch (err) { /* 静默：保留默认 auto */ }
+        }
 
         const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道" };
         const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
@@ -316,7 +346,8 @@
 
             const formData = new FormData();
             formData.append("file", file);
-            formData.append("kernel", "auto");
+            // 检测模式：默认「自动」，可从 /api/kernels 载入的可选项（含「日常图片检测」能力包）
+            formData.append("kernel", (kernelSelect && kernelSelect.value) || "auto");
             if (caseInput.value.trim()) formData.append("case_id", caseInput.value.trim());
 
             try {
@@ -423,6 +454,7 @@
 
         document.getElementById("refreshCases").addEventListener("click", loadCases);
         loadCases();
+        loadKernels();
     </script>
 </body>
 </html>

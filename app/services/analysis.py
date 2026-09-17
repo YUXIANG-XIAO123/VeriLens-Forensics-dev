@@ -20,9 +20,10 @@ from forensics.kernels import get_provider, list_providers
 
 DEEP_PROVIDER = "open_vmunet"
 TRAD_PROVIDER = "traditional"
+PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（VM 深度 + 传统，融合为单一结论）
 DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（默认 60s）
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
-VALID_KERNELS = ("auto", "open_vmunet", "doc_unet", "traditional")
+VALID_KERNELS = ("auto", "open_vmunet", "doc_unet", "traditional", "daily_image")
 
 
 def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
@@ -98,6 +99,30 @@ def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
         executor.shutdown(wait=False)
 
 
+def run_profile(image_path: str) -> dict:
+    """「日常图片检测」能力包：VM 深度 + 传统，由能力包内核融合为单一结论。
+
+    与 `kernel="auto"` 的区别：auto 是「编排层拼两条通道」，本能力包是
+    **一个注册内核**（`daily_image`）在内部完成双通道与融合，便于把
+    「深度 + 传统」作为一个整体被选择、被复用、被单独评测。
+    """
+    provider = get_provider(PROFILE_PROVIDER)
+    if provider is None:
+        return {"error": f"能力包未注册（{PROFILE_PROVIDER}）——请确认 forensics.kernels 已导入"}
+    r = provider.analyze(image_path)
+    meta = r.get("meta") or {}
+    final = meta.get("fusion") or {}
+    if not final:
+        return {"error": r.get("message") or "能力包未返回融合结论"}
+    return {
+        "final": final,
+        "traditional": meta.get("traditional") or {},
+        "deep": meta.get("deep") or {},
+        "kernel": PROFILE_PROVIDER,
+        "profile": (meta.get("profile") or {}).get("name"),
+    }
+
+
 def run_analysis(image_path: str, kernel: str = "auto",
                  deep_timeout: float = DEEP_TIMEOUT_SEC) -> dict:
     """编排一次分析：像素校验 → 双通道 → 融合（契约 §6）。
@@ -106,7 +131,9 @@ def run_analysis(image_path: str, kernel: str = "auto",
         image_path: 已落盘的图片路径（存证文件）
         kernel: "auto"（默认，传统 + 深度融合，双内核可切换）
                 / "traditional"（仅传统，不尝试深度 → 结果 `source="fallback"`）
-                / "open_vmunet"（显式指定深度内核 + 传统）
+                / "open_vmunet" / "doc_unet"（显式指定深度内核 + 传统）
+                / "daily_image"（**日常图片检测能力包**：VM 深度 + 传统，
+                  由该内核内部融合；返回附带 `profile` 名称）
         deep_timeout: 深度通道超时秒数（§11.3，默认 60）
 
     返回：
@@ -119,6 +146,9 @@ def run_analysis(image_path: str, kernel: str = "auto",
     ok, msg = check_image_size(image_path)
     if not ok:
         return {"error": msg}
+
+    if kernel == PROFILE_PROVIDER:
+        return run_profile(image_path)
 
     trad = run_traditional(image_path)
     # traditional 模式：显式「不尝试深度通道」→ 传空 dict，融合层按 §13.2 置 source="fallback"

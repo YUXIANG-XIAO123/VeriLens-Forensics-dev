@@ -11,7 +11,10 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 _REGISTRY: dict[str, type["KernelAdapter"]] = {}
-_PRIORITY = ("teacher_dfstunet", "open_vmunet", "doc_unet", "traditional")
+# 默认内核优先级（get_provider() 无参时按此顺序取第一个 available）。
+# daily_image（日常图片检测能力包）放在**末位**：它的 available() 只要有一个通道可用即为真，
+# 放在前面会改变无参调用的默认行为，故仅作为可选项列出、不参与默认选择。
+_PRIORITY = ("teacher_dfstunet", "open_vmunet", "doc_unet", "traditional", "daily_image")
 
 
 class KernelAdapter(ABC):
