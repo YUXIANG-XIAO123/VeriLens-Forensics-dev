@@ -255,11 +255,12 @@ def test_both_channels_failed_returns_503(fake_providers):
 
 
 # ------------------------------------------------------------ 内核清单 / 尺寸校验
-def test_kernels_endpoint_lists_three():
+def test_kernels_endpoint_lists_all():
+    """内核清单应覆盖全部已注册内核（Issue #66 新增 doc_unet 后为 4 个）。"""
     body = _client().get("/api/kernels").get_json()
     assert body["success"] is True
     names = {k["provider"] for k in body["data"]["kernels"]}
-    assert names == {"teacher_dfstunet", "open_vmunet", "traditional"}
+    assert names == {"teacher_dfstunet", "open_vmunet", "doc_unet", "traditional"}
     assert all("available" in k and "label" in k for k in body["data"]["kernels"])
 
 
