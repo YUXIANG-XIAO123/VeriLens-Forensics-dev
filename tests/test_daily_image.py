@@ -1,0 +1,153 @@
+"""「日常图片检测」能力包测试（VM-UNetV2 深度 + 传统四线索，融合为单一结论）。
+
+覆盖：
+- 内核注册与列表可见（provider=daily_image，标签含「日常图片检测」）
+- 双通道 → 融合：final 分数/风险档与 forensics.fusion 的 0.7/0.3 口径一致
+- 证据冲突路径（深度 <15 且传统 ≥40）沿用融合层规则
+- 深度通道失败时回退传统（source=fallback）
+- 编排层 `run_analysis(kernel="daily_image")` 返回结构与 auto 一致（final/traditional/deep/kernel）
+- 两路皆失败 → status=failed + 中文 message，不抛异常
+- 返回的 meta 里带 profile 元信息（名称/通道/权重）
+
+运行：pytest tests/test_daily_image.py
+"""
+import numpy as np
+import pytest
+from PIL import Image
+
+from app.services import analysis
+from forensics.kernels import get_provider, list_providers
+from forensics.kernels.provider_open import OpenVMUNet
+from forensics.kernels.provider_traditional import TraditionalKernel
+
+
+def _make_img(tmp_path, name="daily.png") -> str:
+    p = tmp_path / name
+    Image.new("RGB", (128, 128), (120, 130, 140)).save(p)
+    return str(p)
+
+
+def _fake_deep(score=80.0, status="ok", source="live"):
+    def analyze(self, image_path):
+        ok = status == "ok"
+        return {"provider": "open_vmunet", "status": status, "message": "深度内核分析完成",
+                "score": score if ok else None,
+                "mask_path": "outputs/masks/x_mask.png" if ok else None,
+                "heatmap_path": "outputs/masks/x_heatmap.png" if ok else None,
+                "overlay_path": None, "type_hint": "splice" if ok else None,
+                "elapsed_ms": 100, "source": source if ok else None, "meta": {}}
+    return analyze
+
+
+def _fake_trad(score=60.0, status="ok"):
+    def analyze(self, image_path):
+        ok = status == "ok"
+        return {"provider": "traditional", "status": status, "message": "传统取证线索分析完成",
+                "score": score if ok else None,
+                "mask_path": "outputs/heatmaps/x.png" if ok else None,
+                "heatmap_path": "outputs/heatmaps/x.png" if ok else None,
+                "overlay_path": None, "type_hint": None, "elapsed_ms": 50,
+                "source": "live" if ok else None,
+                "meta": {"regions": 1, "maps": ["ela", "noise", "ghost", "edge"],
+                         "weights": {"ela": 0.35, "noise": 0.30, "ghost": 0.30, "edge": 0.05},
+                         "threshold": 20.0, "jpeg_history": False, "excluded_clues": []}}
+    return analyze
+
+
+# ---------------------------------------------------------------- 注册与可见性
+def test_profile_kernel_registered_and_listed():
+    k = get_provider("daily_image")
+    assert k is not None and k.provider == "daily_image"
+    listed = {p["provider"]: p for p in list_providers()}
+    assert "daily_image" in listed
+    assert "日常图片检测" in listed["daily_image"]["label"]
+
+
+def test_default_provider_unaffected_by_profile():
+    """能力包放在优先级末位，不改变无参默认行为（仍应兜底 traditional）。"""
+    k = get_provider()
+    assert k is not None and k.provider == "traditional"
+
+
+# ------------------------------------------------------------------ 双通道融合
+def test_profile_fuses_two_channels(tmp_path, monkeypatch):
+    monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(80.0))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(60.0))
+    r = get_provider("daily_image").analyze(_make_img(tmp_path))
+
+    assert r["status"] == "ok"
+    assert r["score"] == round(0.7 * 80.0 + 0.3 * 60.0) == 74
+    assert r["meta"]["profile"]["name"] == "日常图片检测"
+    assert r["meta"]["profile"]["channels"] == ["open_vmunet", "traditional"]
+    assert r["meta"]["profile"]["weights"] == {"deep": 0.7, "traditional": 0.3}
+    assert r["meta"]["fusion"]["detail"]["weights"] == {"deep": 0.7, "traditional": 0.3}
+    assert r["meta"]["deep"]["score"] == 80.0
+    assert r["meta"]["traditional"]["score"] == 60.0
+    assert r["heatmap_path"] == "outputs/masks/x_heatmap.png"   # 优先深度定位图
+    assert r["source"] == "live"
+
+
+def test_profile_conflict_uses_traditional(tmp_path, monkeypatch):
+    """深度 <15 且传统 >=40 → 以传统分为最终分，并标记证据冲突（融合层规则）。"""
+    monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(10.0))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(50.0))
+    r = get_provider("daily_image").analyze(_make_img(tmp_path))
+
+    assert r["meta"]["fusion"]["score"] == 50.0
+    assert r["meta"]["fusion"]["evidence_conflict"] is True
+    assert r["score"] == 50.0
+
+
+def test_profile_falls_back_when_deep_fails(tmp_path, monkeypatch):
+    """深度通道不可用 → 最终分取传统分，mode=traditional_fallback、source=fallback。"""
+    monkeypatch.setattr(OpenVMUNet, "analyze",
+                        _fake_deep(None, status="failed", source=None))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(30.0))
+    r = get_provider("daily_image").analyze(_make_img(tmp_path))
+
+    assert r["status"] == "ok"
+    assert r["score"] == 30.0
+    assert r["meta"]["fusion"]["mode"] == "traditional_fallback"
+    assert r["source"] == "fallback"
+    assert r["heatmap_path"] == "outputs/heatmaps/x.png"        # 回落传统热力图
+
+
+def test_profile_fails_gracefully_when_both_fail(tmp_path, monkeypatch):
+    monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(None, status="failed", source=None))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(None, status="failed"))
+    r = get_provider("daily_image").analyze(_make_img(tmp_path))
+
+    assert r["status"] == "failed"
+    assert r["score"] is None
+    assert r["message"]                    # 中文说明，不抛异常
+
+
+# -------------------------------------------------------------------- 编排层
+def test_run_analysis_accepts_daily_image_kernel(tmp_path, monkeypatch):
+    monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(80.0))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(60.0))
+    res = analysis.run_analysis(_make_img(tmp_path), kernel="daily_image")
+
+    assert "error" not in res
+    assert res["kernel"] == "daily_image"
+    assert res["profile"] == "日常图片检测"
+    # 与 auto 相同的返回结构，便于路由层与报告层复用
+    assert {"final", "traditional", "deep"} <= set(res)
+    assert res["final"]["score"] == 74
+    assert res["deep"]["score"] == 80.0
+    assert res["traditional"]["score"] == 60.0
+
+
+def test_run_analysis_lists_daily_image_in_valid_kernels():
+    assert "daily_image" in analysis.VALID_KERNELS
+    # 既有的内核名不得因新增而丢失
+    for name in ("auto", "open_vmunet", "doc_unet", "traditional"):
+        assert name in analysis.VALID_KERNELS
+
+
+def test_pixel_cap_still_enforced_for_profile(tmp_path, monkeypatch):
+    """能力包同样受像素上限约束（契约 §11.3）。"""
+    big = tmp_path / "big.png"
+    Image.new("RGB", (4100, 4100), (128, 128, 128)).save(big)
+    res = analysis.run_analysis(str(big), kernel="daily_image")
+    assert "error" in res and "过大" in res["error"]

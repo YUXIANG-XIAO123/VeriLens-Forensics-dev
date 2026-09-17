@@ -42,8 +42,15 @@ from __future__ import annotations
 from typing import Any, Optional
 
 # 融合权重（契约 §6；未标定起点，见 §11.1）
+# 2026-09-17：一度改为 1.0 / 0.0（传统权重归零，用于单独考察深度通道），
+# 现已**恢复契约原值 0.7 / 0.3**。恢复依据：传统引擎完成「局部异常」口径改造后
+# （见 forensics/traditional/__init__.py 方案 D），其分档已具备可用判别力，可重新承担佐证角色。
 W_DEEP = 0.7
 W_TRAD = 0.3
+
+# 「证据冲突」时传统是否覆盖深度结论（契约 §6 原有行为）。
+# TRUE = 恢复契约行为：深度 <15 而传统 >=40 → 以传统分为最终分，并置 evidence_conflict。
+TRAD_OVERRIDE_ON_CONFLICT = True
 
 # 同向性（证据冲突）判据（契约 §6）
 CONFLICT_DEEP_MAX = 15.0   # 深度分低于此值 = 「深度未见异常」
@@ -171,7 +178,7 @@ def fuse(kernel: dict, trad: dict) -> dict:
         status = "ok"
         source = _deep_source(k, notes)
         evidence_conflict = k_score < CONFLICT_DEEP_MAX and t_score >= CONFLICT_TRAD_MIN
-        if evidence_conflict:
+        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT:
             final = t_score
             notes.append(
                 f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
@@ -179,6 +186,12 @@ def fuse(kernel: dict, trad: dict) -> dict:
             )
         else:
             final = round(W_DEEP * k_score + W_TRAD * t_score)
+            if evidence_conflict:
+                notes.append(
+                    f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
+                    f">= {CONFLICT_TRAD_MIN:g}；传统权重为 {W_TRAD:g}，最终分仍按深度出，"
+                    "冲突仅作人工复核提示"
+                )
     elif t_score is not None:
         # 路径 2：深度 degraded/failed → 传统回退（§6 规则 2；source=fallback 见 §13.3）
         mode = "traditional_fallback"
@@ -212,7 +225,7 @@ def fuse(kernel: dict, trad: dict) -> dict:
         band = {"risk_level": "未知", "risk_text": "未知", "conclusion": FAILED_CONCLUSION}
     else:
         band = risk_band(final)
-        if evidence_conflict:
+        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT:
             band = dict(band, conclusion=CONFLICT_CONCLUSION)
 
     return {
