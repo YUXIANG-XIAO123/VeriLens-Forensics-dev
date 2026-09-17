@@ -114,3 +114,31 @@ def test_media_case_id_is_sanitized(env):
     assert up["case_id"] == "caseevil"        # 分隔符与点号被清理
     r = env.get(f"/media/uploads/caseevil/{up['filename']}")
     assert r.status_code == 200
+
+
+# ------------------------------------------- W6 增强：热力图叠加与移动端适配
+def test_report_page_has_overlay_controls(env):
+    """报告页原图可叠加热力图：画布 + 开关 + 不透明度控件 + 前端 jet 着色。"""
+    html = env.get("/report").get_data(as_text=True)
+    assert 'id="overlayCanvas"' in html       # 叠加画布（absolute 铺满原图）
+    assert 'id="overlayToggle"' in html       # 叠加开关
+    assert 'id="overlayOpacity"' in html      # 不透明度滑杆（默认 55）
+    assert 'id="overlayControls"' in html     # 无热力图时整组隐藏
+    assert "colorize" in html                 # 灰度→jet 着色在前端完成
+    assert "naturalWidth" in html             # 内部分辨率取热力图原始分辨率
+
+
+def test_report_page_conclusion_first_on_mobile(env):
+    """≤768px 时鉴定结论卡置顶（display:contents + order:-1）。"""
+    html = env.get("/report").get_data(as_text=True)
+    assert 'id="conclusionCard"' in html
+    assert "display: contents" in html
+    assert "order: -1" in html
+
+
+def test_pages_responsive_768_and_touch_targets(env):
+    """两页均有 768px 断点，且按钮触摸区 ≥44px。"""
+    for url in ("/", "/report"):
+        html = env.get(url).get_data(as_text=True)
+        assert "@media (max-width: 768px)" in html
+        assert "min-height: 44px" in html

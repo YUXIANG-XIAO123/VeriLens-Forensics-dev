@@ -31,7 +31,32 @@
         .btn.ghost:hover { background: #ecf5ff; }
         .btn:disabled { opacity: .6; cursor: not-allowed; }
         .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
-        @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+        .overlay-stage { position: relative; }
+        #overlayCanvas {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            border-radius: 8px; pointer-events: none;
+        }
+        .overlay-controls {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+            margin-top: 12px;
+        }
+        .overlay-controls .btn { min-height: 44px; }
+        .op-label {
+            display: flex; align-items: center; gap: 8px; min-height: 44px;
+            font-size: 13px; color: #606266;
+        }
+        #overlayOpacity { width: 140px; }
+        #engineCard { overflow-x: auto; }
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+            .grid > div { display: contents; }   /* 卡片提升为网格项，便于结论置顶 */
+            #conclusionCard { order: -1; }       /* 手机端鉴定结论置顶 */
+            body { padding: 12px; }
+            .card { padding: 16px; }
+            .btn { min-height: 44px; }
+            table { font-size: 12.5px; }
+            th, td { padding: 8px; }
+        }
         .card {
             background: #fff; border-radius: 12px; padding: 20px 22px;
             box-shadow: 0 2px 12px rgba(0,0,0,.06); margin-bottom: 16px;
@@ -109,9 +134,18 @@
                 <div class="card">
                     <h2>送检原图 <span class="sub" id="origName"></span></h2>
                     <figure>
-                        <img id="origImg" alt="送检原图">
+                        <div class="overlay-stage">
+                            <img id="origImg" alt="送检原图">
+                            <canvas id="overlayCanvas" class="hidden"></canvas>
+                        </div>
                         <figcaption>原图（未叠加，作为对照与存证对象）</figcaption>
                     </figure>
+                    <div class="overlay-controls hidden" id="overlayControls">
+                        <button type="button" class="btn ghost" id="overlayToggle">叠加热力图：关</button>
+                        <label class="op-label">不透明度
+                            <input type="range" id="overlayOpacity" min="0" max="100" value="55">
+                        </label>
+                    </div>
                 </div>
                 <div class="card" id="evidenceCard">
                     <h2>定位证据图</h2>
@@ -121,7 +155,7 @@
 
             <!-- 右列：结论与信息 -->
             <div>
-                <div class="card">
+                <div class="card" id="conclusionCard">
                     <h2>鉴定结论</h2>
                     <div class="verdict">
                         <span class="score" id="score">—<small>/100</small></span>
@@ -142,7 +176,7 @@
                     <div class="row"><span class="k">文件大小</span><span class="v" id="iSize">—</span></div>
                 </div>
 
-                <div class="card">
+                <div class="card" id="engineCard">
                     <h2>定位内核明细</h2>
                     <table>
                         <thead><tr><th>内核</th><th>状态</th><th>分数</th><th>来源</th></tr></thead>
@@ -212,12 +246,73 @@
         ).join("");
     }
 
+    // ---- 热力图叠加：灰度 PNG 由前端着色为 jet 色带，alpha 随可疑度增强 ----
+    // 深度概率图由 preprocess resize(256,256) 生成（无 letterbox）、传统热力图与原图同框，
+    // 两者坐标系与原图一致，CSS 拉伸回原图框即可几何对齐。
+    const overlayState = { on: false, opacity: 0.55 };
+
+    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+
+    function applyOverlayStyle() {
+        const cv = document.getElementById("overlayCanvas");
+        cv.style.opacity = overlayState.on ? String(overlayState.opacity) : "0";
+        document.getElementById("overlayToggle").textContent =
+            "叠加热力图：" + (overlayState.on ? "开" : "关");
+    }
+
+    function colorize(img) {
+        const cv = document.getElementById("overlayCanvas");
+        cv.width = img.naturalWidth;              // 内部分辨率=热力图原始分辨率
+        cv.height = img.naturalHeight;
+        const off = document.createElement("canvas");
+        off.width = cv.width;
+        off.height = cv.height;
+        const octx = off.getContext("2d");
+        octx.drawImage(img, 0, 0);
+        const frame = octx.getImageData(0, 0, cv.width, cv.height);
+        const px = frame.data;
+        for (let i = 0; i < px.length; i += 4) {
+            const intensity = px[i];              // 灰度图 R=G=B，取 R 作可疑度
+            const v = intensity / 255;
+            px[i]     = Math.round(255 * clamp01(1.5 - Math.abs(4 * v - 3)));   // jet R
+            px[i + 1] = Math.round(255 * clamp01(1.5 - Math.abs(4 * v - 2)));   // jet G
+            px[i + 2] = Math.round(255 * clamp01(1.5 - Math.abs(4 * v - 1)));   // jet B
+            px[i + 3] = intensity;                // alpha = 可疑度：越热越不透明
+        }
+        cv.getContext("2d").putImageData(frame, 0, 0);
+        cv.classList.remove("hidden");
+        applyOverlayStyle();
+    }
+
+    function setupOverlay(deep, trad) {
+        const controls = document.getElementById("overlayControls");
+        const url = toMediaUrl((deep && deep.heatmap_path) || (trad && trad.heatmap_path));
+        if (!url) { controls.classList.add("hidden"); return; }   // 无热力图→隐藏控件
+        const img = new Image();
+        img.onload = () => {
+            try { colorize(img); controls.classList.remove("hidden"); }
+            catch (err) { controls.classList.add("hidden"); }
+        };
+        img.onerror = () => controls.classList.add("hidden");
+        img.src = url;
+    }
+
+    document.getElementById("overlayToggle").addEventListener("click", () => {
+        overlayState.on = !overlayState.on;
+        applyOverlayStyle();
+    });
+    document.getElementById("overlayOpacity").addEventListener("input", (e) => {
+        overlayState.opacity = e.target.value / 100;
+        applyOverlayStyle();
+    });
+
     function render(data) {
         const f = data.final, img = data.image, deep = data.deep || {}, trad = data.traditional || {};
 
         document.getElementById("origImg").src = origUrl(img);
         document.getElementById("origName").textContent = img.original_name || img.filename;
         renderEvidence(deep, trad);
+        setupOverlay(deep, trad);
 
         document.getElementById("score").innerHTML =
             `${f.score == null ? "—" : f.score}<small>/100</small>`;
