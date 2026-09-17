@@ -53,7 +53,15 @@ class TraditionalKernel(KernelAdapter):
                 "type_hint": None,
                 "elapsed_ms": int((time.time() - t0) * 1000),
                 "source": "live",  # 传统引擎无缓存，本次必然实跑（契约 §13.5）
-                "meta": {"regions": int(trad["regions"]), "maps": list(trad["maps"].keys())},
+                "meta": {
+                    "regions": int(trad["regions"]),
+                    "maps": list(trad["maps"].keys()),
+                    # 2026-09-17：条件线索与门限透明化（ELA/ghost 仅在有 JPEG 压缩历史时参与）
+                    "jpeg_history": trad.get("jpeg_history"),
+                    "excluded_clues": trad.get("excluded_clues"),
+                    "weights": trad.get("weights"),
+                    "threshold": trad.get("threshold"),
+                },
             }
         except Exception as exc:  # Fail Gracefully：任何异常都不外抛
             return {

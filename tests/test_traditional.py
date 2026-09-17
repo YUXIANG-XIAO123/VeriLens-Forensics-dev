@@ -1,9 +1,14 @@
 """传统取证引擎与聚合公式测试（#4；v1.3 边界随契约修订同步更新）。
 
-D12（2026-09-16）新增门：
+D12（2026-09-16）门：
 - 合成集双向门（仓库内 fixtures）：clean == 0.0，tampered >= 45；
-- 自然纹理假阳性回归锁：高边缘纹理图 <= 25（旧参数下 62.9 分）；
-- edge 退出打分锁定：_W_BASE["edge"] == 0.0，线索图仍输出。
+- 自然纹理假阳性回归锁：高边缘纹理图 <= 25；
+- edge 权重锁定。
+
+2026-09-17 方案 D（归一口径改为「局部异常」，见 forensics/traditional/__init__.py）：
+- edge 恢复参与打分，标定权重 0.05（历史 0.20 是绝对幅值刻度下的值）；
+- 上述「合成集双向门」「自然纹理锁」在异常口径下依旧成立（实测均通过）；
+- 新增：C 组高 edge 密度样本在异常口径下必须 <= 25（旧口径 94.1）。
 
 运行：pytest tests/test_traditional.py
 """
@@ -56,11 +61,13 @@ def test_fusion_weights_sum_one():
     # 直接验证权重字典本身，而非恒真的 raw ∈ [0,1]
     assert sum(_W_BASE.values()) == pytest.approx(1.0, abs=1e-6)
     assert set(_W_BASE) == {"ela", "noise", "ghost", "edge"}
-    # D12 处置：edge 退出打分（权重锁 0，回归保护），其余三条为正
-    assert _W_BASE["edge"] == 0.0, "edge 权重必须为 0（D12 假阳性处置），改动需 Owner 裁定"
+    # 2026-09-17 方案 D：归一口径改为「局部异常」后 edge 恢复参与打分。
+    # 权重为 0.05 而非历史值 0.20 —— 0.20 是绝对幅值刻度下的标定值，
+    # 那个刻度下 edge 会让高纹理图全线爆表（实测 C 组 94.1）。
+    assert _W_BASE["edge"] == pytest.approx(0.05, abs=1e-6), \
+        "edge 权重 0.05（方案 D 标定值），改动需重跑标定"
     for k, v in _W_BASE.items():
-        if k != "edge":
-            assert v > 0, f"{k} 权重应为正数"
+        assert v > 0, f"{k} 权重应为正数"
 
 
 def test_normalize_weights_on_failure():

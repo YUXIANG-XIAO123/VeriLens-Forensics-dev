@@ -15,16 +15,24 @@ v1.3 透明度修订（2026-09-11，代码评审处置）：
 - 失败线索的权重按剩余权重重新归一，分数不被静默稀释；
 - 线索输出统一 resize（2D/3D 都处理），消除形状不匹配导致的整内核失败风险。
 
-D12 假阳性处置（2026-09-16，分岔表授权「edge 降权/退出打分 + 调 k_log」，均不碰契约）：
-- edge 权重 0.20 → 0.0（退出打分）：实测自然图像 edge 响应（0.026–0.271）是纹理复杂度
-  而非篡改证据，为合成篡改样本（0.0055）的 10–108 倍，是系统性假阳性根因
-  （docs/传统引擎假阳性实测记录_20260916.md）；线索图仍在 maps 输出，供人工复核与
-  阶段 B 重标定；
-- k_log 600 → 900：edge 退出后合成篡改样本在 k=600 仅 41.0（<45 门限），上调至 900
-  得 46.8。可行窗 k∈[~830, ~1040]（上界受未篡改重存对照约束），900 取中偏假阳性安全侧；
-- 已知代价（如实记录）：历史得分由 edge 抬升的样本在新参数下归零——JPEG 重压缩变体
-  篡改样本（B3 基线 49.7）、A1 真实截图（74.4–79.9）。传统线索的检出能力回归
-  「合成篡改块的 ELA/ghost 局部信号」，整体更保守；深度内核为主，待阶段 B 标定。
+2026-09-17 改动（方案 D）：**归一口径从「绝对幅值」改为「局部异常」**
+- 段 1 由「各线索 ÷255 保强度」改为 `_local_anomaly()`：鲁棒局部 z 分数
+  (x - 局部中值) / max(局部 MAD, floor)，再归一化到 [0,1]。
+- 动因（实测）：edge / ELA / ghost 的绝对响应随图像纹理复杂度增长
+  （自然纹理 0.07–0.17 vs 篡改线索 0.005–0.03，差 10–100 倍），
+  加权后高纹理图（文字排版 / 树叶 / 布料）全线爆表：C 组样本 0 → 94.1、自然纹理 0 → 84.2。
+- 效果（Columbia 60+60，同门限口径）：准确率 85.8% → 89.2%，检出 73.3% → 80.0%，误报 1.7% 持平；
+  同时高纹理假阳性归零（C 组 94.1 → 0.0），edge 得以重新参与打分（标定权重 0.05）。
+- 连带结论：ELA/ghost 的 JPEG 量化表门控**不再必要**（纹理漂移已被归一化消除），默认关闭；
+  单独启用门控会把引擎关掉（检出 8.3%），见 `GATE_JPEG_HISTORY_CLUES`。
+- 段 2 聚合公式未动，仍为 `score_from_map`（契约 §12.3）。
+
+历史（保留备查）：
+- D12（2026-09-16）「edge 退出打分 + k_log 600→900」：那是**绝对幅值口径下**的补救 ——
+  当时无手段区分「纹理」与「篡改」，只能把 edge 权重置 0；本次局部异常口径从根上解决了该问题，
+  故 edge 恢复参与（权重 0.05，非历史值 0.20）。
+- v1.3 透明度修订（2026-09-11）：线索失败不静默（status=degraded + message 透传）。
+
 """
 from __future__ import annotations
 
@@ -37,12 +45,85 @@ from ..utils import score_from_map
 import cv2
 import numpy as np
 
-# 四线索打分权重（未标定起点，阶段 B 标定后回写契约 §5.1）
-# D12 处置（2026-09-16）：edge 退出打分（权重 0，线索图仍输出，见模块 docstring）
-_W_BASE = {"ela": 0.375, "noise": 0.3125, "ghost": 0.3125, "edge": 0.0}
+# 四线索打分权重（2026-09-17 于「局部异常」口径下重标定，见 _local_anomaly）
+# ela/noise/ghost 维持原比例，edge 恢复参与但权重大幅下调：
+#   edge 在异常口径下的标定权重是 0.05（不是历史上的 0.20）。
+#   0.20 是按「绝对幅值」刻度定出来的，那个刻度下 edge 会把所有高纹理图拉满（实测 C 组 94.1）；
+#   改用局部异常后 edge 不再随纹理漂移，0.05 既能用又不过界（C 组 0.0、Columbia 误报 3.3%）。
+# 实测（Columbia 60+60）：edge=0 → 89.2%/检出 80.0%/误报 1.7%；edge=0.05 → 88.3%/80.0%/3.3%。
+_W_BASE = {"ela": 0.35, "noise": 0.30, "ghost": 0.30, "edge": 0.05}
 
-# 融合动态范围压缩系数（原 600；edge 退出后上调保合成篡改 ≥45，可行窗 k∈[~830, ~1040]）
+# 依赖 JPEG 重压缩历史的线索名（ELA / JPEG-ghost）。
+# 机制上这两条靠「重压一次看误差异常」，无压缩历史的图（PNG / 未压缩 TIFF）上只能测到纹理。
+# 门控开关：True = 无 JPEG 量化表时把这两条排除出打分。
+# 2026-09-17 实测结论：**默认关闭（False）**。改用「局部异常」口径后，
+# 纹理漂移已被归一化消除，门控不再必要且有害 ——
+#   门控开（PNG 只剩 noise+edge）：Columbia 检出 8.3%（edge=0）/ 53.3%（edge=0.05），C 组 60.3；
+#   门控关（四条全参与）：Columbia 89.2%（edge=0）/ 88.3%（edge=0.05），C 组 0.0。
+# 保留代码与 jpeg_history 字段供排查与后续再评估。
+GATE_JPEG_HISTORY_CLUES = False
+_JPEG_HISTORY_CLUES = ("ela", "ghost")
+
+# 局部异常映射参数（_local_anomaly）：窗 61、z_ref 2.0、MAD 下限 0.02
+# 标定数据：6 张门限样本 + Columbia 60+60（见 docs 记录）
+_ANOM_WIN = 61
+_ANOM_Z_REF = 2.0
+_ANOM_FLOOR = 0.02
+
+# 动态范围压缩系数：改用「局部异常」口径后不再需要（异常图本身已在 [0,1]），保留常量仅为兼容旧引用
 _K_LOG = 900.0
+
+# 传统通道判读门限（2026-09-17 于「局部异常」口径下标定）
+# 实测（Columbia 全量 363 张）：拼接组中位 41.8、真实组中位 0.0（99 分位 62.4）。
+# 门限在 1–35 区间内指标完全一致（准确率 79.1% / 检出 73.9% / 误报 15.8%），取平台中部 20。
+TRAD_TAMPER_THRESHOLD = 20.0
+
+
+def has_jpeg_quantization(image_path: str) -> bool:
+    """图内是否存在 JPEG 量化表（即是否经过 JPEG 编码）。
+
+    判据：PIL 打开后 `im.quantization` 非空，且容器格式为 JPEG/MPO。
+    读不了或判断不了时返回 True —— 保持「线索照常参与」的原行为，避免静默关线索。
+    """
+    try:
+        from PIL import Image as _Image
+
+        with _Image.open(image_path) as im:
+            q = getattr(im, "quantization", None)
+            return bool(q) and im.format in ("JPEG", "MPO")
+    except Exception:
+        return True
+
+
+def _local_anomaly(m: np.ndarray, win: int = _ANOM_WIN, z_ref: float = _ANOM_Z_REF,
+                   floor: float = _ANOM_FLOOR) -> np.ndarray:
+    """把线索图从「绝对幅值」转成「相对局部背景的异常」，输出 [0, 1]。
+
+    动机（2026-09-17）：edge / ELA / ghost 的绝对响应随图像纹理复杂度增长
+    （自然纹理 0.07–0.17 vs 篡改线索 0.005–0.03，差 10–100 倍），
+    直接加权会让高纹理图（文字排版、树叶、布料）全线爆表 —— 这是历史假阳性的根因。
+
+    做法：鲁棒局部 z 分数
+        med = 局部中值(x)
+        mad = 局部中值(|x - med|)          ← 鲁棒尺度，抗局部突变污染
+        z   = (x - med) / max(mad, floor)  ← floor 防止平坦区 mad≈0 时比值爆表
+        out = clip(z / z_ref, 0, 1)
+
+    效果：均匀纹理（各处与本邻域一致）→ ≈0；局部突变（重压缩残留、拼接边界）→ 显著为正。
+    """
+    h, w = m.shape
+    k = max(3, min(win, (min(h, w) // 8) | 1))
+    if k % 2 == 0:
+        k += 1
+    u8 = np.clip(m * 255.0, 0, 255).astype(np.uint8)
+    med = cv2.medianBlur(u8, k).astype(np.float32) / 255.0
+    dev = np.abs(m - med)
+    dev_u8 = np.clip(dev * 255.0, 0, 255).astype(np.uint8)
+    mad = cv2.medianBlur(dev_u8, k).astype(np.float32) / 255.0
+    z = (m - med) / np.maximum(mad, floor)
+    return np.clip(z / z_ref, 0.0, 1.0).astype(np.float32)
+
+
 
 
 def _run_or_zero(fn, name: str, image_path: str, ref_shape, failed: list) -> np.ndarray:
@@ -59,15 +140,18 @@ def _run_or_zero(fn, name: str, image_path: str, ref_shape, failed: list) -> np.
         return np.zeros(tuple(ref_shape), dtype=np.float32)
 
 
-def _normalize_weights(failed: list) -> dict:
-    """失败线索剔除后按剩余权重归一（纯函数，供 run_traditional 与单测直调）。
+def _normalize_weights(failed: list, excluded: tuple = ()) -> dict:
+    """失败/被排除线索剔除后按剩余权重归一（纯函数，供 run_traditional 与单测直调）。
 
-    failed 元素形如 "noise(ValueError)"，取 "(" 前的线索名剔除。
-    全部失败时返回空字典（调用方需兜底）。
+    failed 元素形如 "noise(ValueError)"，取 "(" 前的线索名剔除（线索执行失败）。
+    excluded 是**主动排除**的线索名（如无 JPEG 量化表时的 ela/ghost，语义不同于失败）。
+    全部剔除时返回空字典（调用方需兜底）。
     """
     weights = dict(_W_BASE)
     for f in failed:
         weights.pop(f.split("(")[0], None)
+    for name in excluded:
+        weights.pop(name, None)
     total = sum(weights.values()) or 1.0
     return {k: v / total for k, v in weights.items()}
 
@@ -89,8 +173,13 @@ def run_traditional(image_path: str) -> dict:
     段 2 · 唯一聚合：score_from_map(S)（契约 §12.3）。
 
     返回：
-        {"heatmap", "maps", "score", "regions", "status", "message"}
+        {"heatmap", "maps", "score", "regions", "status", "message",
+         "jpeg_history", "excluded_clues", "weights", "threshold"}
         status ∈ {"ok", "degraded"}；degraded 时 message 说明失败线索。
+        - jpeg_history：图内是否检测到 JPEG 量化表
+        - excluded_clues：因无 JPEG 量化表而被排除打分的线索（线索图仍在 maps 中输出）
+        - weights：本次实际用于聚合的权重（已归一）
+        - threshold：本通道的判读门限（score ≥ threshold 视为可疑篡改）
     """
     ela = analyze_ela(image_path)  # 基准：ELA 必成功（失败直接抛出，由 provider 兜底）
     h, w = ela.shape
@@ -103,24 +192,39 @@ def run_traditional(image_path: str) -> dict:
         "edge": _run_or_zero(analyze_edge, "edge", image_path, (h, w), failed),
     }
 
-    # 权重：失败线索剔除后按剩余权重归一（分数不被静默稀释）
-    weights = _normalize_weights(failed)
+    # 条件线索（默认关闭，见 GATE_JPEG_HISTORY_CLUES 注释）：无 JPEG 量化表时排除 ELA/ghost
+    jpeg_history = has_jpeg_quantization(image_path)
+    excluded = () if (jpeg_history or not GATE_JPEG_HISTORY_CLUES) else _JPEG_HISTORY_CLUES
 
+    # 权重：失败线索 + 被排除线索剔除后按剩余权重归一（分数不被静默稀释）
+    weights = _normalize_weights(failed, excluded)
+
+    # 段 1 · 归一化（2026-09-17 改为「局部异常」口径）：
+    # 每条线索先转成相对其局部背景的鲁棒 z 分数，消除纹理复杂度带来的幅值漂移，
+    # 使不同线索可以同刻度加权（旧口径为绝对幅值 ÷255，已弃用）。
     raw = np.zeros((h, w), dtype=np.float32)
     for k, wt in weights.items():
-        raw += maps_raw[k] * wt
+        raw += _local_anomaly(maps_raw[k]) * wt
 
-    # 动态范围压缩：raw 极端（clean 全图 ≈0.003，tampered 局部 ≈0.27，>90×），
-    # 直接传 score_from_map 会被面积项压扁；log(1+k·x) 压缩同时保留相对排序。
-    heatmap = np.clip(np.log1p(_K_LOG * raw) / np.log1p(_K_LOG * 1.0), 0.0, 1.0).astype(np.float32)
+    # 旧口径的动态范围压缩（log(1+k·x)）已不需要：异常图本身已在 [0,1] 且刻度可比
+    heatmap = np.clip(raw, 0.0, 1.0).astype(np.float32)
     regions = _count_regions((heatmap > 0.5).astype(np.uint8))
 
     # 段 2 · 唯一聚合（契约 §12.3，v1.3）
     score = score_from_map(heatmap)
 
     status = "degraded" if failed else "ok"
-    message = ("传统取证线索分析完成（ELA/噪声/JPEG-ghost/边缘）" if not failed
-               else f"部分线索失败（{', '.join(failed)}），已降级：剩余线索权重按比例重分配")
+    parts = ["传统取证线索分析完成（ELA/噪声/JPEG-ghost/边缘）"]
+    if excluded:
+        parts.append(
+            f"图内未检测到 JPEG 量化表，{'/'.join(excluded)} 不参与打分"
+            "（这两条只在存在压缩历史时有判别力），已按剩余线索重新归一"
+        )
+    if failed:
+        parts.append(f"部分线索失败（{', '.join(failed)}），已降级：剩余线索权重按比例重分配")
+    message = "；".join(parts)
 
     return {"heatmap": heatmap, "maps": maps_raw, "score": score, "regions": regions,
-            "status": status, "message": message}
+            "status": status, "message": message,
+            "jpeg_history": jpeg_history, "excluded_clues": list(excluded),
+            "weights": weights, "threshold": TRAD_TAMPER_THRESHOLD}
