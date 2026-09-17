@@ -5,7 +5,7 @@
     kernel = get_provider("traditional")   # 或 get_provider() 取默认可用内核
     result = kernel.analyze("path/to/image.png")
 """
-from . import provider_teacher, provider_open, provider_traditional  # noqa: F401
+from . import provider_teacher, provider_open, provider_doc_unet, provider_traditional  # noqa: F401
 from .base import KernelAdapter, get_provider, list_providers, register  # noqa: F401
 
 __all__ = [
@@ -15,5 +15,6 @@ __all__ = [
     "register",
     "provider_teacher",
     "provider_open",
+    "provider_doc_unet",
     "provider_traditional",
 ]

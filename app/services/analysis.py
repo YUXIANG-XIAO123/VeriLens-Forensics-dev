@@ -22,7 +22,7 @@ DEEP_PROVIDER = "open_vmunet"
 TRAD_PROVIDER = "traditional"
 DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（默认 60s）
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
-VALID_KERNELS = ("auto", "open_vmunet", "traditional")
+VALID_KERNELS = ("auto", "open_vmunet", "doc_unet", "traditional")
 
 
 def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
@@ -67,15 +67,20 @@ def run_traditional(image_path: str) -> dict:
     return provider.analyze(image_path)
 
 
-def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC) -> dict:
+def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
+             provider_name: str | None = None) -> dict:
     """深度通道 + 超时保护（契约 §11.3）。
 
     超时 / 异常 → 返回 failed dict（由融合层按 §6 规则 2 回退传统，最终 `source="fallback"`）。
     说明：超时后工作线程无法强制中断，本函数立即返回失败结果、不再等待（页面不转圈死等）。
+
+    provider_name: 指定深度内核（Issue #66 新增）；None 时用默认 DEEP_PROVIDER。
+                   用于选中文档域内核（doc_unet）等非默认深度内核。
     """
-    provider = get_provider(DEEP_PROVIDER)
+    provider = get_provider(provider_name or DEEP_PROVIDER)
     if provider is None:
-        return _failed(DEEP_PROVIDER, f"深度内核未注册（{DEEP_PROVIDER}）")
+        return _failed(provider_name or DEEP_PROVIDER,
+                       f"深度内核未注册（{provider_name or DEEP_PROVIDER}）")
 
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="deep-infer")
     try:
@@ -117,7 +122,12 @@ def run_analysis(image_path: str, kernel: str = "auto",
 
     trad = run_traditional(image_path)
     # traditional 模式：显式「不尝试深度通道」→ 传空 dict，融合层按 §13.2 置 source="fallback"
-    deep: dict = {} if kernel == "traditional" else run_deep(image_path, timeout=deep_timeout)
+    # 其余情形：auto 用默认深度内核；显式给出内核名（如 doc_unet）则用该内核
+    if kernel == "traditional":
+        deep: dict = {}
+    else:
+        pname = None if kernel == "auto" else kernel
+        deep = run_deep(image_path, timeout=deep_timeout, provider_name=pname)
     final = fuse(deep, trad)
     return {"final": final, "traditional": trad, "deep": deep, "kernel": kernel}
 

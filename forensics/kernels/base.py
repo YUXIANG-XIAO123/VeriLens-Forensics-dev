@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 _REGISTRY: dict[str, type["KernelAdapter"]] = {}
-_PRIORITY = ("teacher_dfstunet", "open_vmunet", "traditional")
+_PRIORITY = ("teacher_dfstunet", "open_vmunet", "doc_unet", "traditional")
 
 
 class KernelAdapter(ABC):
