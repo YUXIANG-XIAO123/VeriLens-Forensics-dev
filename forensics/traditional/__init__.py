@@ -14,6 +14,17 @@ v1.3 透明度修订（2026-09-11，代码评审处置）：
   （契约 §7.2 降级透明不藏）；
 - 失败线索的权重按剩余权重重新归一，分数不被静默稀释；
 - 线索输出统一 resize（2D/3D 都处理），消除形状不匹配导致的整内核失败风险。
+
+D12 假阳性处置（2026-09-16，分岔表授权「edge 降权/退出打分 + 调 k_log」，均不碰契约）：
+- edge 权重 0.20 → 0.0（退出打分）：实测自然图像 edge 响应（0.026–0.271）是纹理复杂度
+  而非篡改证据，为合成篡改样本（0.0055）的 10–108 倍，是系统性假阳性根因
+  （docs/传统引擎假阳性实测记录_20260916.md）；线索图仍在 maps 输出，供人工复核与
+  阶段 B 重标定；
+- k_log 600 → 900：edge 退出后合成篡改样本在 k=600 仅 41.0（<45 门限），上调至 900
+  得 46.8。可行窗 k∈[~830, ~1040]（上界受未篡改重存对照约束），900 取中偏假阳性安全侧；
+- 已知代价（如实记录）：历史得分由 edge 抬升的样本在新参数下归零——JPEG 重压缩变体
+  篡改样本（B3 基线 49.7）、A1 真实截图（74.4–79.9）。传统线索的检出能力回归
+  「合成篡改块的 ELA/ghost 局部信号」，整体更保守；深度内核为主，待阶段 B 标定。
 """
 from __future__ import annotations
 
@@ -26,8 +37,12 @@ from ..utils import score_from_map
 import cv2
 import numpy as np
 
-# 四线索基础权重（未标定起点，阶段 B 标定后回写契约 §5.1）
-_W_BASE = {"ela": 0.30, "noise": 0.25, "ghost": 0.25, "edge": 0.20}
+# 四线索打分权重（未标定起点，阶段 B 标定后回写契约 §5.1）
+# D12 处置（2026-09-16）：edge 退出打分（权重 0，线索图仍输出，见模块 docstring）
+_W_BASE = {"ela": 0.375, "noise": 0.3125, "ghost": 0.3125, "edge": 0.0}
+
+# 融合动态范围压缩系数（原 600；edge 退出后上调保合成篡改 ≥45，可行窗 k∈[~830, ~1040]）
+_K_LOG = 900.0
 
 
 def _run_or_zero(fn, name: str, image_path: str, ref_shape, failed: list) -> np.ndarray:
@@ -97,8 +112,7 @@ def run_traditional(image_path: str) -> dict:
 
     # 动态范围压缩：raw 极端（clean 全图 ≈0.003，tampered 局部 ≈0.27，>90×），
     # 直接传 score_from_map 会被面积项压扁；log(1+k·x) 压缩同时保留相对排序。
-    k_log = 600.0
-    heatmap = np.clip(np.log1p(k_log * raw) / np.log1p(k_log * 1.0), 0.0, 1.0).astype(np.float32)
+    heatmap = np.clip(np.log1p(_K_LOG * raw) / np.log1p(_K_LOG * 1.0), 0.0, 1.0).astype(np.float32)
     regions = _count_regions((heatmap > 0.5).astype(np.uint8))
 
     # 段 2 · 唯一聚合（契约 §12.3，v1.3）

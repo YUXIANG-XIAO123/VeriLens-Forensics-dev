@@ -1,7 +1,16 @@
 """传统取证引擎与聚合公式测试（#4；v1.3 边界随契约修订同步更新）。
 
+D12（2026-09-16）新增门：
+- 合成集双向门（仓库内 fixtures）：clean == 0.0，tampered >= 45；
+- 自然纹理假阳性回归锁：高边缘纹理图 <= 25（旧参数下 62.9 分）；
+- edge 退出打分锁定：_W_BASE["edge"] == 0.0，线索图仍输出。
+
 运行：pytest tests/test_traditional.py
 """
+import json
+from pathlib import Path
+
+import cv2
 import numpy as np
 import pytest
 from PIL import Image
@@ -47,9 +56,11 @@ def test_fusion_weights_sum_one():
     # 直接验证权重字典本身，而非恒真的 raw ∈ [0,1]
     assert sum(_W_BASE.values()) == pytest.approx(1.0, abs=1e-6)
     assert set(_W_BASE) == {"ela", "noise", "ghost", "edge"}
-    # 每个权重为正
+    # D12 处置：edge 退出打分（权重锁 0，回归保护），其余三条为正
+    assert _W_BASE["edge"] == 0.0, "edge 权重必须为 0（D12 假阳性处置），改动需 Owner 裁定"
     for k, v in _W_BASE.items():
-        assert v > 0, f"{k} 权重应为正数"
+        if k != "edge":
+            assert v > 0, f"{k} 权重应为正数"
 
 
 def test_normalize_weights_on_failure():
@@ -65,9 +76,11 @@ def test_normalize_weights_on_failure():
             f"剔除 {removed} 后键集合应为 {set(_W_BASE) - {removed}}，实际 {set(w)}"
         assert sum(w.values()) == pytest.approx(1.0, abs=1e-6), \
             f"剔除 {removed} 后重归一权重和 ≠ 1"
-        # 每个剩余权重为正
+        # 每个剩余权重非负；edge 已锁 0（D12），重归一后保持 0 不视为异常
         for k, v in w.items():
-            assert v > 0
+            assert v >= 0
+            if k != "edge":
+                assert v > 0
 
     # 全部失败 → 空字典（调用方需兜底，不会 KeyError）
     assert _normalize_weights([f"{k}(ValueError)" for k in _W_BASE]) == {}
@@ -118,3 +131,53 @@ def test_score_always_in_range(tmp_path):
 
     r2 = run_traditional(_save_img(tmp_path, size=(512, 512), color=(0, 255, 0)))
     assert 0.0 <= r2["score"] <= 100.0
+
+
+def test_synthetic_gate_on_fixtures():
+    """D12 双向门（仓库内合成 fixtures）：clean == 0.0，tampered >= 45。"""
+    data_dir = Path(__file__).resolve().parents[1] / "examples" / "testdata"
+    r_clean = run_traditional(str(data_dir / "clean_sample.png"))
+    r_tam = run_traditional(str(data_dir / "tampered_sample.png"))
+    assert r_clean["score"] == 0.0, f"合成干净样本应 0.0，实际 {r_clean['score']:.1f}"
+    assert r_tam["score"] >= 45.0, f"合成篡改样本应 ≥45，实际 {r_tam['score']:.1f}"
+
+
+def test_natural_texture_no_false_positive(tmp_path):
+    """D12 回归锁：高边缘自然纹理图不得假阳性（旧参数 62.9 → 新参数 ≤ 25）。
+
+    素材配方固定（seed 42 高斯模糊白噪声），edge 均值 ≈0.09，
+    等价于实测自然照片（nature.jpg edge 0.0924）的纹理量级。
+    """
+    rng = np.random.default_rng(42)
+    img = cv2.GaussianBlur(
+        rng.integers(0, 256, (512, 512, 3), dtype=np.uint8), (0, 0), 2.0
+    )
+    p = tmp_path / "natural_texture.png"
+    Image.fromarray(img).save(p)
+
+    r = run_traditional(str(p))
+    assert r["score"] <= 25.0, f"自然纹理图假阳性：score={r['score']:.1f}"
+    # edge 退出打分但线索图仍输出（供目视排查），不得退化为零图
+    assert r["maps"]["edge"].mean() > 0.05
+    assert set(r["maps"]) == {"ela", "noise", "ghost", "edge"}
+
+
+def test_high_edge_density_fixtures_no_false_positive():
+    """D12 review-4.1 补齐：高 edge 密度（>0.15）入库样本回归锁（<=25）。
+
+    三张自造真实排版样本（文字页/聊天界面/票据，占位内容无隐私），
+    旧参数复算 87.9-88.1（假阳性区间），修复后须 <=25；
+    同时校验 edge 密度确属高档（>0.15），防样本被意外替换成低密图。
+    """
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads(
+        (root / "tests" / "fixtures" / "negative" / "manifest.json").read_text(encoding="utf-8")
+    )
+    c_samples = [s for s in manifest["samples"] if s.get("group") == "C" and s.get("in_repo")]
+    assert len(c_samples) >= 3, "高档分组入库样本不应少于 3 张（review 4.1）"
+    for s in c_samples:
+        r = run_traditional(str(root / s["path_repo"]))
+        assert r["score"] <= 25.0, f"{s['id']} {s['file']} 高档假阳性：score={r['score']:.1f}"
+        assert r["maps"]["edge"].mean() > 0.15, f"{s['id']} edge 密度应属高档（>0.15）"
+        assert r["maps"]["edge"].mean() == pytest.approx(s["edge_density"], abs=0.01), \
+            f"{s['id']} 与 manifest 登记的 edge_density 不符，样本可能被替换"
