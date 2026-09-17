@@ -46,6 +46,9 @@ PROFILE = {
     "trad_threshold": 20.0,
     "domain": "自然拍摄照片（日常拍照）的局部篡改检测与定位",
     "not_applicable": ["UI 截图", "手机拍摄的文档 / 票据"],
+    # ★ 与 auto 的关系（2026-09-17 Owner 补充，避免使用者误以为是新增能力）
+    "relation_to_auto": "本包 = auto 双通道（open_vmunet + traditional）的封装，"
+                        "结论与 auto 同口径；差别仅在「可被单独选择 / 调用 / 评测」并自带域声明。",
 }
 
 DEEP_PROVIDER = "open_vmunet"
@@ -99,10 +102,20 @@ def _run_channel(name: str, image_path: str, timeout: float | None = None) -> di
 
 @register
 class DailyImageKernel(KernelAdapter):
-    """日常图片检测：VM-UNetV2（深度）+ 传统四线索，融合为一个结论。"""
+    """日常图片检测：VM-UNetV2（深度）+ 传统四线索，融合为一个结论。
+
+    ★ 与 `auto` 的关系（2026-09-17 Owner 补充）
+    ------------------------------------------
+    本内核在**结论口径上与 `auto` 等价**（同样是双通道 + 契约 §6 融合），
+    **不构成新增检测能力**。它的价值仅在于「封装形态」：
+    可被单独选择 / 单独调用 / 单独评测，并自带域声明（`not_applicable` 清单）。
+
+    之所以单列为一个内核，是为了让"日常图片检测"这个说法有对应的可选项；
+    若只需默认行为，用 `auto` 即可。
+    """
 
     provider = "daily_image"
-    label = "日常图片检测（VM-UNetV2 + 传统四线索）"
+    label = "日常图片检测（等价于 auto 双通道：VM-UNetV2 + 传统四线索）"
 
     def available(self) -> bool:
         """任一通道可用即算可用（传统通道始终可用）。"""
