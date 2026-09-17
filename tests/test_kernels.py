@@ -15,17 +15,29 @@ def _make_img(tmp_path) -> str:
     return str(p)
 
 
-def test_list_providers_contains_three():
+def test_list_providers_contains_all_registered():
+    """六个内核全部注册（2026-09-17 修订：原断言只覆盖早期三个内核）。"""
     names = {p["provider"] for p in list_providers()}
-    assert {"teacher_dfstunet", "open_vmunet", "traditional"} <= names
+    assert {"teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet",
+            "traditional", "daily_image"} <= names
 
 
 def test_traditional_always_available():
     assert get_provider("traditional").available() is True
 
 
-def test_default_provider_falls_back_to_traditional(tmp_path):
-    # teacher/open 均未就绪时，get_provider() 应兜底返回 traditional
+def test_default_provider_falls_back_to_traditional(tmp_path, monkeypatch):
+    """优先级链全部不可用时，get_provider() 兜底返回 traditional。
+
+    ★ 2026-09-17 Owner 修订：原实现隐含依赖「本机只有 traditional 可用」，
+      在配置了 open_vmunet / doc_unet / ui_unet 权重的环境下会失败（环境依赖）。
+      现显式将其他内核置为不可用，使断言与环境无关。
+    """
+    from forensics.kernels import base as KB
+    for name in ("teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet", "daily_image"):
+        cls = KB._REGISTRY.get(name)
+        if cls is not None:
+            monkeypatch.setattr(cls, "available", lambda self: False)
     k = get_provider()
     assert k is not None and k.provider == "traditional"
 
