@@ -33,7 +33,7 @@ _PTFLOP_KEY_MARKERS = ("total_ops", "total_params")
 # 必须递增此版本号，使旧缓存自动失效。改这两处时同步递增：
 #   - MODEL_INPUT_SIZE / PREPROCESS_MEAN / PREPROCESS_STD 变化
 #   - MIN_KEY_MATCH_RATIO 变化 / vendored 模型结构变化
-INFERENCE_CONFIG_VERSION = "v2"
+INFERENCE_CONFIG_VERSION = "v1"
 
 
 def _filter_checkpoint_keys(state: dict) -> dict:
