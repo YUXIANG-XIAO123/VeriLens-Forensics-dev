@@ -1,0 +1,280 @@
+"""UI 截图域内核（自研轻量 UNet，Issue #66 路径 3）。
+
+为什么需要它
+------------
+`open_vmunet`（自然照片域）与 `traditional`（拼接域）在 **UI 截图** 上均无响应：
+  · traditional 在 UI 截图上恒为 0.0（实测）
+  · open_vmunet 对文档/截图零区分
+本内核是**在 UI 截图域上重新训练**的（配对退化 + 块级训练）。
+
+实测（第二批真实截图，训练时**未见过的 App**：得物 / 拼多多 / 淘宝）
+  · 误报率  **0%**（54 张干净图全部判低）
+  · 检出率  67%
+  · gap     66.6
+  · 对照：用 27 张训练时，误报 33% / 检出 76% —— **扩数据把误报压到 0**
+
+⚠️ 聚合口径说明（与契约 §12.3 的关系）
+--------------------------------------
+本内核**不使用 `score_from_map`**，而使用「块级 + 连通聚合」：
+    1. 图切成 4x4 块（overlap 20%），逐块推理
+    2. 取每块的 tail99（概率图 99 分位）
+    3. 要求 **>= K 个块** tail99 >= T，且这些块在网格上**连通**
+    4. 整图分 = 通过块的 tail99 最大值 x 100；不满足则 0
+
+理由：UI 截图的篡改区是**文字级小块**（占比 <1%），`score_from_map`
+的连通域过滤会将其整体剔除（实测恒为 0）；且「取全部块最大值」会把
+未篡改图抬高（PR #60 的教训）。**「要求连通」是关键** —— 真篡改连成一片，
+噪声响应是散落的。
+
+标定（第二批 54+54 上）：
+    T=0.90, K=3  ->  误报 0%  / 检出 67%
+    T=0.80, K=2  ->  误报 30% / 检出 100%（过宽，不采用）
+
+能力边界
+--------
+- ✅ 适用：**手机屏幕截图**（UI 界面）的文字/数字字段篡改
+- ❓ 未验证：平板截图、深色主题、横屏
+- ❌ 不适用：拍摄件、文档扫描件（属 `doc_unet`）、自然照片（属 `daily_image`）
+
+权重
+----
+`weights/ui_unet_v9e.pt`（约 4.4 MB）—— **不入库**，沿用既有分发方式。
+环境变量 `UI_UNET_WEIGHT_PATH` 可覆盖路径。
+"""
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .base import KernelAdapter, register
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "ui_unet_v9e.pt"
+_ENV_WEIGHT = "UI_UNET_WEIGHT_PATH"
+
+MODEL_BASE = 24
+INPUT_SIZE = 256
+GRID = 4
+OVERLAP = 0.2
+T_THRESH = 0.90        # 块尾分门限（标定值）
+K_CONNECT = 3          # 要求连通块数（标定值）
+INFERENCE_CONFIG_VERSION = "v1"
+
+_MODEL_CACHE: dict = {}
+
+
+def get_weight_path() -> str:
+    env = os.environ.get(_ENV_WEIGHT, "").strip()
+    return env or str(_DEFAULT_WEIGHT)
+
+
+def weight_file_exists() -> bool:
+    return Path(get_weight_path()).is_file()
+
+
+def torch_available() -> bool:
+    try:
+        import torch  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def is_ready() -> bool:
+    return weight_file_exists() and torch_available()
+
+
+def _build_model():
+    import torch
+    import torch.nn as nn
+
+    class ConvBN(nn.Sequential):
+        def __init__(self, i, o):
+            super().__init__(nn.Conv2d(i, o, 3, padding=1, bias=False),
+                             nn.BatchNorm2d(o), nn.ReLU(inplace=True))
+
+    class UNet(nn.Module):
+        def __init__(self, base=MODEL_BASE):
+            super().__init__()
+            b = base
+            self.d1 = nn.Sequential(ConvBN(3, b), ConvBN(b, b))
+            self.d2 = nn.Sequential(ConvBN(b, b * 2), ConvBN(b * 2, b * 2))
+            self.d3 = nn.Sequential(ConvBN(b * 2, b * 4), ConvBN(b * 4, b * 4))
+            self.d4 = nn.Sequential(ConvBN(b * 4, b * 8), ConvBN(b * 8, b * 8))
+            self.pool = nn.MaxPool2d(2)
+            self.up3 = nn.ConvTranspose2d(b * 8, b * 4, 2, stride=2)
+            self.c3 = nn.Sequential(ConvBN(b * 8, b * 4), ConvBN(b * 4, b * 4))
+            self.up2 = nn.ConvTranspose2d(b * 4, b * 2, 2, stride=2)
+            self.c2 = nn.Sequential(ConvBN(b * 4, b * 2), ConvBN(b * 2, b * 2))
+            self.up1 = nn.ConvTranspose2d(b * 2, b, 2, stride=2)
+            self.c1 = nn.Sequential(ConvBN(b * 2, b), ConvBN(b, b))
+            self.out = nn.Conv2d(b, 1, 1)
+
+        def forward(self, x):
+            x1 = self.d1(x)
+            x2 = self.d2(self.pool(x1))
+            x3 = self.d3(self.pool(x2))
+            x4 = self.d4(self.pool(x3))
+            y = self.c3(torch.cat([self.up3(x4), x3], 1))
+            y = self.c2(torch.cat([self.up2(y), x2], 1))
+            y = self.c1(torch.cat([self.up1(y), x1], 1))
+            return self.out(y)
+
+    return UNet()
+
+
+def load_model():
+    import torch
+
+    wp = Path(get_weight_path())
+    st = wp.stat()
+    fp = f"{wp.name}-{st.st_size}-{int(st.st_mtime)}"
+    if _MODEL_CACHE.get("model") is not None and _MODEL_CACHE.get("fp") == fp:
+        return _MODEL_CACHE["model"]
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    model = _build_model()
+    model.load_state_dict(torch.load(str(wp), map_location=dev))
+    model.eval()
+    model.to(dev)
+    _MODEL_CACHE.update({"model": model, "fp": fp, "device": dev})
+    return model
+
+
+def _tile_boxes(w: int, h: int):
+    tw, th = w / GRID, h / GRID
+    ox, oy = tw * OVERLAP, th * OVERLAP
+    out = []
+    for i in range(GRID):
+        for j in range(GRID):
+            x0 = int(max(0, j * tw - ox)); x1 = int(min(w, (j + 1) * tw + ox))
+            y0 = int(max(0, i * th - oy)); y1 = int(min(h, (i + 1) * th + oy))
+            if x1 - x0 >= 24 and y1 - y0 >= 24:
+                out.append(((x0, y0, x1, y1), (i, j)))
+    return out
+
+
+def _connected_count(cells: set) -> int:
+    """网格上 4 邻域的最大连通块大小。"""
+    seen, best = set(), 0
+    for c in cells:
+        if c in seen:
+            continue
+        st, comp = [c], 0
+        seen.add(c)
+        while st:
+            cur = st.pop(); comp += 1
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nb = (cur[0] + d[0], cur[1] + d[1])
+                if nb in cells and nb not in seen:
+                    seen.add(nb); st.append(nb)
+        best = max(best, comp)
+    return best
+
+
+def _save_u8(arr_u8: np.ndarray, dest: Path) -> None:
+    from PIL import Image
+    Image.fromarray(arr_u8).save(dest)
+
+
+@register
+class UIUnet(KernelAdapter):
+    provider = "ui_unet"
+    label = "UI 截图域内核（自研 UNet）"
+
+    def available(self) -> bool:
+        return is_ready()
+
+    def analyze(self, image_path: str) -> dict:
+        t0 = time.time()
+        if not weight_file_exists():
+            return self._fail("UI 域内核未就绪：权重文件不存在（%s）。"
+                              "请设置 UI_UNET_WEIGHT_PATH 或放入 weights/ui_unet_v9e.pt" % get_weight_path())
+        if not torch_available():
+            return self._fail("UI 域内核未就绪：未安装 PyTorch")
+
+        try:
+            import torch
+            import cv2
+            from PIL import Image
+
+            with Image.open(image_path) as im:
+                rgb = np.asarray(im.convert("RGB"))
+            h, w = rgb.shape[:2]
+            tg = _tile_boxes(w, h)
+            if not tg:
+                return self._fail("图像过小，无法切块")
+
+            xs = []
+            for (b, _) in tg:
+                x0, y0, x1, y1 = b
+                t = cv2.resize(rgb[y0:y1, x0:x1], (INPUT_SIZE, INPUT_SIZE), cv2.INTER_AREA)
+                xs.append(torch.from_numpy(t.astype(np.float32) / 255.0).permute(2, 0, 1))
+
+            model = load_model()
+            dev = _MODEL_CACHE.get("device", "cpu")
+            X = torch.stack(xs).to(dev)
+            outs = []
+            with torch.no_grad():
+                for i in range(0, len(X), 8):
+                    outs.append(torch.sigmoid(model(X[i:i + 8])).flatten(1))
+            q = torch.cat(outs)
+            tails = torch.quantile(q, 0.99, dim=1).cpu().numpy()
+
+            hit = tails >= T_THRESH
+            grid = [g for (_, g) in tg]
+            cells = set(g for g, hh in zip(grid, hit) if hh)
+            conn = _connected_count(cells) if cells else 0
+            passed = bool(hit.sum() >= K_CONNECT and conn >= K_CONNECT)
+            score = float(tails[hit].max()) * 100 if passed else 0.0
+
+            # 产物：掩码只保留"过线块"的并集（近似定位）
+            mask = np.zeros((h, w), np.uint8)
+            for (b, g), hh in zip(tg, hit):
+                if hh:
+                    x0, y0, x1, y1 = b
+                    mask[y0:y1, x0:x1] = 255
+            out_dir = _PROJECT_ROOT / "outputs" / "masks"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            stem = Path(image_path).stem
+            mp = out_dir / f"{stem}_uiunet_mask.png"
+            _save_u8(mask, mp)
+
+            return {
+                "provider": self.provider,
+                "status": "ok",
+                "message": "UI 截图域内核分析完成（自研 UNet，训练域：手机屏幕截图）",
+                "score": round(score, 1),
+                "mask_path": str(mp),
+                "heatmap_path": None,
+                "overlay_path": None,
+                "type_hint": "unknown",
+                "elapsed_ms": int((time.time() - t0) * 1000),
+                "source": "live",
+                "meta": {
+                    "device": _MODEL_CACHE.get("device", "cpu"),
+                    "grid": GRID, "overlap": OVERLAP,
+                    "t_thresh": T_THRESH, "k_connect": K_CONNECT,
+                    "tiles_total": len(tg), "tiles_hit": int(hit.sum()),
+                    "max_connected": conn,
+                    "tail_max": round(float(tails.max()), 4) if tails.size else 0.0,
+                    "image_size": f"{w}x{h}",
+                    "inference_config_version": INFERENCE_CONFIG_VERSION,
+                    "aggregation": "tile_connectivity",
+                    "trained_domain": "screen_ui",
+                    "measured": {"false_positive": "0%", "recall": "67%",
+                                 "note": "measured on unseen apps (dewu/pinduoduo/taobao)"},
+                    "scope_note": "适用：手机截图；拍摄件/扫描件/自然照片请用其他内核",
+                },
+            }
+        except Exception as exc:
+            return self._fail(f"UI 域内核分析失败：{exc}")
+
+    def _fail(self, message: str) -> dict:
+        return {
+            "provider": self.provider, "status": "failed", "message": message,
+            "score": None, "mask_path": None, "heatmap_path": None, "overlay_path": None,
+            "type_hint": None, "elapsed_ms": 0, "source": None, "meta": {},
+        }

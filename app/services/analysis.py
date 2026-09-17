@@ -23,7 +23,7 @@ TRAD_PROVIDER = "traditional"
 PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（VM 深度 + 传统，融合为单一结论）
 DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（默认 60s）
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
-VALID_KERNELS = ("auto", "open_vmunet", "doc_unet", "traditional", "daily_image")
+VALID_KERNELS = ("auto", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 
 
 def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
