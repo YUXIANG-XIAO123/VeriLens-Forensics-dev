@@ -61,6 +61,13 @@ class TraditionalKernel(KernelAdapter):
                     "excluded_clues": trad.get("excluded_clues"),
                     "weights": trad.get("weights"),
                     "threshold": trad.get("threshold"),
+                    # 2026-09-18 Owner：补域声明（供结果页展示"适用性说明"）
+                    "trained_domain": "splicing",
+                    "scope_note": ("适用：拼接类篡改（不同来源图块压缩历史不一致）；"
+                                   "不适用：UI 截图（实测恒为 0）、同图复制（copy-move）"),
+                    "measured": {"splicing_pass_rate": "12/25 (48%)",
+                                 "clean_photo_false_positive": "0/40",
+                                 "note": "Columbia 数据集；未在其他域系统评测"},
                 },
             }
         except Exception as exc:  # Fail Gracefully：任何异常都不外抛

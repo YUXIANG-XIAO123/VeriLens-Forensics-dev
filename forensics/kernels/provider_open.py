@@ -124,6 +124,11 @@ class OpenVMUNet(KernelAdapter):
                     "unexpected_keys": load_info.get("unexpected_count", 0),
                     "matched_ratio": matched_ratio,
                     "inference_config_version": model_loader.INFERENCE_CONFIG_VERSION,
+                    # 2026-09-18 Owner：补域声明（供结果页展示"适用性说明"）
+                    "trained_domain": "natural_photo",
+                    "scope_note": ("适用：自然拍摄照片的局部篡改；"
+                                   "不适用：UI 截图、文档 / 票据（请改用 ui_unet / doc_unet）"),
+                    "measured": {"note": "本内核未单独评测；经 daily_image 能力包使用时见其文档"},
                 },
             }
             # 缓存写入是兜底优化，失败不影响本次结果；但必须可观测（禁止静默失败）

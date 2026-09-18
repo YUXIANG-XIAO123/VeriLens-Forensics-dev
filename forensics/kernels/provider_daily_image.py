@@ -47,6 +47,10 @@ PROFILE = {
     "domain": "自然拍摄照片（日常拍照）的局部篡改检测与定位",
     "not_applicable": ["UI 截图", "手机拍摄的文档 / 票据"],
     # ★ 与 auto 的关系（2026-09-17 Owner 补充，避免使用者误以为是新增能力）
+    # 2026-09-18 Owner：统一域声明字段名（与其他内核对齐）
+    "trained_domain": "natural_photo",
+    "scope_note": ("适用：自然拍摄照片的局部篡改；"
+                   "不适用：UI 截图、手机拍摄的文档 / 票据；同图复制（copy-move）基本不适用"),
     "relation_to_auto": "本包 = auto 双通道（open_vmunet + traditional）的封装，"
                         "结论与 auto 同口径；差别仅在「可被单独选择 / 调用 / 评测」并自带域声明。",
 }
