@@ -63,4 +63,10 @@ def create_app() -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    # 2026-09-18 Owner：支持通过环境变量改绑定，便于局域网演示。
+    #   默认保持 127.0.0.1（仅本机），不改变既有行为。
+    #   局域网演示：set VERILENS_HOST=0.0.0.0，其他人访问 http://<本机IP>:5000
+    import os as _os
+    _host = _os.environ.get("VERILENS_HOST", "127.0.0.1")
+    _port = int(_os.environ.get("VERILENS_PORT", "5000"))
+    app.run(host=_host, port=_port, debug=False)
