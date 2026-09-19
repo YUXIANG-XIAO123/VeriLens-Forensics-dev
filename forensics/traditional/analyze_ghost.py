@@ -16,6 +16,7 @@ import sys
 import cv2
 import numpy as np
 from PIL import Image
+from .io_utils import read_image_bgr
 
 
 _DEFAULT_QUALITIES = (100, 95, 90, 85, 80, 75, 70)
@@ -41,7 +42,7 @@ def analyze_ghost(
         image_path: 输入图片路径
         qualities:  重存 JPEG 质量序列（降序，默认 100→70）
     """
-    img = cv2.imread(image_path, cv2.IMREAD_COLOR)
+    img = read_image_bgr(image_path)
     if img is None:
         # cv2 读中文路径可能失败 → 用 PIL 兜底再转 BGR
         pil = Image.open(image_path).convert("RGB")
