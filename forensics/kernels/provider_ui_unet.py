@@ -59,8 +59,8 @@ MODEL_BASE = 24
 INPUT_SIZE = 256
 GRID = 4
 OVERLAP = 0.2
-T_THRESH = 0.90        # 块尾分门限（标定值）
-K_CONNECT = 3          # 要求连通块数（标定值）
+T_THRESH = 0.95        # 块尾分门限（2026-09-19 网格搜索：T=0.95/K=2 最优）
+K_CONNECT = 2          # 要求连通块数（同上；K=2 覆盖更多跨 2 块的真篡改）
 INFERENCE_CONFIG_VERSION = "v1"
 
 _MODEL_CACHE: dict = {}
