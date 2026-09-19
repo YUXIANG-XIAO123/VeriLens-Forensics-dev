@@ -76,20 +76,47 @@ def _load():
 
 
 def guess(image_path: str) -> dict:
-    """返回 {domain, kernel, name, confidence, probs}；不可用时返回 {available: False}。"""
+    """从文件路径推测（内部使用；接口层请优先用 guess_bytes）。"""
+    import numpy as np
+    from PIL import Image
+    with Image.open(image_path) as im:
+        a = np.asarray(im.convert("RGB").resize((_size(), _size()), Image.BILINEAR), np.float32) / 255.0
+    return _infer(a)
+
+
+def guess_bytes(data: bytes) -> dict:
+    """从字节流推测 —— **不落盘**。
+
+    ★ 2026-09-19 Owner：识别阶段不应产生任何存储副作用。
+      此前走「先落盘再识别」，导致同一张图在 uploads/ 里存两份
+      （识别一次、分析一次），且 dry_run 模式下路径不存在会直接失败。
+      改为直接吃内存字节，彻底与存储解耦。
+    """
+    import io as _io
+    import numpy as np
+    from PIL import Image
+    try:
+        with Image.open(_io.BytesIO(data)) as im:
+            a = np.asarray(im.convert("RGB").resize((_size(), _size()), Image.BILINEAR), np.float32) / 255.0
+    except Exception as exc:
+        return {"available": False, "message": f"图片无法解析：{exc}"}
+    return _infer(a)
+
+
+def _size() -> int:
+    return _CACHE.get("size", SIZE)
+
+
+def _infer(a) -> dict:
+    """共用推理与结果组装。"""
     if not available():
         return {"available": False, "message": "域分类器未就绪（缺 weights/cls_domain.pt）"}
     try:
-        import numpy as np
         import torch
-        from PIL import Image
 
         model, dev = _load()
         classes = _CACHE.get("classes", CLASSES)
-        size = _CACHE.get("size", SIZE)
 
-        with Image.open(image_path) as im:
-            a = np.asarray(im.convert("RGB").resize((size, size), Image.BILINEAR), np.float32) / 255.0
         x = torch.from_numpy(a).permute(2, 0, 1).unsqueeze(0).to(dev)
         with torch.no_grad():
             p = torch.softmax(model(x), dim=1)[0].cpu().numpy()
@@ -109,3 +136,7 @@ def guess(image_path: str) -> dict:
         }
     except Exception as exc:
         return {"available": False, "message": f"域分类失败：{exc}"}
+
+
+def _legacy_guess(image_path: str) -> dict:
+    """旧实现（保留以便对照，不再被接口层调用）。"""

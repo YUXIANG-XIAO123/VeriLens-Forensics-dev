@@ -88,13 +88,15 @@ def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
         future = executor.submit(provider.analyze, image_path)
         return future.result(timeout=timeout)
     except FuturesTimeout:
+        # 2026-09-19 Owner：失败时也要报【实际选定的内核】，而不是默认内核。
+        #   此前硬编码 DEEP_PROVIDER，导致「选了 doc_unet 但超时」被误报成 open_vmunet 失败。
         return _failed(
-            DEEP_PROVIDER,
+            provider_name or DEEP_PROVIDER,
             f"深度推理超时（>{timeout:g}s），已回退传统线索",
             elapsed_ms=int(timeout * 1000),
         )
     except Exception as exc:  # provider 已 fail-gracefully，此处兜底第三方异常
-        return _failed(DEEP_PROVIDER, f"深度通道异常：{exc}")
+        return _failed(provider_name or DEEP_PROVIDER, f"深度通道异常：{exc}")
     finally:
         executor.shutdown(wait=False)
 
@@ -119,6 +121,8 @@ def run_profile(image_path: str) -> dict:
         "traditional": meta.get("traditional") or {},
         "deep": meta.get("deep") or {},
         "kernel": PROFILE_PROVIDER,
+        # 2026-09-19 Owner：与 run_analysis 对齐 —— 能力包也要给出「实际执行的内核」
+        "kernel_used": PROFILE_PROVIDER,
         "profile": (meta.get("profile") or {}).get("name"),
     }
 

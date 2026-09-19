@@ -50,7 +50,7 @@ def test_traditional_analyze_ok(tmp_path):
     assert r["provider"] == "traditional"
 
 
-def test_open_provider_fails_gracefully(tmp_path):
+def test_open_provider_fails_gracefully(tmp_path, no_weights):
     # 无权重环境：返回 failed + 中文 message，绝不抛异常
     r = get_provider("open_vmunet").analyze(_make_img(tmp_path))
     assert r["status"] == "failed"

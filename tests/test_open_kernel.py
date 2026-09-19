@@ -42,15 +42,15 @@ def test_weight_path_env_priority(monkeypatch):
     assert model_loader.get_weight_path() == "C:/nonexistent/x.pth"
 
 
-def test_is_ready_false_without_weights():
+def test_is_ready_false_without_weights(no_weights):
     assert model_loader.is_ready() is False
 
 
-def test_open_provider_not_available_without_weights():
+def test_open_provider_not_available_without_weights(no_weights):
     assert get_provider("open_vmunet").available() is False
 
 
-def test_open_analyze_fails_gracefully(tmp_path):
+def test_open_analyze_fails_gracefully(tmp_path, no_weights):
     r = get_provider("open_vmunet").analyze(_png(tmp_path))
     assert r["status"] == "failed"
     assert r["provider"] == "open_vmunet"
@@ -138,7 +138,7 @@ def test_load_model_caches_singleton(monkeypatch):
     assert m1 is m2
 
 
-def test_warmup_fails_gracefully_without_weight():
+def test_warmup_fails_gracefully_without_weight(no_weights):
     """Issue #23：无权重时 warmup 不抛异常，返回 failed + 中文提示。"""
     r = model_loader.warmup()
     assert r["status"] == "failed"
