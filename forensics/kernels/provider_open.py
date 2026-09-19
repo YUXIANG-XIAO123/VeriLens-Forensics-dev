@@ -55,6 +55,8 @@ def _cache_key(image_path: str) -> str:
 @register
 class OpenVMUNet(KernelAdapter):
     provider = "open_vmunet"
+    maturity = "experimental"   # 2026-09-19 声明
+    domain = "photo"
     label = "开源深度内核（VM-UNetV2）"
 
     def available(self) -> bool:

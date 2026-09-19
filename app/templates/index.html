@@ -120,6 +120,18 @@
             cursor: pointer;
         }
         .guess-retry:hover { background: #e8f2fd; }
+        .interp-bar {
+            display: none;
+            margin: 10px 0;
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .interp-bar.show { display: block; }
+        .interp-bar.warn { background: #FFF7E6; border-left: 4px solid #E6A23C; color: #8a5a00; }
+        .interp-bar.danger { background: #FEF0F0; border-left: 4px solid #F56C6C; color: #a02020; font-weight: 500; }
+        .interp-bar .t { font-weight: 500; display: block; margin-bottom: 2px; }
         .field input {
             width: 100%;
             padding: 10px 12px;
@@ -274,7 +286,12 @@
                 <span class="score" id="rScore">—<small>/100</small></span>
                 <span class="tag lv-未知" id="rRisk">—</span>
             </div>
+            <!-- 2026-09-19 Owner：结果解释状态条。
+                 mismatched → 红条置顶（仍显示原始分数与档位，不隐藏数字）
+                 uncertain / experimental → 橙条，放在档位下方 -->
+            <div class="interp-bar" id="rInterpTop"></div>
             <div class="conclusion" id="rConclusion">—</div>
+            <div class="interp-bar" id="rInterpBottom"></div>
             <div class="row"><span class="label">文件名：</span><span class="value" id="rFilename">-</span></div>
             <div class="row"><span class="label">案例：</span><span class="value" id="rCase">-</span></div>
             <div class="row"><span class="label">SHA256：</span><span class="value" id="rSha256">-</span></div>
@@ -351,7 +368,12 @@
             box.innerHTML = '<span class="kernel-hint-inner">' + svg + '<span></span></span>';
             box.querySelector(".kernel-hint-inner > span:last-child").textContent = info.text;
         }
-        if (kernelSelect) kernelSelect.addEventListener("change", updateKernelHint);
+        if (kernelSelect) kernelSelect.addEventListener("change", function () {
+            updateKernelHint();
+            // 用户手动改过内核 → 记录为 manual（供后端区分「用户覆盖」）
+            if (lastGuess && !kernelSelect.dataset.autoSet) lastGuess.source = "manual";
+            kernelSelect.dataset.autoSet = "";
+        });
 
         async function loadKernels() {
             if (!kernelSelect) return;
@@ -382,6 +404,8 @@
         const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
 
         let currentReportUrl = null;   // 检测完成后的报告页地址
+        // 2026-09-19 Owner：保存「选图识别」的结果，供提交时携带
+        let lastGuess = null;           // {domain, confidence, source}
         let previewObjectUrl = null;
 
         dropZone.addEventListener("click", (e) => {
@@ -441,8 +465,14 @@
                 //   理由：证书类样本曾出现 doc 45.5% / ui 44.0% 的接近五五开结果，
                 //   此时自动切换会把用户悄悄带到可能是错的内核上。
                 const conf = d.confidence || 0;
+                lastGuess = {
+                    domain: d.domain,
+                    confidence: conf,
+                    source: conf >= 0.85 ? "auto" : "suggested",
+                };
                 const autoSwitch = conf >= 0.85;          // 仅高置信度才预选
                 if (autoSwitch && kernelSelect && d.kernel) {
+                    kernelSelect.dataset.autoSet = "1";
                     kernelSelect.value = d.kernel;
                     updateKernelHint();
                 }
@@ -515,6 +545,12 @@
             formData.append("file", file);
             // 检测模式：默认「自动」，可从 /api/kernels 载入的可选项（含「日常图片检测」能力包）
             formData.append("kernel", (kernelSelect && kernelSelect.value) || "auto");
+            // 2026-09-19 Owner：把「选图识别」阶段的结果一并提交，供后端计算解释状态
+            if (lastGuess) {
+                if (lastGuess.domain) formData.append("guess_domain", lastGuess.domain);
+                if (lastGuess.confidence != null) formData.append("guess_confidence", String(lastGuess.confidence));
+                formData.append("selection_source", lastGuess.source || "default");
+            }
             if (caseInput.value.trim()) formData.append("case_id", caseInput.value.trim());
 
             try {
@@ -546,6 +582,37 @@
             tag.textContent = f.risk_level ? `${f.risk_level}（${f.risk_text || ""}）` : "—";
             tag.className = "tag lv-" + (f.risk_level || "未知");
             document.getElementById("rConclusion").textContent = f.conclusion || "无可用结论";
+
+            // 2026-09-19 Owner：渲染解释状态条
+            const ipTop = document.getElementById("rInterpTop");
+            const ipBot = document.getElementById("rInterpBottom");
+            ipTop.className = "interp-bar"; ipTop.innerHTML = "";
+            ipBot.className = "interp-bar"; ipBot.innerHTML = "";
+            const ip = data.interpretation;
+            if (ip && ip.status && ip.status !== "normal") {
+                const el = document.createElement("div");
+                const title = ip.status === "mismatched"
+                    ? "当前内核不适用于该图像域"
+                    : "实验性结果，需人工复核";
+                const tEl = document.createElement("span");
+                tEl.className = "t";
+                tEl.textContent = title;
+                el.appendChild(tEl);
+                el.appendChild(document.createTextNode(ip.message || ""));
+                const note = document.createElement("span");
+                note.className = "guess-note";
+                note.textContent = `（原始分数与档位未做任何调整；域识别：${ip.guess_domain || "—"}` +
+                    (ip.guess_confidence != null ? `，置信度 ${Math.round(ip.guess_confidence * 100)}%` : "") +
+                    `；内核成熟度：${ip.kernel_maturity === "stable" ? "已验证" : "实验性"}）`;
+                el.appendChild(note);
+                if (ip.status === "mismatched") {
+                    el.className = "interp-bar danger show";
+                    ipTop.appendChild(el);            // ★ 红条置顶
+                } else {
+                    el.className = "interp-bar warn show";
+                    ipBot.appendChild(el);            // 橙条：档位下方
+                }
+            }
             document.getElementById("rFilename").textContent = img.original_name || img.filename;
             document.getElementById("rCase").textContent = img.case_id;
             document.getElementById("rSha256").textContent = img.sha256;

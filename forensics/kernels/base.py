@@ -23,6 +23,15 @@ class KernelAdapter(ABC):
     provider: str = "base"
     label: str = ""
 
+    # 2026-09-19 Owner：内核成熟度声明（由内核自己声明，不由编排层猜）。
+    #   "stable"       已在目标域上有实测指标（含负样本验证）
+    #   "experimental" 可用但泛化未完成 / 尚未做负样本验证
+    #   用于结果页与报告页的「解释状态」——experimental 的内核结果会被标注为实验性。
+    maturity: str = "experimental"
+
+    # 建议使用该内核的图像域（供 domain_match 判定）。空串表示不参与。
+    domain: str = ""
+
     @abstractmethod
     def available(self) -> bool:
         """检查权重/依赖是否就绪（启动时调用，供前端展示可用内核）。"""
