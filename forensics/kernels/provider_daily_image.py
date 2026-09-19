@@ -119,6 +119,8 @@ class DailyImageKernel(KernelAdapter):
     """
 
     provider = "daily_image"
+    maturity = "experimental"   # 2026-09-19 声明
+    domain = "photo"
     label = "日常图片检测（等价于 auto 双通道：VM-UNetV2 + 传统四线索）"
 
     def available(self) -> bool:

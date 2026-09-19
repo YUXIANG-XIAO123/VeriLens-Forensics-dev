@@ -127,8 +127,80 @@ def run_profile(image_path: str) -> dict:
     }
 
 
+# ---------------------------------------------------------------- 解释状态
+DOMAIN_TO_KERNEL = {"ui": "ui_unet", "doc": "doc_unet", "photo": "daily_image", "splice": "traditional"}
+
+_MATCH_TEXT = {
+    "mismatched": "当前内核不适用于该图像域：模型虽输出了分数，但该分数不构成篡改证据，"
+                  "请更换图像类型后重新检测。",
+    "uncertain": "图像域识别把握不足，本结果属实验性，不可直接作为篡改结论，建议人工复核。",
+}
+_EXPERIMENTAL_TEXT = ("该内核的跨风格泛化尚未完成（实验性），结果不可直接作为篡改结论，"
+                      "建议人工复核。")
+
+
+def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
+    """计算「结果解释状态」（2026-09-19 Owner）。
+
+    与用户确认的设计 —— **降级 ≠ 调低分数**：
+    保留原始分数与档位不动，只额外给出「这个分数能不能直接解释」的信息。
+
+    三个维度各自独立，互不污染：
+        domain_match      域适不适用（系统判断）
+        kernel_maturity   内核成不成熟（内核自己声明）
+        selection_source  用户有没有改过（纯记录，不参与判断）
+
+    返回的 `status` 只用于前端选取提示样式，**不参与任何分数计算**。
+    """
+    from forensics.kernels import get_provider
+
+    # 内核成熟度：内核自己声明
+    maturity = "experimental"
+    try:
+        cls = get_provider(kernel_used)
+        maturity = getattr(cls, "maturity", "experimental") if cls is not None else "experimental"
+    except Exception:
+        pass
+
+    # 域适用性
+    expected = DOMAIN_TO_KERNEL.get(guess_domain) if guess_domain else None
+    if guess_conf is None or expected is None:
+        domain_match = "uncertain"
+    elif float(guess_conf) >= 0.85:
+        domain_match = "matched" if kernel_used == expected else "mismatched"
+    elif float(guess_conf) >= 0.60:
+        domain_match = "matched" if kernel_used == expected else "uncertain"
+    else:
+        domain_match = "uncertain"
+
+    # 展示状态（前端也可自行推算，此处给出建议值）
+    if domain_match == "mismatched":
+        status = "mismatched"
+        message = _MATCH_TEXT["mismatched"]
+    elif domain_match == "uncertain":
+        status = "experimental"
+        message = _MATCH_TEXT["uncertain"]
+    elif maturity == "experimental":
+        status = "experimental"
+        message = _EXPERIMENTAL_TEXT
+    else:
+        status = "normal"
+        message = ""
+
+    return {
+        "domain_match": domain_match,
+        "kernel_maturity": maturity,
+        "selection_source": "manual",       # 由路由层按前端传值覆盖
+        "status": status,
+        "message": message,
+    }
+
+
 def run_analysis(image_path: str, kernel: str = "auto",
-                 deep_timeout: float = DEEP_TIMEOUT_SEC) -> dict:
+                 deep_timeout: float = DEEP_TIMEOUT_SEC,
+                 guess_domain: str | None = None,
+                 guess_confidence: float | None = None,
+                 selection_source: str = "default") -> dict:
     """编排一次分析：像素校验 → 双通道 → 融合（契约 §6）。
 
     参数：
@@ -170,8 +242,12 @@ def run_analysis(image_path: str, kernel: str = "auto",
         kernel_used = "traditional"
     else:
         kernel_used = (deep or {}).get("provider") or "traditional"
+    interp = describe_interpretation(kernel_used, guess_domain, guess_confidence)
+    interp["selection_source"] = selection_source
+    interp["guess_domain"] = guess_domain
+    interp["guess_confidence"] = guess_confidence
     return {"final": final, "traditional": trad, "deep": deep, "kernel": kernel,
-            "kernel_used": kernel_used}
+            "kernel_used": kernel_used, "interpretation": interp}
 
 
 def kernels_status() -> list[dict]:

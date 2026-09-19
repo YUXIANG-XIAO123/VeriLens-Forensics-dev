@@ -101,7 +101,12 @@
         @keyframes spin { to { transform: rotate(360deg); } }
         .error { background: #fef0f0; color: #f56c6c; padding: 14px 18px; border-radius: 8px; font-size: 14px; }
         .hidden { display: none !important; }
-    </style>
+            .interp { margin: 10px 0; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.6; }
+        .interp.warn { background: #FFF7E6; border-left: 4px solid #E6A23C; color: #8a5a00; }
+        .interp.danger { background: #FEF0F0; border-left: 4px solid #F56C6C; color: #a02020; }
+        .interp .t { font-weight: 600; margin-bottom: 2px; }
+        .interp .note { color: #8896a6; font-size: 12px; margin-top: 4px; }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -157,6 +162,7 @@
             <div>
                 <div class="card" id="conclusionCard">
                     <h2>鉴定结论</h2>
+            <div id="interpBox" style="display:none"></div>
                     <div class="verdict">
                         <span class="score" id="score">—<small>/100</small></span>
                         <span class="tag lv-未知" id="riskTag">—</span>
@@ -332,6 +338,29 @@
         const t = f.type || {};
         document.getElementById("typeText").textContent =
             `整图最可疑类型：${t.type || "unknown"}` + (t.sources && t.sources.length ? `（来源：${t.sources.join("、")}）` : "");
+
+        // 2026-09-19 Owner：报告页同样展示解释状态（原始分数与档位不变）
+        (function renderInterp() {
+            const box = document.getElementById("interpBox");
+            if (!box) return;
+            const ip = data.interpretation;
+            if (!ip || !ip.status || ip.status === "normal") { box.style.display = "none"; return; }
+            const danger = ip.status === "mismatched";
+            box.style.display = "block";
+            box.className = danger ? "interp danger" : "interp warn";
+            box.innerHTML = "";
+            const t = document.createElement("div");
+            t.className = "t";
+            t.textContent = danger ? "当前内核不适用于该图像域" : "实验性结果，需人工复核";
+            const m = document.createElement("div");
+            m.textContent = ip.message || "";
+            const n = document.createElement("div");
+            n.className = "note";
+            n.textContent = `原始分数与档位未做任何调整；域识别：${ip.guess_domain || "—"}` +
+                (ip.guess_confidence != null ? `（置信度 ${Math.round(ip.guess_confidence * 100)}%）` : "") +
+                `；内核成熟度：${ip.kernel_maturity === "stable" ? "已验证" : "实验性"}`;
+            box.appendChild(t); box.appendChild(m); box.appendChild(n);
+        })();
 
         document.getElementById("iName").textContent = img.filename || "—";
         document.getElementById("iCase").textContent = img.case_id || "—";

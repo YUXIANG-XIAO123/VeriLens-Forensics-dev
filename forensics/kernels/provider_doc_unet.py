@@ -137,6 +137,8 @@ def _save_u8(arr_u8: np.ndarray, dest: Path) -> None:
 @register
 class DocUNet(KernelAdapter):
     provider = "doc_unet"
+    maturity = "experimental"   # 2026-09-19 声明
+    domain = "doc"
     label = "文档域适配内核（自研 UNet）"
 
     def available(self) -> bool:

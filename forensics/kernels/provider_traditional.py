@@ -18,6 +18,8 @@ from .base import KernelAdapter, register
 @register
 class TraditionalKernel(KernelAdapter):
     provider = "traditional"
+    maturity = "stable"   # 2026-09-19 声明
+    domain = "splice"
     label = "传统取证线索（ELA/噪声/JPEG ghost/边缘）"
 
     def available(self) -> bool:

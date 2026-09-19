@@ -118,7 +118,24 @@ def api_analyze():
     if error is not None:
         return error
 
-    result = analysis.run_analysis(image["path"], kernel=kernel)
+    # 2026-09-19 Owner：接收前端在「选图识别」阶段得到的域推测，用于计算解释状态。
+    #   前端未传时按 None 处理 → domain_match 记为 uncertain（不阻断分析）。
+    def _f(name):
+        raw = request.form.get(name) if request.files.get("file") else body.get(name)
+        try:
+            return float(raw) if raw not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+
+    _gdom = (request.form.get("guess_domain") if request.files.get("file")
+             else body.get("guess_domain")) or None
+    _gconf = _f("guess_confidence")
+    _src = (request.form.get("selection_source") if request.files.get("file")
+            else body.get("selection_source")) or "default"
+
+    result = analysis.run_analysis(image["path"], kernel=kernel,
+                                   guess_domain=_gdom, guess_confidence=_gconf,
+                                   selection_source=_src)
     if "error" in result:
         return jsonify({"success": False, "message": result["error"]}), 400
 
@@ -129,6 +146,8 @@ def api_analyze():
         # 2026-09-19 Owner：实际执行的内核（与「用户选择的模式」区分开）——
         #   供结果页/报告页显示「到底跑了什么」，不再靠前端硬编码猜。
         "kernel_used": result.get("kernel_used"),
+        # 2026-09-19 Owner：结果解释状态（原始分数与档位不受影响）
+        "interpretation": result.get("interpretation"),
         "final": final,
         "traditional": result["traditional"],
         "deep": result["deep"],

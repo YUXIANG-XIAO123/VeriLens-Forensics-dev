@@ -38,7 +38,7 @@
 
 权重
 ----
-`weights/ui_unet_v9e.pt`（约 4.4 MB）—— **不入库**，沿用既有分发方式。
+`weights/ui_unet.pt`（约 4.4 MB）—— **不入库**，沿用既有分发方式。
 环境变量 `UI_UNET_WEIGHT_PATH` 可覆盖路径。
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ import numpy as np
 from .base import KernelAdapter, register
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "ui_unet_v9e.pt"
+_DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "ui_unet.pt"
 _ENV_WEIGHT = "UI_UNET_WEIGHT_PATH"
 
 MODEL_BASE = 24
@@ -182,6 +182,8 @@ def _save_u8(arr_u8: np.ndarray, dest: Path) -> None:
 @register
 class UIUnet(KernelAdapter):
     provider = "ui_unet"
+    maturity = "stable"   # 2026-09-19 声明
+    domain = "ui"
     label = "UI 截图域内核（自研 UNet）"
 
     def available(self) -> bool:
@@ -191,7 +193,7 @@ class UIUnet(KernelAdapter):
         t0 = time.time()
         if not weight_file_exists():
             return self._fail("UI 域内核未就绪：权重文件不存在（%s）。"
-                              "请设置 UI_UNET_WEIGHT_PATH 或放入 weights/ui_unet_v9e.pt" % get_weight_path())
+                              "请设置 UI_UNET_WEIGHT_PATH 或放入 weights/ui_unet.pt" % get_weight_path())
         if not torch_available():
             return self._fail("UI 域内核未就绪：未安装 PyTorch")
 
