@@ -63,13 +63,21 @@ def test_profile_kernel_registered_and_listed():
     assert "日常图片检测" in listed["daily_image"]["label"]
 
 
-def test_default_provider_unaffected_by_profile():
-    """能力包放在优先级末位，不改变无参默认行为（仍应兜底 traditional）。"""
+def test_default_provider_unaffected_by_profile(monkeypatch):
+    """能力包注册不应改变「无参 get_provider()」的结果。
+
+    ★ 2026-09-19 Owner 修订：原实现隐含依赖「只有 traditional 可用」，
+      在配置了深度权重的环境下（如本地运行版）会失败 —— 这是环境依赖缺陷。
+      现显式将其余内核置为不可用，使断言与环境无关。
+    """
+    from forensics.kernels import base as KB
+    for name in ("teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet", "daily_image"):
+        cls = KB._REGISTRY.get(name)
+        if cls is not None:
+            monkeypatch.setattr(cls, "available", lambda self: False)
     k = get_provider()
     assert k is not None and k.provider == "traditional"
 
-
-# ------------------------------------------------------------------ 双通道融合
 def test_profile_fuses_two_channels(tmp_path, monkeypatch):
     monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(80.0))
     monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(60.0))

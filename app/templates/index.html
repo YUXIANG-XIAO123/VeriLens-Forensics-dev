@@ -437,16 +437,28 @@
                     box.classList.remove("show");
                     return;
                 }
-                // 自动切到建议内核（用户仍可随时手动更改）
-                if (kernelSelect && d.kernel) {
+                // 2026-09-19 Owner：低置信度【不自动切内核】—— 只提示，把选择权留给用户。
+                //   理由：证书类样本曾出现 doc 45.5% / ui 44.0% 的接近五五开结果，
+                //   此时自动切换会把用户悄悄带到可能是错的内核上。
+                const conf = d.confidence || 0;
+                const autoSwitch = conf >= 0.85;          // 仅高置信度才预选
+                if (autoSwitch && kernelSelect && d.kernel) {
                     kernelSelect.value = d.kernel;
                     updateKernelHint();
                 }
                 const pct = Math.round((d.confidence || 0) * 100);
                 box.innerHTML = "";
                 const s1 = document.createElement("span");
-                s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
-                    + ` → 已自动选择「${d.kernel}」内核。`;
+                if (autoSwitch) {
+                    s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
+                        + ` → 已自动选择「${d.kernel}」内核。`;
+                } else if (conf >= 0.6) {
+                    s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
+                        + ` → 置信度不足以自动切换，请在上方确认或手动选择内核。`;
+                } else {
+                    s1.textContent = `图像类型识别不确定（最高仅 ${pct}%）`
+                        + ` → 未自动选择内核，请在上方手动指定图片类型。`;
+                }
                 const s2 = document.createElement("span");
                 s2.className = "guess-note";
                 s2.textContent = "如与实际情况不符，请在上方「检测模式」手动切换；本推测仅供参考。";

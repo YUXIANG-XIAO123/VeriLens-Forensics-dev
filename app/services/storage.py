@@ -139,6 +139,7 @@ def handle_upload(
     filename: str,
     case_id: str = DEFAULT_CASE_ID,
     upload_dir=None,
+    dry_run: bool = False,
 ) -> dict:
     """核心存证逻辑（与 Flask 解耦，便于单测）。
 
@@ -164,6 +165,22 @@ def handle_upload(
     saved_name = f"{_safe_stem(filename)}_{ts}_{digest[:8]}{ext}"
 
     case_dir = _case_dir(upload_dir, cid)
+    # 2026-09-19 Owner：dry_run 只做校验与命名推算，**不落盘**。
+    #   用于「先识别图像域 → 用户确认内核 → 再存证」的流程，
+    #   避免同一张图在 uploads/ 里被保存两次（此前 guess_domain 与 analyze 各存一次）。
+    if dry_run:
+        return {
+            "success": True,
+            "data": {
+                "filename": saved_name,
+                "original_name": filename,
+                "sha256": digest,
+                "size": len(file_bytes),
+                "case_id": cid,
+                "saved_path": str(Path(cid) / saved_name),
+                "stored": False,
+            },
+        }
     case_dir.mkdir(parents=True, exist_ok=True)
     if not (case_dir / META_NAME).exists():
         create_case(cid, upload_dir=upload_dir)
@@ -183,5 +200,6 @@ def handle_upload(
             "size": len(file_bytes),
             "case_id": cid,
             "saved_path": str(dest.relative_to(upload_dir)),
+            "stored": True,
         },
     }

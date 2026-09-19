@@ -38,8 +38,12 @@ def _sha256_of(path: Path) -> str | None:
         return None
 
 
-def _resolve_by_file() -> tuple[dict | None, tuple | None]:
-    """file 模式：先存证（#3），返回 (存证信息, 错误响应)。"""
+def _resolve_by_file(dry_run: bool = False) -> tuple[dict | None, tuple | None]:
+    """file 模式：先存证（#3），返回 (存证信息, 错误响应)。
+
+    dry_run=True 时只做校验与命名推算，**不落盘** —— 供「先识别图像域」使用，
+    避免同一张图在 uploads/ 里出现两份（2026-09-19 Owner）。
+    """
     f = request.files.get("file")
     if f is None or not f.filename:
         return None, (jsonify({
@@ -48,7 +52,7 @@ def _resolve_by_file() -> tuple[dict | None, tuple | None]:
         }), 400)
     case_id = request.form.get("case_id") or storage.DEFAULT_CASE_ID
     try:
-        saved = storage.handle_upload(f.read(), f.filename, case_id=case_id)
+        saved = storage.handle_upload(f.read(), f.filename, case_id=case_id, dry_run=dry_run)
     except Exception:  # 兜底，避免 500 暴露内部堆栈
         return None, (jsonify({"success": False, "message": "上传处理失败，请稍后重试"}), 500)
     if not saved["success"]:
@@ -139,18 +143,26 @@ def api_analyze():
 def api_guess_domain():
     """推测图像域（2026-09-19 新增）：返回推测的域 + 置信度 + 建议内核。
 
-    ★ 只做【推测】，不替用户决定：前端应把结果显示给用户、允许修改，
-      再带着用户确认后的 kernel 调 /api/analyze。
+    ★ 设计要点
+      1. 只做【推测】，不替用户决定：前端把结果显示给用户、允许修改，
+         再带着用户确认后的 kernel 调 /api/analyze。
+      2. **完全不碰存储** —— 直接读内存中的上传字节，
+         不在 uploads/ 产生任何文件（避免同一张图被存两份）。
     """
-    info, err = _resolve_by_file()
-    if err:
-        return err
-    result = domain_guess.guess(info["path"])
+    f = request.files.get("file")
+    if f is None or not f.filename:
+        return jsonify({
+            "success": False,
+            "message": "请选择需要识别的图片（multipart 字段名：file）",
+        }), 400
+    raw = f.read()
+    if not raw:
+        return jsonify({"success": False, "message": "上传内容为空"}), 400
+
+    result = domain_guess.guess_bytes(raw)
     if not result.get("available"):
         # 分类器不可用不算错误：返回 200 + available=false，前端静默回退到「默认」
         return jsonify({"success": True, "data": result}), 200
-    result["image"] = {"filename": info["filename"], "original_name": info["original_name"],
-                       "sha256": info["sha256"], "size": info["size"]}
     return jsonify({"success": True, "data": result}), 200
 
 
