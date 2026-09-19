@@ -453,8 +453,7 @@
         // ★ 设计要点：只做「推测 + 给出建议内核」，并把结果显示给用户、允许手动改；
         //   绝不在用户不知情的情况下替他把结论定下来。
         //   分类器不可用时静默隐藏（回退到「默认」模式），不影响主流程。
-        // ⚠️ demo 版说明：识别会走一次上传（触发存证），因此同一张图在 uploads 里可能有两份。
-        //    正式版应改为「先识别、确认后再存证」，已记入 Issue。
+        // 识别阶段只提交内存字节，不触发存证；正式检测时才由 /api/analyze 保存一次。
         async function guessDomain(file) {
             const box = document.getElementById("guessBox");
             if (!box) return;

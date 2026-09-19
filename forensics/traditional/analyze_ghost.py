@@ -15,7 +15,6 @@ import sys
 
 import cv2
 import numpy as np
-from PIL import Image
 from .io_utils import read_image_bgr
 
 
@@ -43,10 +42,6 @@ def analyze_ghost(
         qualities:  重存 JPEG 质量序列（降序，默认 100→70）
     """
     img = read_image_bgr(image_path)
-    if img is None:
-        # cv2 读中文路径可能失败 → 用 PIL 兜底再转 BGR
-        pil = Image.open(image_path).convert("RGB")
-        img = cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
     # 1) 取默认质量（90）重存的单张误差图——ELA 已用 q=90，ghost 用 q=70 增强跨质量差异
     #    段 1 · 归一化（契约 §12.2）：保强度，直接 ÷255 clip 到 [0, 1]
