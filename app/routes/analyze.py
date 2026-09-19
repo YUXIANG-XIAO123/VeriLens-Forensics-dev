@@ -20,6 +20,7 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request
 
 from ..services import analysis, storage
+from ..services import domain_guess
 
 analyze_bp = Blueprint("analyze", __name__)
 
@@ -121,6 +122,9 @@ def api_analyze():
     payload = {
         "image": {k: image[k] for k in ("case_id", "filename", "original_name", "sha256", "size")},
         "kernel": result["kernel"],
+        # 2026-09-19 Owner：实际执行的内核（与「用户选择的模式」区分开）——
+        #   供结果页/报告页显示「到底跑了什么」，不再靠前端硬编码猜。
+        "kernel_used": result.get("kernel_used"),
         "final": final,
         "traditional": result["traditional"],
         "deep": result["deep"],
@@ -129,6 +133,25 @@ def api_analyze():
         # 两路皆不可用：无可用结论（§13.4），按失败语义返回，但保留原始输出便于排查
         return jsonify({"success": False, "message": final["conclusion"], "data": payload}), 503
     return jsonify({"success": True, "data": payload}), 200
+
+
+@analyze_bp.post("/api/guess_domain")
+def api_guess_domain():
+    """推测图像域（2026-09-19 新增）：返回推测的域 + 置信度 + 建议内核。
+
+    ★ 只做【推测】，不替用户决定：前端应把结果显示给用户、允许修改，
+      再带着用户确认后的 kernel 调 /api/analyze。
+    """
+    info, err = _resolve_by_file()
+    if err:
+        return err
+    result = domain_guess.guess(info["path"])
+    if not result.get("available"):
+        # 分类器不可用不算错误：返回 200 + available=false，前端静默回退到「默认」
+        return jsonify({"success": True, "data": result}), 200
+    result["image"] = {"filename": info["filename"], "original_name": info["original_name"],
+                       "sha256": info["sha256"], "size": info["size"]}
+    return jsonify({"success": True, "data": result}), 200
 
 
 @analyze_bp.get("/api/kernels")

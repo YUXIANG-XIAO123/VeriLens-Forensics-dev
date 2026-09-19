@@ -83,6 +83,43 @@
         .btn-outline:hover { background: #ecf5ff; }
         .field { margin-top: 16px; }
         .field-label { display: block; color: #606266; font-size: 13px; margin-bottom: 6px; }
+        .kernel-hint {
+            margin: 8px 0 0;
+            padding: 8px 10px;
+            background: #f4f6f8;
+            border-left: 3px solid #409eff;
+            border-radius: 4px;
+            color: #5a6472;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .kernel-hint-inner { display: flex; align-items: center; gap: 8px; }
+        .kh-icon { flex: none; width: 20px; height: 20px; }
+        .kh-icon rect, .kh-icon path, .kh-icon line, .kh-icon circle { vector-effect: non-scaling-stroke; }
+        .guess-box {
+            display: none;
+            margin: 8px 0 0;
+            padding: 8px 10px;
+            background: #f0f7ff;
+            border-left: 3px solid #409eff;
+            border-radius: 4px;
+            color: #33475b;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .guess-box.show { display: block; }
+        .guess-note { display: block; color: #8896a6; margin-top: 2px; }
+        .guess-retry {
+            margin-left: 8px;
+            padding: 1px 8px;
+            background: transparent;
+            border: 1px solid #b7cfe8;
+            border-radius: 3px;
+            color: #409eff;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .guess-retry:hover { background: #e8f2fd; }
         .field input {
             width: 100%;
             padding: 10px 12px;
@@ -214,8 +251,17 @@
             <div class="field">
                 <label class="field-label" for="kernelSelect">检测模式</label>
                 <select id="kernelSelect" name="kernel">
-                    <option value="auto">自动（深度 + 传统）</option>
+                    <option value="auto">默认（不识别图像类型）</option>
                 </select>
+                <div class="kernel-hint" id="kernelHint">
+                    <span class="kernel-hint-inner">
+                        <svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#409eff" stroke-width="1.2" aria-hidden="true">
+                            <circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>
+                        </svg>
+                        <span>按图像类型选择内核；选错会导致结论不适用。</span>
+                    </span>
+                </div>
+                <div class="guess-box" id="guessBox"></div>
             </div>
             <button type="submit" class="btn" id="submitBtn" disabled>开始检测</button>
             <div class="loading" id="loadingBox">正在检测…首次需加载模型（约 4–8 秒），请稍候</div>
@@ -234,6 +280,7 @@
             <div class="row"><span class="label">SHA256：</span><span class="value" id="rSha256">-</span></div>
             <div class="row"><span class="label">大小：</span><span class="value" id="rSize">-</span></div>
             <div class="row"><span class="label">通道/来源：</span><span class="value" id="rMode">-</span></div>
+            <div class="row"><span class="label">实际执行：</span><span class="value" id="rKernelUsed">-</span></div>
             <button type="button" class="btn btn-outline" id="reportBtn">查看完整报告</button>
         </div>
 
@@ -267,7 +314,45 @@
         const reportBtn = document.getElementById("reportBtn");
 
         // 检测模式选项：从 /api/kernels 载入可用内核（含「日常图片检测」能力包 daily_image）。
-        // 失败时静默保留「自动」，不影响主流程。
+        // 失败时静默保留「默认」，不影响主流程。
+        //
+        // 2026-09-19 Owner（demo 版）：把「默认」与「自动识别图像类型」拆成两个概念。
+        //   · 默认：不识别图像类型，固定走 open_vmunet + traditional（此前叫「自动」，易误解为会做域识别）
+        //   · 自动识别图像类型：尚未实现 → 以下拉禁用项呈现，明确标「规划中」
+        //
+        // 2026-09-18 Owner（demo 版）：新增「适用图类型」提示（文字 + 小图标）。
+        // ⚠️ 这里的映射是【临时硬编码】—— 正式版应由 /api/kernels 返回 scope_note
+        //    （后端数据已就绪，见 PR #80）。已开 Issue 交前端实现。
+        const KH_SVG = {
+            clock: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>',
+            phone: '<rect x="6" y="2.5" width="8" height="15" rx="1.5"/><line x1="9" y1="15" x2="11" y2="15"/>',
+            receipt: '<rect x="4.5" y="3" width="11" height="14" rx="1"/><line x1="7" y1="7" x2="13" y2="7"/><line x1="7" y1="10" x2="13" y2="10"/><line x1="7" y1="13" x2="11" y2="13"/>',
+            puzzle: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="10" y="10" width="7" height="7" rx="1"/><path d="M10 6.5h3.5V10"/>',
+            photo: '<rect x="2.5" y="4" width="15" height="12" rx="1.5"/><circle cx="7" cy="8" r="1.5"/><path d="M3 14l4-4 3 3 3-3 4 4"/>',
+            generic: '<circle cx="10" cy="10" r="7"/><line x1="6.5" y1="10" x2="13.5" y2="10"/>',
+            planned: '<circle cx="10" cy="10" r="7"/><path d="M10 13.5v.5M10 6.5v4"/>',
+        };
+        const KERNEL_INFO = {
+            auto: { icon: "clock", text: "默认模式：不识别图像类型，使用 open_vmunet + traditional 融合。若已知图片类型，建议在下方按类型选择。" },
+            ui_unet: { icon: "phone", text: "适用于：手机【屏幕截图】（微信 / 支付宝 / 淘宝 / 购物页面等）。" },
+            doc_unet: { icon: "receipt", text: "适用于：手机【拍摄的纸质票据、发票】的文字替换（实验性，同风格尚可）。" },
+            traditional: { icon: "puzzle", text: "适用于：疑似【拼接】的图像（不同来源的图块拼在一起）。" },
+            daily_image: { icon: "photo", text: "适用于：【日常拍摄照片】（非屏幕画面）的局部篡改。" },
+            open_vmunet: { icon: "photo", text: "适用于：【日常拍摄照片】；未单独评测，一般经 daily_image 使用。" },
+            teacher_dfstunet: { icon: "generic", text: "研究内核，当前未启用。" },
+            auto_planned: { icon: "planned", text: "自动识别图像类型：系统判断这是截图 / 票据 / 照片并自动选用内核。【功能规划中，当前不可用】" },
+        };
+        function updateKernelHint() {
+            const box = document.getElementById("kernelHint");
+            if (!box || !kernelSelect) return;
+            const info = KERNEL_INFO[kernelSelect.value || "auto"] || { icon: "generic", text: "该内核未在本界面登记适用范围。" };
+            const svg = '<svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#409eff" stroke-width="1.2" aria-hidden="true">'
+                      + (KH_SVG[info.icon] || KH_SVG.generic) + '</svg>';
+            box.innerHTML = '<span class="kernel-hint-inner">' + svg + '<span></span></span>';
+            box.querySelector(".kernel-hint-inner > span:last-child").textContent = info.text;
+        }
+        if (kernelSelect) kernelSelect.addEventListener("change", updateKernelHint);
+
         async function loadKernels() {
             if (!kernelSelect) return;
             try {
@@ -278,7 +363,7 @@
                 kernelSelect.innerHTML = "";
                 const auto = document.createElement("option");
                 auto.value = "auto";
-                auto.textContent = "自动（深度 + 传统）";
+                auto.textContent = "默认（不识别图像类型）";
                 kernelSelect.appendChild(auto);
                 for (const k of avail) {
                     const opt = document.createElement("option");
@@ -286,6 +371,10 @@
                     opt.textContent = k.label;
                     kernelSelect.appendChild(opt);
                 }
+                // 说明：图像类型识别不作为一个「模式」放在这里 ——
+                //   它在选图后【自动执行】（见 guessDomain），结果连同「重新识别」入口
+                //   显示在下方的推测框里。这样避免了「自动识别」与「默认」两个名字的混淆。
+                updateKernelHint();
             } catch (err) { /* 静默：保留默认 auto */ }
         }
 
@@ -327,6 +416,56 @@
             return (bytes / 1048576).toFixed(1) + " MB";
         }
 
+        // 2026-09-19 Owner：选图后自动推测图像域。
+        // ★ 设计要点：只做「推测 + 给出建议内核」，并把结果显示给用户、允许手动改；
+        //   绝不在用户不知情的情况下替他把结论定下来。
+        //   分类器不可用时静默隐藏（回退到「默认」模式），不影响主流程。
+        // ⚠️ demo 版说明：识别会走一次上传（触发存证），因此同一张图在 uploads 里可能有两份。
+        //    正式版应改为「先识别、确认后再存证」，已记入 Issue。
+        async function guessDomain(file) {
+            const box = document.getElementById("guessBox");
+            if (!box) return;
+            box.classList.add("show");
+            box.textContent = "正在推测图像类型…";
+            try {
+                const fd = new FormData();
+                fd.append("file", file);
+                const resp = await fetch("/api/guess_domain", { method: "POST", body: fd });
+                const body = await resp.json();
+                const d = (body && body.data) || {};
+                if (!resp.ok || !body.success || !d.available) {
+                    box.classList.remove("show");
+                    return;
+                }
+                // 自动切到建议内核（用户仍可随时手动更改）
+                if (kernelSelect && d.kernel) {
+                    kernelSelect.value = d.kernel;
+                    updateKernelHint();
+                }
+                const pct = Math.round((d.confidence || 0) * 100);
+                box.innerHTML = "";
+                const s1 = document.createElement("span");
+                s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
+                    + ` → 已自动选择「${d.kernel}」内核。`;
+                const s2 = document.createElement("span");
+                s2.className = "guess-note";
+                s2.textContent = "如与实际情况不符，请在上方「检测模式」手动切换；本推测仅供参考。";
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.className = "guess-retry";
+                retry.textContent = "重新识别";
+                retry.addEventListener("click", () => {
+                    const f = fileInput.files[0];
+                    if (f) guessDomain(f);
+                });
+                s2.appendChild(retry);
+                box.appendChild(s1);
+                box.appendChild(s2);
+            } catch (err) {
+                box.classList.remove("show");
+            }
+        }
+
         function showFileInfo() {
             const file = fileInput.files[0];
             if (!file) return;
@@ -343,6 +482,9 @@
             dropZone.style.padding = "16px";
             submitBtn.disabled = false;
             submitBtn.textContent = "开始检测";
+
+            // 2026-09-19 Owner：选图后自动推测图像域（不阻塞主流程，失败静默回退）
+            guessDomain(file);
             currentReportUrl = null;
         }
 
@@ -398,6 +540,20 @@
             document.getElementById("rSize").textContent = formatSize(img.size);
             document.getElementById("rMode").textContent =
                 `${MODE_TEXT[f.mode] || f.mode || "—"} / ${SRC_TEXT[f.source] || f.source || "—"}`;
+            // 2026-09-19 Owner：显示【实际执行的内核】（后端 data.kernel_used），
+            //   不再让用户猜「我选了 auto，到底跑了什么」。
+            const KN_LABEL = {
+                ui_unet: "UI 截图域内核", doc_unet: "文档域内核", open_vmunet: "开源深度内核",
+                traditional: "传统线索", daily_image: "日常图片检测", teacher_dfstunet: "研究内核",
+            };
+            const used = data.kernel_used || "";
+            const selMode = data.kernel || "auto";
+            document.getElementById("rKernelUsed").textContent = used
+                ? (used === "traditional"
+                    ? "传统线索（仅传统通道，未跑深度）"
+                    : `${KN_LABEL[used] || used}（${used}）+ 传统线索（佐证）`
+                      + (selMode === "auto" ? "　※ 默认模式不识别图像类型" : ""))
+                : "—";
 
             // 需求 2：检测完成后给出跳转报告页的按钮
             currentReportUrl = `/report?case_id=${encodeURIComponent(img.case_id)}`

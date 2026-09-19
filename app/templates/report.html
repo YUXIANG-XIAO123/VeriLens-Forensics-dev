@@ -338,8 +338,15 @@
         document.getElementById("iSha").textContent = img.sha256 || "—";
         document.getElementById("iSize").textContent = fmtSize(img.size);
 
+        // 2026-09-19 Owner：深度行的名称改为【实际执行的 provider】，不再硬编码 open_vmunet。
+        //   此前无论实跑 ui_unet / doc_unet，报告上都写「open_vmunet / VM-UNetV2」。
+        const KN_NAME = {
+            ui_unet: "UI 截图域内核", doc_unet: "文档域内核", open_vmunet: "开源深度内核（VM-UNetV2）",
+            daily_image: "日常图片检测（能力包）", teacher_dfstunet: "研究内核",
+        };
+        const deepName = (deep && deep.provider) ? (KN_NAME[deep.provider] || deep.provider) : null;
         const rows = [
-            ["深度（open_vmunet / VM-UNetV2）", deep],
+            ["深度（" + (deepName ? deepName + "：" + deep.provider : "未执行") + "）", deep],
             ["传统（ELA / 噪声 / JPEG-ghost / 边缘）", trad],
         ];
         document.getElementById("engineRows").innerHTML = rows.map(([label, r]) => {
