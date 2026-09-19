@@ -159,7 +159,15 @@ def run_analysis(image_path: str, kernel: str = "auto",
         pname = None if kernel == "auto" else kernel
         deep = run_deep(image_path, timeout=deep_timeout, provider_name=pname)
     final = fuse(deep, trad)
-    return {"final": final, "traditional": trad, "deep": deep, "kernel": kernel}
+    # 2026-09-19 Owner：显式给出「实际执行的内核」，供结果页/报告页展示。
+    #   kernel 是【用户选择的模式】（auto 等），kernel_used 是【真正跑了的深度内核】。
+    #   二者在 auto 下不同（auto → 默认深度内核），此前页面只能硬编码猜测。
+    if kernel == "traditional":
+        kernel_used = "traditional"
+    else:
+        kernel_used = (deep or {}).get("provider") or "traditional"
+    return {"final": final, "traditional": trad, "deep": deep, "kernel": kernel,
+            "kernel_used": kernel_used}
 
 
 def kernels_status() -> list[dict]:

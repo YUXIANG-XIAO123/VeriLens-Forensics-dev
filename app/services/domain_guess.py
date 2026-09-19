@@ -1,0 +1,111 @@
+"""域分类器推理封装（供 app 调用）。
+
+模型：MobileNetV3-small，4 类（ui / doc / photo / splice），验证准确率 94.7%
+权重：weights/cls_domain.pt（约 10 MB，不入库）
+
+★ 重要：只输出【推测的域 + 置信度】，不替用户做决定。
+   前端应把结果显示给用户、允许修改，再调用对应内核。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+CLASSES = ["ui", "doc", "photo", "splice"]
+SIZE = 224
+
+# 推测域 -> 建议内核
+DOMAIN_TO_KERNEL = {
+    "ui": "ui_unet",
+    "doc": "doc_unet",
+    "photo": "daily_image",
+    "splice": "traditional",
+}
+DOMAIN_NAME = {
+    "ui": "手机屏幕截图",
+    "doc": "拍摄的文档 / 票据",
+    "photo": "自然拍摄照片",
+    "splice": "疑似拼接图像",
+}
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT = _PROJECT_ROOT / "weights" / "cls_domain.pt"
+_CACHE: dict = {}
+
+
+def weight_path() -> Path:
+    import os
+    env = os.environ.get("VERILENS_CLS_WEIGHT", "").strip()
+    return Path(env) if env else _DEFAULT
+
+
+def available() -> bool:
+    if not weight_path().is_file():
+        return False
+    try:
+        import torch  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _load():
+    import torch
+    wp = weight_path()
+    key = f"{wp.name}-{wp.stat().st_size}-{int(wp.stat().st_mtime)}"
+    if _CACHE.get("model") is not None and _CACHE.get("key") == key:
+        return _CACHE["model"], _CACHE.get("device", "cpu")
+
+    ck = torch.load(str(wp), map_location="cpu")
+    classes = ck.get("classes", CLASSES)
+    size = ck.get("size", SIZE)
+
+    import torch.nn as nn
+    try:
+        from torchvision.models import mobilenet_v3_small
+        m = mobilenet_v3_small(weights=None)
+        m.classifier[3] = nn.Linear(m.classifier[3].in_features, len(classes))
+    except Exception:
+        m = None
+    if m is None:
+        raise RuntimeError("torchvision 不可用")
+    m.load_state_dict(ck["state_dict"])
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    m.to(dev).eval()
+    _CACHE.update({"model": m, "device": dev, "key": key, "classes": classes, "size": size})
+    return m, dev
+
+
+def guess(image_path: str) -> dict:
+    """返回 {domain, kernel, name, confidence, probs}；不可用时返回 {available: False}。"""
+    if not available():
+        return {"available": False, "message": "域分类器未就绪（缺 weights/cls_domain.pt）"}
+    try:
+        import numpy as np
+        import torch
+        from PIL import Image
+
+        model, dev = _load()
+        classes = _CACHE.get("classes", CLASSES)
+        size = _CACHE.get("size", SIZE)
+
+        with Image.open(image_path) as im:
+            a = np.asarray(im.convert("RGB").resize((size, size), Image.BILINEAR), np.float32) / 255.0
+        x = torch.from_numpy(a).permute(2, 0, 1).unsqueeze(0).to(dev)
+        with torch.no_grad():
+            p = torch.softmax(model(x), dim=1)[0].cpu().numpy()
+
+        i = int(p.argmax())
+        dom = classes[i]
+        conf = float(p[i])
+        return {
+            "available": True,
+            "domain": dom,
+            "kernel": DOMAIN_TO_KERNEL.get(dom, "auto"),
+            "name": DOMAIN_NAME.get(dom, dom),
+            "confidence": round(conf, 3),
+            "confidence_text": ("高" if conf >= 0.85 else "中" if conf >= 0.6 else "低"),
+            "probs": {classes[j]: round(float(p[j]), 3) for j in range(len(classes))},
+            "note": "系统推测，仅供参考；若与实际不符请手动切换内核。",
+        }
+    except Exception as exc:
+        return {"available": False, "message": f"域分类失败：{exc}"}
