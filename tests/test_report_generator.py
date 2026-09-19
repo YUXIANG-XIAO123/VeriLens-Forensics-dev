@@ -118,10 +118,30 @@ def test_payload_notes_conflict_and_fallback(tmp_path):
     assert dict(payload["verdict_fields"])["证据冲突"].startswith("是")
 
 
+def test_payload_includes_interpretation_warning(tmp_path):
+    analysis = _mock_analysis(tmp_path)
+    analysis["interpretation"] = {
+        "status": "mismatched",
+        "message": "当前内核不适用于该图像域：不可直接作为篡改结论。",
+        "guess_domain": "ui",
+        "guess_confidence": 0.977,
+        "kernel_maturity": "experimental",
+        "selection_source": "manual",
+    }
+    payload = rg.build_report_payload(analysis)
+    fields = dict(payload["verdict_fields"])
+    assert fields["结果解释状态"].startswith("域不匹配")
+    assert "ui（置信度 97.7%）" == fields["域识别"]
+    assert fields["内核成熟度"] == "实验性"
+    notes = " ".join(payload["notes"])
+    assert "不可直接作为篡改结论" in notes
+    assert "手动选择" in notes
+
+
 def test_payload_lists_engine_rows_and_images(tmp_path):
     payload = rg.build_report_payload(_mock_analysis(tmp_path))
     labels = [row[0] for row in payload["engine_rows"]]
-    assert labels == ["深度（open_vmunet）", "传统（ELA/噪声/ghost/边缘）"]
+    assert labels == ["深度（开源深度内核（VM-UNetV2）：open_vmunet）", "传统（ELA/噪声/ghost/边缘）"]
     assert payload["engine_rows"][1][2] == "51.3"          # 传统分数原样展示
     # 深度 heatmap 与传统 heatmap 同路径 → 去重后 2 张（heat + mask）
     assert len(payload["evidence_images"]) == 2

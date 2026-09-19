@@ -22,7 +22,6 @@ import sys
 
 import cv2
 import numpy as np
-from PIL import Image
 from .io_utils import read_image_bgr
 
 
@@ -34,10 +33,6 @@ def analyze_edge(image_path: str, win: int = 16) -> np.ndarray:
         win:        局部统计窗口大小（默认 16）
     """
     img = read_image_bgr(image_path)
-    if img is None:
-        # cv2 读中文路径可能失败 → 用 PIL 兜底再转 BGR
-        pil = Image.open(image_path).convert("RGB")
-        img = cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
     # 1) 转灰度
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)

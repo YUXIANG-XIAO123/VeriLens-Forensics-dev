@@ -85,7 +85,15 @@ def _normalize(analysis: dict) -> tuple[dict, dict, dict, dict]:
 
 def _engine_rows(deep: dict, traditional: dict) -> list[list[str]]:
     rows = []
-    for label, res in (("深度（open_vmunet）", deep), ("传统（ELA/噪声/ghost/边缘）", traditional)):
+    provider = deep.get("provider") if isinstance(deep, dict) else None
+    deep_names = {
+        "open_vmunet": "开源深度内核（VM-UNetV2）",
+        "doc_unet": "文档域内核",
+        "ui_unet": "UI 截图域内核",
+        "teacher_dfstunet": "研究内核",
+    }
+    deep_label = f"深度（{deep_names.get(provider, provider) + '：' + provider if provider else '未执行'}）"
+    for label, res in ((deep_label, deep), ("传统（ELA/噪声/ghost/边缘）", traditional)):
         if not isinstance(res, dict) or not res:
             rows.append([label, "未执行", "—", "—"])
             continue
@@ -161,6 +169,22 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         ["结果来源", _SOURCE_TEXT.get(str(final.get("source")), _txt(final.get("source")))],
     ]
 
+    interpretation = analysis.get("interpretation") if isinstance(analysis, dict) else None
+    if isinstance(interpretation, dict) and interpretation.get("status"):
+        status_text = {
+            "normal": "正常",
+            "experimental": "实验性：不可直接作为篡改结论",
+            "mismatched": "域不匹配：不可直接作为篡改结论",
+        }.get(str(interpretation.get("status")), _txt(interpretation.get("status")))
+        verdict_fields.append(["结果解释状态", status_text])
+        if interpretation.get("guess_domain"):
+            conf = interpretation.get("guess_confidence")
+            conf_text = f"（置信度 {float(conf) * 100:.1f}%）" if conf is not None else ""
+            verdict_fields.append(["域识别", f"{interpretation['guess_domain']}{conf_text}"])
+        if interpretation.get("kernel_maturity"):
+            maturity = "已验证" if interpretation["kernel_maturity"] == "stable" else "实验性"
+            verdict_fields.append(["内核成熟度", maturity])
+
     type_seg = final.get("type") if isinstance(final.get("type"), dict) else {}
     type_text = f"整图最可疑类型：{type_seg.get('type') or 'unknown'}"
     if type_seg.get("sources"):
@@ -171,6 +195,15 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         notes.append("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。")
     if final.get("status") == "degraded":
         notes.append("本次结果处于降级状态（部分通道不可用或权重匹配度不足，见内核明细）。")
+    if isinstance(interpretation, dict):
+        interp_status = interpretation.get("status")
+        if interp_status in ("experimental", "mismatched"):
+            notes.append(_txt(
+                interpretation.get("message"),
+                "当前结果的图像域适用性或内核成熟度不足，不可直接作为篡改结论，建议人工复核。",
+            ))
+        if interpretation.get("selection_source") == "manual":
+            notes.append("本次检测模式由用户手动选择或覆盖系统建议；请结合图像类型复核内核适用性。")
     if layout.register_report_font()["source"] == "fallback":
         notes.append("提示：本机未找到中文字体，报告中的中文可能显示为方块（可用 VERILENS_REPORT_FONT 指定字体文件）。")
     notes.append("本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。")

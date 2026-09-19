@@ -36,7 +36,10 @@ def read_image_bgr(path: str, flags: int = cv2.IMREAD_COLOR):
 
     失败抛 ValueError（中文消息），不返回 None、不打印 warning。
     """
-    data = np.fromfile(path, dtype=np.uint8)
+    try:
+        data = np.fromfile(path, dtype=np.uint8)
+    except OSError as exc:
+        raise ValueError(f"无法读取图片（文件为空或不存在）：{path}") from exc
     if data.size == 0:
         raise ValueError(f"无法读取图片（文件为空或不存在）：{path}")
     image = cv2.imdecode(data, flags)
