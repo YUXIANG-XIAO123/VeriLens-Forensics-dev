@@ -47,6 +47,10 @@ def test_index_has_preview_and_report_button(env):
     assert "createObjectURL" in html          # 拖入/选择后立即生成预览
     assert 'id="reportBtn"' in html           # 需求 2：跳转报告页按钮
     assert "/report?case_id=" in html         # 按钮指向报告页
+    assert 'id="domainConfirm"' in html       # 02：域确认不是装饰性步骤
+    assert 'id="domainConfirmBtn"' in html
+    assert "确认路径后开始分析" in html
+    assert html.count('data-step="') >= 5       # 首页展示五阶段流程
 
 
 # ------------------------------------------------------- 需求 2：报告页可达
