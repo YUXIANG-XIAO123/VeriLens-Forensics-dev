@@ -23,7 +23,7 @@
 
 | # | 问题 | 当前能力 | 状态 |
 |---|---|---|---|
-| 1 | **改没改** | 筛查（UI 截图域：**误报 0% / 检出 67%**；拼接域：过线 12/25） | ✅ 有能力，**不构成自动定论** |
+| 1 | **改没改** | 筛查（UI 截图域分层口径：训练分布内 94% / 跨设备 19% / 真实 App 改图 0/5；拼接域过线 12/25） | ✅ 有能力，**不构成自动定论** |
 | 2 | **改在哪** | 块级定位掩码 + 热力图 | ✅ 有（粒度较粗） |
 | 3 | **怎么改的** | 粗分类（拼接类 / 非拼接类）+ 置信度 | 🟡 规划中（v0 待做） |
 | 4 | **改了什么后果** | 篡改区字段类型 → 争议类型提示 | 🟡 规划中（v0 待做） |
@@ -51,14 +51,14 @@
 
 | provider | 适用域 | 实测状态 |
 |---|---|---|
-| `ui_unet` | **UI 截图**（手机屏幕截图） | **误报 0% / 检出 67%**（训练未见过的 App 上） |
+| `ui_unet` | **UI 截图**（手机屏幕截图） | 训练分布内 94% · 跨设备 19% · 真实 App 改图 0/5（详见 `docs/UI截图域内核_20260917.md`） |
 | `traditional` | **拼接**（ELA / 噪声 / ghost / 边缘） | 拼接过线 12/25；自然图 0/40 过线 |
 | `doc_unet` | **文档 / 票据**（收据、发票文字替换） | 有条件可用，泛化未完成 |
 | `open_vmunet` | 自然照片 | 由 `daily_image` 封装使用 |
 | `daily_image` | 自然照片（能力包） | 等价于 `auto` 双通道，非新增能力 |
 | `teacher_dfstunet` | Gear 2（老师 DFST-UNet） | **空壳**，等源码 |
 
-> ⚠️ **`auto` 不做自动场景路由** —— 当前走默认深度内核，**不按图像内容判断域**；使用者需自行选择或由上层指定。
+> `auto` = 默认双通道（open_vmunet + traditional）。选图后系统会自动识别图像域并推荐内核（识别结果与置信度均可见），用户在「域确认」步骤确认后才进入分析，不静默替换。
 
 ## 团队
 
@@ -68,6 +68,32 @@
 | Backend & Inference Engineer | 周子健 |
 | Forensics & Frontend Engineer | 庾杨发 |
 | Competition Advisor · Test & Demo Engineer | 周健豪 |
+
+## 技术栈
+
+| 层 | 技术 |
+|----|------|
+| 深度内核 | VM-UNetV2（PyTorch 2.8 + mamba_ssm 2.2.5，GPU 推理） |
+| 传统辅证 | OpenCV（ELA / 噪声 / JPEG-ghost / 边缘） |
+| 融合决策 | 自研融合层（深度主证 + 传统佐证 + 冲突规则） |
+| 域识别 | 自训练图像域分类器（4 类） |
+| 后端 | Flask（Python 3.12） |
+| 前端 | Jinja2 模板 · 原生 JS · CSS 变量 · Canvas 证据叠加 |
+| 报告 | ReportLab（PDF 鉴定文书） |
+| 存证 | SHA256 + 案例归档 |
+| 测试 / CI | pytest · GitHub Actions |
+
+## 快速开始
+
+```
+pip install -r requirements.txt            # 基础环境（CPU 可跑）
+pip install -r requirements-gpu.txt        # GPU 深度内核（可选，Windows + Python 3.12）
+
+python -m app.app                          # 启动，打开 http://127.0.0.1:5000
+（Windows 也可双击 scripts/ 下的启动脚本）
+```
+
+环境搭建细节与排错见 `docs/运行与演示指南_20260918.md`；开发流程见 `docs/development-handbook.md`。
 
 ## 项目结构
 
@@ -101,6 +127,7 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
 ## 里程碑（Gear 1）
 
 - ~~W1-W6：工程骨架 + 传统辅证 + 内核接入 + 融合决策 + Web v1（端到端 demo）~~ **已完成**
+- **近期已完成**：域自动识别（PR #86）· 聚合参数优化 72%→94%（PR #85）· 能力边界实测（PR #100）· 五阶段前端流程（PR #101）
 - **W7-W12**：
   - 第 3 问 v0（篡改类型粗分类）
   - 第 4 问 v0（篡改区字段识别 → 后果提示）
@@ -114,3 +141,5 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
 - UI 域内核与实测：`docs/UI截图域内核_20260917.md`
 - 风险登记：`docs/风险评估_20260916.md`
 - 演示脚本：`docs/演示脚本.md`
+- 开发手册（环境 + Git 流程）：`docs/development-handbook.md`
+- 决策与假设登记：`docs/decisions.md` / `docs/assumptions.md`
