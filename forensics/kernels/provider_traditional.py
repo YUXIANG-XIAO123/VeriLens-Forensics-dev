@@ -21,6 +21,9 @@ class TraditionalKernel(KernelAdapter):
     maturity = "stable"   # 2026-09-19 声明
     domain = "splice"
     label = "传统取证线索（ELA/噪声/JPEG ghost/边缘）"
+    # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
+    scope_note = ("适用：拼接类篡改（不同来源图块压缩历史不一致）；"
+                  "不适用：UI 截图（实测恒为 0）、同图复制（copy-move）")
 
     def available(self) -> bool:
         # 无外部权重依赖，始终可用（Fail Gracefully 的兜底内核）

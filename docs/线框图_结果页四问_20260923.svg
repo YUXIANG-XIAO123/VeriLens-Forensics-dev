@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 860" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
+  <!-- ============================================================
+       Issue #75 线框图（主要交付物）：结果页信息架构
+       —— 「四连问」骨架 + 多内核呈现
+       2026-09-23 · 实施分支 feat/report-ia-design
+       图例：绿框 = 已实现并有真实数据展示
+             灰框 = 数据暂缺，页面如实标注「暂缺 / 待定」，不编造内容
+             橙框 = 解释状态提示（分数与档位本身不改动）
+       ============================================================ -->
+  <rect x="0" y="0" width="1120" height="860" fill="#e8eef0"/>
+  <text x="40" y="42" font-size="20" font-weight="600" fill="#173b4a">结果页信息架构线框图 —— 「四连问」骨架 × 多内核呈现</text>
+  <text x="40" y="66" font-size="12" fill="#58737d">Issue #75（含 #84 并入项） · docs/线框图_结果页四问_20260923.svg · 2026-09-23</text>
+
+  <!-- ============ 左侧：报告页骨架 ============ -->
+  <rect x="40" y="88" width="640" height="742" rx="12" fill="#fbfaf6" stroke="#d3dede"/>
+  <text x="60" y="116" font-size="13" fill="#58737d">/report（证据复核页）—— 用户带着四个问题来看结果</text>
+
+  <!-- 顶部身份区 -->
+  <rect x="60" y="130" width="600" height="52" rx="8" fill="#ffffff" stroke="#d3dede"/>
+  <text x="74" y="152" font-size="14" font-weight="600" fill="#173b4a">明鉴 / 证据复核　case-2026-0001</text>
+  <text x="74" y="170" font-size="10.5" font-family="Consolas, monospace" fill="#58737d">SHA256: 9f2c…e7a1（证据身份，随报告固定）</text>
+  <line x1="612" y1="140" x2="646" y2="140" stroke="#656bc4"/>
+  <text x="60" y="122" font-size="0" fill="none">.</text>
+
+  <!-- 区块 1：改没改 -->
+  <rect x="60" y="196" width="600" height="96" rx="8" fill="#ffffff" stroke="#398778" stroke-width="1.5"/>
+  <rect x="60" y="196" width="8" height="96" rx="4" fill="#398778"/>
+  <text x="82" y="220" font-size="13.5" font-weight="600" fill="#173b4a">Q1 改没改？—— 鉴定结论（风险分档 + 分数）</text>
+  <text x="82" y="248" font-size="26" font-weight="700" font-family="Consolas, monospace" fill="#173b4a">72<tspan font-size="12" font-weight="400">/100</tspan></text>
+  <rect x="170" y="228" width="64" height="24" rx="5" fill="#f56c6c"/>
+  <text x="180" y="244" font-size="12" fill="#ffffff">高风险</text>
+  <text x="252" y="246" font-size="11.5" fill="#426875">一句话结论 + 判定通道 / 结果来源</text>
+  <text x="82" y="280" font-size="11" fill="#58737d">└ 归属：SHA256 同时固定于顶部身份区；分数口径契约 §6</text>
+
+  <!-- 区块 2：改在哪 -->
+  <rect x="60" y="306" width="600" height="128" rx="8" fill="#ffffff" stroke="#398778" stroke-width="1.5"/>
+  <rect x="60" y="306" width="8" height="128" rx="4" fill="#398778"/>
+  <text x="82" y="330" font-size="13.5" font-weight="600" fill="#173b4a">Q2 改在哪？—— 定位证据（热力图 / 掩码）</text>
+  <rect x="82" y="342" width="120" height="70" rx="4" fill="#24284a" stroke="#656bc4"/>
+  <text x="96" y="382" font-size="11" fill="#9fa4e8">原图 + 热力图叠加</text>
+  <rect x="214" y="342" width="86" height="70" rx="4" fill="#eef0ff" stroke="#c9ccec"/>
+  <text x="228" y="382" font-size="11" fill="#4a4d8e">深度掩膜</text>
+  <rect x="312" y="342" width="86" height="70" rx="4" fill="#eef0ff" stroke="#c9ccec"/>
+  <text x="322" y="382" font-size="11" fill="#4a4d8e">传统热力图</text>
+  <text x="414" y="366" font-size="11" fill="#426875">叠加开关 + 不透明度滑杆</text>
+  <text x="414" y="384" font-size="11" fill="#58737d">（390px 下同样可用）</text>
+  <text x="82" y="426" font-size="11" fill="#58737d">└ 归属：证据图与原图同框展示，坐标几何对齐</text>
+
+  <!-- 区块 3：怎么改的（暂缺） -->
+  <rect x="60" y="448" width="600" height="72" rx="8" fill="#f2f4f4" stroke="#9aa5a6" stroke-dasharray="5 3"/>
+  <rect x="60" y="448" width="8" height="72" rx="4" fill="#9aa5a6"/>
+  <text x="82" y="472" font-size="13.5" font-weight="600" fill="#426875">Q3 怎么改的？—— 篡改手法归因（type_hint）</text>
+  <rect x="82" y="482" width="400" height="26" rx="4" fill="#e4e8e8"/>
+  <text x="94" y="500" font-size="11.5" fill="#58737d">type_hint = unknown ｜ 暂缺 / 待定：类型归因通道未接入</text>
+
+  <!-- 区块 4：有什么后果（暂缺） -->
+  <rect x="60" y="534" width="600" height="72" rx="8" fill="#f2f4f4" stroke="#9aa5a6" stroke-dasharray="5 3"/>
+  <rect x="60" y="534" width="8" height="72" rx="4" fill="#9aa5a6"/>
+  <text x="82" y="558" font-size="13.5" font-weight="600" fill="#426875">Q4 改了有什么后果？—— 影响评估</text>
+  <rect x="82" y="568" width="400" height="26" rx="4" fill="#e4e8e8"/>
+  <text x="94" y="586" font-size="11.5" fill="#58737d">暂缺：当前无该维度数据，页面如实标注、不编造内容</text>
+
+  <!-- 多内核呈现（结果页内） -->
+  <rect x="60" y="620" width="600" height="108" rx="8" fill="#ffffff" stroke="#656bc4" stroke-width="1.5"/>
+  <rect x="60" y="620" width="8" height="108" rx="4" fill="#656bc4"/>
+  <text x="82" y="644" font-size="13.5" font-weight="600" fill="#173b4a">多内核呈现 —— 实际执行内核 + 适用域声明</text>
+  <text x="82" y="668" font-size="11.5" fill="#426875">当前内核：UI 截图域内核（ui_unet）　·　数据来自 /api/analyze 的 kernel_used</text>
+  <rect x="82" y="678" width="556" height="22" rx="4" fill="#eef0ff"/>
+  <text x="94" y="693" font-size="11" fill="#4a4d8e">适用域（scope_note，/api/kernels 下发）：适用：手机截图；拍摄件/扫描件/自然照片请用其他内核</text>
+  <rect x="82" y="704" width="556" height="16" rx="4" fill="#fff4f1"/>
+  <text x="94" y="716" font-size="10.5" fill="#8a3d38">不适用时：橙/红提示条（内核不适用于该图像域），分数与档位保持原样</text>
+
+  <!-- 口径声明 -->
+  <text x="60" y="752" font-size="11" fill="#58737d">口径与声明：风险分档契约 §6 五档 · 解释状态只提示不改分 · 结论供辅助参考，最终认定需人工复核</text>
+  <text x="60" y="770" font-size="11" fill="#58737d">展示层只用 final / deep / traditional / meta 字段，不新增契约外数据</text>
+  <text x="60" y="800" font-size="11" fill="#58737d">Q3 / Q4 为「骨架占位」：本期不做功能，仅如实呈现数据暂缺状态</text>
+
+  <!-- ============ 右侧：设计注记 ============ -->
+  <rect x="712" y="88" width="368" height="742" rx="12" fill="#ffffff" stroke="#d3dede"/>
+  <text x="732" y="116" font-size="14" font-weight="600" fill="#173b4a">设计注记（Owner 评审批注）</text>
+
+  <text x="732" y="146" font-size="12.5" font-weight="600" fill="#173b4a">1. 四连问即信息架构</text>
+  <text x="732" y="166" font-size="11" fill="#426875">报告页按用户的四个问题分区：改没改（Q1）、</text>
+  <text x="732" y="184" font-size="11" fill="#426875">改在哪（Q2）、怎么改的（Q3）、有什么后果（Q4）。</text>
+  <text x="732" y="202" font-size="11" fill="#426875">Q3/Q4 无数据也保留区块并如实标注「暂缺 / 待定」。</text>
+
+  <text x="732" y="236" font-size="12.5" font-weight="600" fill="#173b4a">2. 多内核呈现规则</text>
+  <text x="732" y="256" font-size="11" fill="#426875">· 当前内核 + 适用域声明（kernel_used + scope_note）</text>
+  <text x="732" y="274" font-size="11" fill="#426875">· scope_note 由内核自述（KernelAdapter 类属性），</text>
+  <text x="732" y="292" font-size="11" fill="#426875">  经 /api/kernels 下发；前端不硬编码映射表</text>
+  <text x="732" y="310" font-size="11" fill="#426875">· 未登记 scope_note 时显示「未登记适用范围」</text>
+  <text x="732" y="328" font-size="11" fill="#426875">· 不适用提示走解释状态条（已有），不改分数</text>
+
+  <text x="732" y="362" font-size="12.5" font-weight="600" fill="#173b4a">3. 内核切换入口（可选，本期不实施）</text>
+  <text x="732" y="382" font-size="11" fill="#426875">结果页提供下拉切换内核并重新分析（数据源</text>
+  <text x="732" y="400" font-size="11" fill="#426875">/api/kernels），属于独立交互项，本期仅作设计说明。</text>
+
+  <text x="732" y="434" font-size="12.5" font-weight="600" fill="#173b4a">4. 证据归属</text>
+  <text x="732" y="454" font-size="11" fill="#426875">· SHA256 → 顶部身份区 + 送检图片信息卡</text>
+  <text x="732" y="472" font-size="11" fill="#426875">· 热力图 / 掩码 → Q2 定位证据区块</text>
+  <text x="732" y="490" font-size="11" fill="#426875">· kernel_used + scope_note → 多内核呈现区块</text>
+
+  <text x="732" y="524" font-size="12.5" font-weight="600" fill="#173b4a">5. 响应式</text>
+  <text x="732" y="544" font-size="11" fill="#426875">≥768px 双列（Q1/Q2 证据列 + 结论信息列）；</text>
+  <text x="732" y="562" font-size="11" fill="#426875">&lt;768px 单列，结论置顶；390px 不破版。</text>
+
+  <!-- 图例 -->
+  <rect x="732" y="600" width="328" height="118" rx="8" fill="#fbfaf6" stroke="#d3dede"/>
+  <text x="748" y="624" font-size="12" font-weight="600" fill="#173b4a">图例</text>
+  <rect x="748" y="636" width="14" height="14" fill="none" stroke="#398778" stroke-width="1.5"/>
+  <text x="770" y="648" font-size="11" fill="#426875">已实现，展示真实数据</text>
+  <rect x="748" y="660" width="14" height="14" fill="#f2f4f4" stroke="#9aa5a6" stroke-dasharray="4 2"/>
+  <text x="770" y="672" font-size="11" fill="#426875">数据暂缺，如实标注</text>
+  <rect x="748" y="684" width="14" height="14" fill="#fff4f1" stroke="#c95d56"/>
+  <text x="770" y="696" font-size="11" fill="#426875">解释状态提示（不改分数）</text>
+
+  <!-- 与 #47 的关系 -->
+  <rect x="732" y="736" width="328" height="76" rx="8" fill="#fbfaf6" stroke="#d3dede"/>
+  <text x="748" y="760" font-size="12" font-weight="600" fill="#173b4a">与 #47 的关系</text>
+  <text x="748" y="780" font-size="11" fill="#426875">#47 交付四问所需的字段（final / deep / traditional）；</text>
+  <text x="748" y="798" font-size="11" fill="#426875">#75 只做结果页展示架构，不改字段口径。</text>
+</svg>

@@ -263,6 +263,8 @@ def test_kernels_endpoint_lists_all():
     assert names == {"teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet",
                      "traditional", "daily_image"}
     assert all("available" in k and "label" in k for k in body["data"]["kernels"])
+    # Issue #84（并入 #75）：每个内核都需下发自述的适用域声明 scope_note（供前端展示，不硬编码）
+    assert all(k.get("scope_note") for k in body["data"]["kernels"])
 
 
 def test_check_image_size_unreadable(tmp_path):
