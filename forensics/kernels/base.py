@@ -32,6 +32,12 @@ class KernelAdapter(ABC):
     # 建议使用该内核的图像域（供 domain_match 判定）。空串表示不参与。
     domain: str = ""
 
+    # Issue #84（并入 #75）：适用域声明——由内核自己声明「适用什么 / 不适用什么」，
+    #   经 list_providers() → /api/kernels 下发给前端展示；
+    #   前端不得再硬编码 provider → 适用说明的映射表。
+    #   空串 = 未登记适用范围（前端如实显示「未登记适用范围」，不猜测）。
+    scope_note: str = ""
+
     @abstractmethod
     def available(self) -> bool:
         """检查权重/依赖是否就绪（启动时调用，供前端展示可用内核）。"""
@@ -69,11 +75,16 @@ def get_provider(name: Optional[str] = None) -> Optional[KernelAdapter]:
 
 
 def list_providers() -> list[dict]:
-    """[{provider, label, available}]，供前端内核选择与状态展示。"""
+    """[{provider, label, available, scope_note}]，供前端内核选择与状态展示。
+
+    scope_note（Issue #84 / #75）：内核自述的适用域声明；前端据此显示
+    「该内核适用什么」，不再维护本地硬编码映射表。
+    """
     out = []
     for key in _PRIORITY:
         cls = _REGISTRY.get(key)
         if cls:
             inst = cls()
-            out.append({"provider": key, "label": cls.label, "available": inst.available()})
+            out.append({"provider": key, "label": cls.label, "available": inst.available(),
+                        "scope_note": cls.scope_note})
     return out

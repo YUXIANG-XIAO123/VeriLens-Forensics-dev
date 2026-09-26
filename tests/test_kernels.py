@@ -22,6 +22,18 @@ def test_list_providers_contains_all_registered():
             "traditional", "daily_image"} <= names
 
 
+def test_list_providers_exposes_scope_note():
+    """Issue #84（并入 #75）：/api/kernels 需下发内核自述的适用域声明（scope_note）。
+
+    ★ 前端不硬编码 provider→适用说明映射表，全部以此字段为准；
+      空串 = 未登记（前端如实显示「未登记适用范围」，不猜测）。
+    """
+    for p in list_providers():
+        assert "scope_note" in p, f"内核 {p['provider']} 缺少 scope_note 字段"
+        assert isinstance(p["scope_note"], str)
+        assert p["scope_note"], f"内核 {p['provider']} 的 scope_note 为空"
+
+
 def test_traditional_always_available():
     assert get_provider("traditional").available() is True
 

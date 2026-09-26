@@ -172,6 +172,17 @@
         .archive-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
         .archive-actions .btn { width: auto; margin: 0; }
         .archive-actions a { text-decoration: none; }
+        /* Issue #75：四连问骨架 —— Q3/Q4 暂缺区块（灰、虚线：如实标注，不编造内容） */
+        .pending-block {
+            background: #f2f4f4; border: 1px dashed #9aa5a6; border-radius: 8px;
+            padding: 10px 12px; font-size: 12.5px; color: #58737d; line-height: 1.7;
+        }
+        /* Issue #75/#84：多内核呈现 —— 当前内核 + 适用域声明（scope_note 由 /api/kernels 下发） */
+        .scope-box {
+            margin-top: 12px; background: #eef0ff; border-left: 3px solid var(--indigo);
+            border-radius: 6px; padding: 9px 12px; font-size: 12.5px; line-height: 1.7; color: #4a4d8e;
+        }
+        .scope-box .t { font-weight: 600; color: var(--ink); margin-bottom: 2px; }
 
         @media (max-width: 768px) { .topbar { padding: 16px; } .brandline { align-items: flex-start; } .evidence-heading { align-items: flex-start; flex-direction: column; } }
 </style>
@@ -246,16 +257,30 @@
                         </label>
                     </div>
                 </div>
+                <!-- Issue #75：四连问 Q2 —— 改在哪？（热力图 / 掩码定位证据） -->
                 <div class="card" id="evidenceCard">
-                    <div class="evidence-heading"><h2>定位证据图</h2><span class="evidence-code">03 / EVIDENCE</span></div>
+                    <div class="evidence-heading"><h2>定位证据图 <span class="sub">Q2 · 改在哪？</span></h2><span class="evidence-code">02 / EVIDENCE</span></div>
                     <div id="evidenceBox"></div>
+                </div>
+
+                <!-- Issue #75：四连问 Q3 —— 怎么改的？（type_hint 当前恒 unknown，如实标注「暂缺 / 待定」） -->
+                <div class="card">
+                    <div class="evidence-heading"><h2>篡改手法 <span class="sub">Q3 · 怎么改的？</span></h2><span class="evidence-code">03 / ATTRIBUTION</span></div>
+                    <div id="typeHintBlock"></div>
+                </div>
+
+                <!-- Issue #75：四连问 Q4 —— 改了有什么后果？（暂无数据维度，如实标注、不编造内容） -->
+                <div class="card">
+                    <div class="evidence-heading"><h2>影响评估 <span class="sub">Q4 · 改了有什么后果？</span></h2><span class="evidence-code">04 / IMPACT</span></div>
+                    <div class="pending-block">暂缺：影响评估维度当前无数据（如对下游业务的推断）；页面如实标注，不编造内容。</div>
                 </div>
             </div>
 
             <!-- 右列：结论与信息 -->
             <div>
+                <!-- Issue #75：四连问 Q1 —— 改没改？（风险分档 + 分数，已在 #47/#86 落地） -->
                 <div class="card" id="conclusionCard">
-                    <h2>鉴定结论</h2>
+                    <div class="evidence-heading"><h2>鉴定结论 <span class="sub">Q1 · 改没改？</span></h2><span class="evidence-code">01 / CONCLUSION</span></div>
             <div id="interpBox" style="display:none"></div>
                     <div class="verdict">
                         <span class="score" id="score">—<small>/100</small></span>
@@ -276,12 +301,14 @@
                     <div class="row"><span class="k">文件大小</span><span class="v" id="iSize">—</span></div>
                 </div>
 
+                <!-- Issue #75/#84：多内核呈现 —— 表格下方给出当前内核 + 适用域声明 -->
                 <div class="card" id="engineCard">
-                    <h2>定位内核明细</h2>
+                    <div class="evidence-heading"><h2>定位内核明细 <span class="sub">多内核呈现</span></h2><span class="evidence-code">05 / KERNELS</span></div>
                     <table>
                         <thead><tr><th>内核</th><th>状态</th><th>分数</th><th>来源</th></tr></thead>
                         <tbody id="engineRows"></tbody>
                     </table>
+                    <div class="scope-box" id="kernelScopeBox" style="display:none"></div>
                 </div>
 
                 <div class="card">
@@ -315,6 +342,21 @@
     const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道", none: "无可用通道" };
     const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
     const STATUS_TEXT = { ok: "正常", degraded: "降级", failed: "失败" };
+
+    // Issue #75/#84：内核索引（provider -> {label, scope_note}），来自 /api/kernels。
+    // ★ 前端不硬编码「内核 → 适用说明」映射表：scope_note 由内核自述（KernelAdapter 类属性），
+    //   经 /api/kernels 下发；未登记时如实显示「未登记适用范围」。
+    let KERNEL_INDEX = {};
+    async function loadKernelIndex() {
+        try {
+            const resp = await fetch("/api/kernels");
+            const body = await resp.json();
+            if (body && body.success) {
+                KERNEL_INDEX = {};
+                for (const k of (body.data.kernels || [])) KERNEL_INDEX[k.provider] = k;
+            }
+        } catch (err) { /* 静默：适用域展示回退为「未登记适用范围」 */ }
+    }
 
     function showArchive(report) {
         const card = document.getElementById("archiveCard");
@@ -488,6 +530,20 @@
             box.appendChild(t); box.appendChild(m); box.appendChild(n);
         })();
 
+        // Issue #75：四连问 Q3 —— 怎么改的？type_hint 当前恒 unknown：
+        // 如实标注「暂缺 / 待定」，不编造篡改手法（后续归因通道接入后此处自然显示真实类型）。
+        (function renderTypeHint() {
+            const box = document.getElementById("typeHintBlock");
+            if (!box) return;
+            const t = (f.type && f.type.type) || "unknown";
+            if (t === "unknown") {
+                box.innerHTML = '<div class="pending-block">type_hint = unknown ｜ 暂缺 / 待定：'
+                    + '篡改手法归因通道尚未接入，当前无法回答「怎么改的」。</div>';
+            } else {
+                box.innerHTML = '<div class="conclusion">最可疑篡改手法：' + t + '</div>';
+            }
+        })();
+
         document.getElementById("iName").textContent = img.filename || "—";
         document.getElementById("iCase").textContent = img.case_id || "—";
         document.getElementById("iSha").textContent = img.sha256 || "—";
@@ -495,11 +551,15 @@
 
         // 2026-09-19 Owner：深度行的名称改为【实际执行的 provider】，不再硬编码 open_vmunet。
         //   此前无论实跑 ui_unet / doc_unet，报告上都写「open_vmunet / VM-UNetV2」。
+        //   Issue #75：label 优先取 /api/kernels 下发的（内核自述），仅作回退保留 KN_NAME。
         const KN_NAME = {
             ui_unet: "UI 截图域内核", doc_unet: "文档域内核", open_vmunet: "开源深度内核（VM-UNetV2）",
             daily_image: "日常图片检测（能力包）", teacher_dfstunet: "研究内核",
         };
-        const deepName = (deep && deep.provider) ? (KN_NAME[deep.provider] || deep.provider) : null;
+        const deepName = (deep && deep.provider)
+            ? ((KERNEL_INDEX[deep.provider] && KERNEL_INDEX[deep.provider].label)
+                || KN_NAME[deep.provider] || deep.provider)
+            : null;
         const rows = [
             ["深度（" + (deepName ? deepName + "：" + deep.provider : "未执行") + "）", deep],
             ["传统（ELA / 噪声 / JPEG-ghost / 边缘）", trad],
@@ -510,6 +570,25 @@
                     <td class="num">${r.score == null ? "—" : r.score}</td>
                     <td>${SRC_TEXT[r.source] || r.source || "—"}</td></tr>`;
         }).join("");
+
+        // Issue #75/#84：多内核呈现 —— 当前内核（kernel_used）+ 适用域声明（scope_note）。
+        // 数据全部来自 /api/kernels 与 /api/analyze，前端不猜测、不硬编码。
+        (function renderKernelScope() {
+            const box = document.getElementById("kernelScopeBox");
+            if (!box) return;
+            const used = data.kernel_used || (deep && deep.provider) || "";
+            if (!used) { box.style.display = "none"; return; }
+            const info = KERNEL_INDEX[used];
+            box.style.display = "block";
+            box.innerHTML = "";
+            const t = document.createElement("div");
+            t.className = "t";
+            t.textContent = `当前内核：${(info && info.label) || used}（${used}）`;
+            const s = document.createElement("div");
+            s.textContent = `适用域：${info ? (info.scope_note || "未登记适用范围") : "未登记适用范围"}`;
+            box.appendChild(t);
+            box.appendChild(s);
+        })();
 
         const notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"];
         if (String(f.source) === "fallback") notes.push("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。");
@@ -528,6 +607,9 @@
             showError("缺少参数：请从上传页点击「查看完整报告」，或在地址栏提供 ?case_id=...&filename=...");
             return;
         }
+
+        // Issue #75/#84：先取内核清单（label + scope_note），渲染时直接可用；失败静默回退。
+        await loadKernelIndex();
 
         // 上传页已经完成过一次“存证 + 分析”时，优先复用同一份结果。
         // 这样不会因为跳转报告页再次分析而丢失域确认、实际内核或解释状态。

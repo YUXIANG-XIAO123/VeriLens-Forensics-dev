@@ -305,13 +305,13 @@
         .field input:focus, .field select:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px var(--indigo-soft); }
         .kernel-hint, .guess-box { background: #f4f7f7; border-left-color: var(--indigo); color: var(--ink-soft); }
         .domain-confirm { display: none; margin-top: 14px; padding: 14px 16px; background: #f7f7fc; border: 1px solid #c9ccec; border-left: 4px solid var(--indigo); border-radius: 8px; }
-        #uploadForm.stage-1 .field, #uploadForm.stage-1 #domainConfirm, #uploadForm.stage-1 #submitBtn, #uploadForm.stage-1 #loadingBox, #uploadForm.stage-1 > #analysisStageCaption { display: none; }
-        #uploadForm.stage-2 > #analysisStageCaption, #uploadForm.stage-2 #submitBtn, #uploadForm.stage-2 #loadingBox { display: none; }
+        #uploadForm.stage-1 .field, #uploadForm.stage-1 #domainConfirm, #uploadForm.stage-1 #submitBtn, #uploadForm.stage-1 #loadingBox, #uploadForm.stage-1 #analysisStageCaption { display: none; }
+        #uploadForm.stage-2 #analysisStageCaption, #uploadForm.stage-2 #submitBtn, #uploadForm.stage-2 #loadingBox { display: none; }
         #uploadForm.stage-3 #dropZone, #uploadForm.stage-3 .field, #uploadForm.stage-3 #domainConfirm { display: none; }
-        #uploadForm.stage-3 > #analysisStageCaption { display: block; }
+        #uploadForm.stage-3 #analysisStageCaption { display: block; }
         #uploadForm.stage-4 { display: none; }
         #uploadForm.stage-4 + .error { margin-top: 0; }
-        #uploadForm.stage-1 .stage-caption, #uploadForm.stage-2 > .stage-caption, #uploadForm.stage-3 > .stage-caption { display: block; }
+        #uploadForm.stage-1 .stage-caption, #uploadForm.stage-2 .stage-caption, #uploadForm.stage-3 .stage-caption { display: block; }
         .domain-confirm.show { display: block; }
         .domain-confirm-title { color: var(--ink); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; font-size: 15px; font-weight: 600; }
         .domain-confirm-copy { color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 4px; }
@@ -319,6 +319,34 @@
         .domain-confirm-btn { width: auto; margin-top: 0; padding: 9px 16px; font-size: 13px; }
         .domain-confirm-state { color: var(--success); font: 11px/1.5 Consolas, "JetBrains Mono", monospace; }
         .stage-caption { color: var(--muted); font: 10px/1.5 Consolas, "JetBrains Mono", monospace; letter-spacing: .04em; margin: 0 0 9px; }
+        /* Issue #96：桌面端左右布局 —— 左：图片上传与预览；右：域识别结果 + 内核确认 + 适用说明。
+           ≤768px（含 390px）单列。 */
+        .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+        @media (max-width: 768px) { .upload-grid { grid-template-columns: 1fr; } }
+        .upload-right-placeholder, .upload-left-placeholder {
+            display: none; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 8px;
+            color: var(--muted); font-size: 12.5px; line-height: 1.7;
+        }
+        #uploadForm.stage-1 .upload-right-placeholder { display: block; }
+        #uploadForm.stage-3 .upload-left-placeholder { display: block; }
+        /* Issue #96：置信度语义说明（guessBox 区域常驻） */
+        .conf-note { display: block; color: #8896a6; font-size: 11.5px; line-height: 1.6; margin-top: 6px; }
+        /* Issue #96：分析中的阶段化时间轴。
+           ★ 这是按「预计耗时」做的估算提示，不是服务端真实进度（当前为同步请求，拿不到真实阶段） */
+        .stage-timeline { display: flex; flex-direction: column; gap: 7px; text-align: left; }
+        .stage-tl-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #a8b4b6; min-height: 18px; }
+        .stage-tl-item .dot { width: 8px; height: 8px; border-radius: 50%; background: #c4d0d1; flex: none; transition: background .3s; }
+        .stage-tl-item.done { color: var(--success); }
+        .stage-tl-item.done .dot { background: var(--success); }
+        .stage-tl-item.active { color: var(--ink); font-weight: 500; }
+        .stage-tl-item.active .dot { background: var(--indigo); box-shadow: 0 0 0 3px var(--indigo-soft); }
+        .stage-tl-foot { margin-top: 9px; font-size: 10.5px; color: #9aa5a6; text-align: left; }
+        /* Issue #75/#84：结果页适用域一行（scope_note 来自 /api/kernels，不硬编码） */
+        .scope-line {
+            display: none; margin-top: 8px; padding: 7px 10px; background: #eef0ff;
+            border-left: 3px solid var(--indigo); border-radius: 4px; color: #4a4d8e;
+            font-size: 12px; line-height: 1.6;
+        }
         .btn { background: var(--ink); border-radius: 6px; letter-spacing: .02em; }
         .btn:hover { background: #245768; }
         .btn:disabled { background: #9aaeb2; }
@@ -377,59 +405,77 @@
         </nav>
 
         <form id="uploadForm" class="stage-1">
-            <div class="stage-caption">01 / ORIGINAL · 上传原图并固定证据身份</div>
-            <div class="drop-zone" id="dropZone">
-                <div class="drop-hint" id="dropHint">
-                    <div class="icon">📷</div>
-                    <p>点击选择文件或将图片拖拽到此处</p>
-                    <p class="hint">支持 PNG / JPG / BMP / WEBP，最大 20MB</p>
-                </div>
-                <div class="preview-wrap" id="previewWrap">
-                    <img id="previewImg" alt="待检测图片预览">
-                    <div class="preview-meta">
-                        <span class="name" id="previewName">-</span>
-                        <span id="previewSize"></span>
+        <!-- Issue #96：桌面端左右布局 —— 左：图片上传与预览；右：域识别结果 + 内核确认 + 适用说明。
+             ≤768px（含 390px）自动单列。 -->
+        <div class="upload-grid">
+            <div class="upload-col">
+                <div class="stage-caption">01 / ORIGINAL · 上传原图并固定证据身份</div>
+                <div class="drop-zone" id="dropZone">
+                    <div class="drop-hint" id="dropHint">
+                        <div class="icon">📷</div>
+                        <p>点击选择文件或将图片拖拽到此处</p>
+                        <p class="hint">支持 PNG / JPG / BMP / WEBP，最大 20MB</p>
                     </div>
-                    <button type="button" class="rechoose" id="rechooseBtn">重新选择图片</button>
+                    <div class="preview-wrap" id="previewWrap">
+                        <img id="previewImg" alt="待检测图片预览">
+                        <div class="preview-meta">
+                            <span class="name" id="previewName">-</span>
+                            <span id="previewSize"></span>
+                        </div>
+                        <button type="button" class="rechoose" id="rechooseBtn">重新选择图片</button>
+                    </div>
+                    <input type="file" id="fileInput" name="file" accept="image/*">
                 </div>
-                <input type="file" id="fileInput" name="file" accept="image/*">
+                <div class="field">
+                    <label class="field-label" for="caseInput">案例编号（可选，默认 default）</label>
+                    <input type="text" id="caseInput" name="case_id" placeholder="如 case-2026-0001" maxlength="64">
+                </div>
+                <div class="upload-left-placeholder">原图已接收，正在执行第 03 步分析…（SHA256 已固定，证据身份不可变）</div>
             </div>
-            <div class="field">
-                <label class="field-label" for="caseInput">案例编号（可选，默认 default）</label>
-                <input type="text" id="caseInput" name="case_id" placeholder="如 case-2026-0001" maxlength="64">
-            </div>
-            <div class="field">
-                <label class="field-label" for="kernelSelect">检测模式</label>
-                <select id="kernelSelect" name="kernel">
-                    <option value="auto">默认（不识别图像类型）</option>
-                </select>
-                <div class="kernel-hint" id="kernelHint">
-                    <span class="kernel-hint-inner">
-                        <svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#409eff" stroke-width="1.2" aria-hidden="true">
-                            <circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>
-                        </svg>
-                        <span>按图像类型选择内核；选错会导致结论不适用。</span>
-                    </span>
-                </div>
-                <!-- 2026-09-19 Owner：识别框默认可见（显示"待选图"状态）。
-                     此前默认隐藏，用户打开页面看不到它，会以为「自动识别没有了」。 -->
-                <div class="guess-box show" id="guessBox">
-                    选图后会自动识别图像类型并推荐内核（也可在上方手动指定）。
-                </div>
-                <div class="domain-confirm" id="domainConfirm">
-                    <div class="stage-caption">02 / DOMAIN · 用户确认分析路径</div>
-                    <div class="domain-confirm-title" id="domainConfirmTitle">请确认图像域与分析内核</div>
-                    <div class="domain-confirm-copy" id="domainConfirmCopy">系统建议仅供参考。确认后才会进入正式分析，用户也可以先手动修改上方检测模式。</div>
-                    <div class="domain-confirm-actions">
-                        <button type="button" class="btn domain-confirm-btn" id="domainConfirmBtn">确认当前路径</button>
-                        <span class="domain-confirm-state" id="domainConfirmState">WAITING FOR CONFIRMATION</span>
+            <div class="upload-col">
+                <div class="field">
+                    <label class="field-label" for="kernelSelect">检测模式</label>
+                    <select id="kernelSelect" name="kernel">
+                        <option value="auto">默认（不识别图像类型）</option>
+                    </select>
+                    <div class="kernel-hint" id="kernelHint">
+                        <span class="kernel-hint-inner">
+                            <svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#656bc4" stroke-width="1.2" aria-hidden="true">
+                                <circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>
+                            </svg>
+                            <span>按图像类型选择内核；选错会导致结论不适用。</span>
+                        </span>
+                    </div>
+                    <!-- 2026-09-19 Owner：识别框默认可见（显示"待选图"状态）。
+                         此前默认隐藏，用户打开页面看不到它，会以为「自动识别没有了」。 -->
+                    <div class="guess-box show" id="guessBox">
+                        选图后会自动识别图像类型并推荐内核（也可在上方手动指定）。
+                    </div>
+                    <!-- Issue #96：置信度语义说明（常驻，避免把「判断把握」误读成「篡改概率」） -->
+                    <span class="conf-note">识别置信度表示「系统对图像类型的判断把握」，不代表图片被篡改的概率。</span>
+                    <div class="domain-confirm" id="domainConfirm">
+                        <div class="stage-caption">02 / DOMAIN · 用户确认分析路径</div>
+                        <div class="domain-confirm-title" id="domainConfirmTitle">请确认图像域与分析内核</div>
+                        <div class="domain-confirm-copy" id="domainConfirmCopy">系统建议仅供参考。确认后才会进入正式分析，用户也可以先手动修改上方检测模式。</div>
+                        <div class="domain-confirm-actions">
+                            <button type="button" class="btn domain-confirm-btn" id="domainConfirmBtn">确认当前路径</button>
+                            <span class="domain-confirm-state" id="domainConfirmState">WAITING FOR CONFIRMATION</span>
+                        </div>
                     </div>
                 </div>
+                <div class="stage-caption" id="analysisStageCaption" style="margin-top:18px;">03 / ANALYSIS · 确认后运行实际内核</div>
+                <button type="submit" class="btn" id="submitBtn" disabled>确认路径后开始分析</button>
+                <!-- Issue #96：分析中的阶段化提示。
+                     ★ 注意：这是按「预计耗时」做的估算时间轴，不是服务端真实进度 ——
+                       /api/analyze 目前是同步请求，前端拿不到真实阶段（实测冷启动约 57 秒）。 -->
+                <div class="loading" id="loadingBox">
+                    <div class="stage-timeline" id="stageTimeline"></div>
+                    <div class="stage-tl-foot">以上为预计耗时提示（估算），非服务端真实进度</div>
+                </div>
+                <div class="upload-right-placeholder">完成第 01 步选图后，这里将显示图像域识别结果、内核适用说明与确认入口。</div>
             </div>
-            <div class="stage-caption" id="analysisStageCaption" style="margin-top:18px;">03 / ANALYSIS · 确认后运行实际内核</div>
-            <button type="submit" class="btn" id="submitBtn" disabled>确认路径后开始分析</button>
-            <div class="loading" id="loadingBox">正在检测…首次需加载模型（约 4–8 秒），请稍候</div>
-        </form>
+        </div>
+    </form>
 
         <div class="error" id="errorBox"></div>
 
@@ -450,6 +496,8 @@
             <div class="row"><span class="label">大小：</span><span class="value" id="rSize">-</span></div>
             <div class="row"><span class="label">通道/来源：</span><span class="value" id="rMode">-</span></div>
             <div class="row"><span class="label">实际执行：</span><span class="value" id="rKernelUsed">-</span></div>
+            <!-- Issue #75/#84：实际执行内核的适用域声明（scope_note 来自 /api/kernels） -->
+            <div class="scope-line" id="rScopeNote"></div>
             <button type="button" class="btn btn-outline" id="reportBtn">查看完整报告</button>
         </div>
 
@@ -518,40 +566,25 @@
         // 检测模式选项：从 /api/kernels 载入可用内核（含「日常图片检测」能力包 daily_image）。
         // 失败时静默保留「默认」，不影响主流程。
         //
-        // 2026-09-19 Owner（demo 版）：把「默认」与「自动识别图像类型」拆成两个概念。
-        //   · 默认：不识别图像类型，固定走 open_vmunet + traditional（此前叫「自动」，易误解为会做域识别）
-        //   · 自动识别图像类型：尚未实现 → 以下拉禁用项呈现，明确标「规划中」
-        //
-        // 2026-09-18 Owner（demo 版）：新增「适用图类型」提示（文字 + 小图标）。
-        // ⚠️ 这里的映射是【临时硬编码】—— 正式版应由 /api/kernels 返回 scope_note
-        //    （后端数据已就绪，见 PR #80）。已开 Issue 交前端实现。
-        const KH_SVG = {
-            clock: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>',
-            phone: '<rect x="6" y="2.5" width="8" height="15" rx="1.5"/><line x1="9" y1="15" x2="11" y2="15"/>',
-            receipt: '<rect x="4.5" y="3" width="11" height="14" rx="1"/><line x1="7" y1="7" x2="13" y2="7"/><line x1="7" y1="10" x2="13" y2="10"/><line x1="7" y1="13" x2="11" y2="13"/>',
-            puzzle: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="10" y="10" width="7" height="7" rx="1"/><path d="M10 6.5h3.5V10"/>',
-            photo: '<rect x="2.5" y="4" width="15" height="12" rx="1.5"/><circle cx="7" cy="8" r="1.5"/><path d="M3 14l4-4 3 3 3-3 4 4"/>',
-            generic: '<circle cx="10" cy="10" r="7"/><line x1="6.5" y1="10" x2="13.5" y2="10"/>',
-            planned: '<circle cx="10" cy="10" r="7"/><path d="M10 13.5v.5M10 6.5v4"/>',
-        };
-        const KERNEL_INFO = {
-            auto: { icon: "clock", text: "默认模式：不识别图像类型，使用 open_vmunet + traditional 融合。若已知图片类型，建议在下方按类型选择。" },
-            ui_unet: { icon: "phone", text: "适用于：手机【屏幕截图】（微信 / 支付宝 / 淘宝 / 购物页面等）。" },
-            doc_unet: { icon: "receipt", text: "适用于：手机【拍摄的纸质票据、发票】的文字替换（实验性，同风格尚可）。" },
-            traditional: { icon: "puzzle", text: "适用于：疑似【拼接】的图像（不同来源的图块拼在一起）。" },
-            daily_image: { icon: "photo", text: "适用于：【日常拍摄照片】（非屏幕画面）的局部篡改。" },
-            open_vmunet: { icon: "photo", text: "适用于：【日常拍摄照片】；未单独评测，一般经 daily_image 使用。" },
-            teacher_dfstunet: { icon: "generic", text: "研究内核，当前未启用。" },
-            auto_planned: { icon: "planned", text: "自动识别图像类型：系统判断这是截图 / 票据 / 照片并自动选用内核。【功能规划中，当前不可用】" },
-        };
+        // Issue #84（并入 #75）：内核「适用说明」以 /api/kernels 返回的 scope_note 为准 ——
+        //   scope_note 由内核自述（KernelAdapter 类属性），前端【不硬编码】provider→文案映射表；
+        //   未登记 scope_note 时如实显示「未登记适用范围」。图标为内联 SVG（不引入图标库/emoji）。
+        let KERNEL_INDEX = {};      // provider -> {provider, label, available, scope_note}
+        const AUTO_HINT_TEXT = "默认模式：不识别图像类型，使用 open_vmunet + traditional 融合。若已知图片类型，建议在下方按类型选择内核。";
+        function kernelScopeText(provider) {
+            const info = KERNEL_INDEX[provider];
+            return (info && info.scope_note) ? info.scope_note : "未登记适用范围";
+        }
+        const KH_INFO_SVG = '<svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#656bc4" stroke-width="1.2" aria-hidden="true">'
+            + '<circle cx="10" cy="10" r="7"/><line x1="10" y1="9.2" x2="10" y2="13.6"/>'
+            + '<circle cx="10" cy="6.7" r="0.5" fill="#656bc4"/></svg>';
         function updateKernelHint() {
             const box = document.getElementById("kernelHint");
             if (!box || !kernelSelect) return;
-            const info = KERNEL_INFO[kernelSelect.value || "auto"] || { icon: "generic", text: "该内核未在本界面登记适用范围。" };
-            const svg = '<svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#409eff" stroke-width="1.2" aria-hidden="true">'
-                      + (KH_SVG[info.icon] || KH_SVG.generic) + '</svg>';
-            box.innerHTML = '<span class="kernel-hint-inner">' + svg + '<span></span></span>';
-            box.querySelector(".kernel-hint-inner > span:last-child").textContent = info.text;
+            const v = kernelSelect.value || "auto";
+            const text = v === "auto" ? AUTO_HINT_TEXT : kernelScopeText(v);
+            box.innerHTML = '<span class="kernel-hint-inner">' + KH_INFO_SVG + '<span></span></span>';
+            box.querySelector(".kernel-hint-inner > span:last-child").textContent = text;
         }
         if (kernelSelect) kernelSelect.addEventListener("change", function () {
             updateKernelHint();
@@ -567,6 +600,9 @@
                 const resp = await fetch("/api/kernels");
                 const body = await resp.json();
                 if (!resp.ok || !body.success) return;
+                // Issue #84：全量登记（含不可用内核），供下拉说明与结果页回查 label / scope_note
+                KERNEL_INDEX = {};
+                for (const k of (body.data.kernels || [])) KERNEL_INDEX[k.provider] = k;
                 const avail = (body.data.kernels || []).filter((k) => k.available && k.provider !== "auto");
                 kernelSelect.innerHTML = "";
                 const auto = document.createElement("option");
@@ -600,6 +636,57 @@
         function setPageStage(stage) {
             form.classList.remove("stage-1", "stage-2", "stage-3", "stage-4");
             form.classList.add("stage-" + stage);
+        }
+
+        // 2026-09-23 Issue #96：分析中的阶段化提示。
+        // ★ 注意：/api/analyze 目前是同步请求，前端拿不到服务端真实阶段 ——
+        //   下面的时间轴是按「预计耗时」做的【估算】，不是服务端真实进度。
+        //   依据：实测冷启动（首次加载模型）约 57 秒；命中缓存约 0.01 秒。
+        const STAGE_ESTIMATES = [
+            { at: 0,   text: () => "文件已接收" },
+            { at: 1,   text: () => "SHA256 已固定" },
+            { at: 2.5, text: () => `正在运行「${selectedKernelLabel()}」内核` },
+            { at: 20,  text: () => "正在整理证据" },
+        ];
+        function selectedKernelLabel() {
+            if (!kernelSelect) return "默认";
+            const v = kernelSelect.value || "auto";
+            if (v === "auto") return "默认（open_vmunet + traditional）";
+            return (KERNEL_INDEX[v] && KERNEL_INDEX[v].label) || v;
+        }
+        let stageTimer = null;
+        function startStageTimeline() {
+            const box = document.getElementById("stageTimeline");
+            if (!box) return;
+            const t0 = Date.now();
+            const render = () => {
+                const sec = (Date.now() - t0) / 1000;
+                let activeIdx = -1;
+                STAGE_ESTIMATES.forEach((st, i) => { if (sec >= st.at) activeIdx = i; });
+                box.innerHTML = "";
+                STAGE_ESTIMATES.forEach((st, i) => {
+                    const item = document.createElement("div");
+                    item.className = "stage-tl-item "
+                        + (i < activeIdx ? "done" : (i === activeIdx ? "active" : "pending"));
+                    const dot = document.createElement("span");
+                    dot.className = "dot";
+                    const span = document.createElement("span");
+                    let text = st.text();
+                    // 冷启动提醒：运行内核阶段超过 15 秒时补充说明（仍属估算）
+                    if (i === 2 && activeIdx === 2 && sec > 15) {
+                        text += "（首次运行需加载模型，实测最长约 1 分钟）";
+                    }
+                    span.textContent = text;
+                    item.appendChild(dot);
+                    item.appendChild(span);
+                    box.appendChild(item);
+                });
+            };
+            render();
+            stageTimer = setInterval(render, 500);
+        }
+        function stopStageTimeline() {
+            if (stageTimer) { clearInterval(stageTimer); stageTimer = null; }
         }
         function cacheAnalysis(data) {
             try {
@@ -761,6 +848,7 @@
             submitBtn.textContent = "检测中…";
             setFlowStep(3);
             loadingBox.classList.add("show");
+            startStageTimeline();          // Issue #96：阶段化提示（估算时间轴）
             errorBox.classList.remove("show");
             resultBox.classList.remove("show");
 
@@ -793,6 +881,7 @@
                 errorBox.classList.add("show");
             }
 
+            stopStageTimeline();
             loadingBox.classList.remove("show");
             submitBtn.disabled = false;
             submitBtn.textContent = "重新检测";
@@ -845,18 +934,28 @@
                 `${MODE_TEXT[f.mode] || f.mode || "—"} / ${SRC_TEXT[f.source] || f.source || "—"}`;
             // 2026-09-19 Owner：显示【实际执行的内核】（后端 data.kernel_used），
             //   不再让用户猜「我选了 auto，到底跑了什么」。
-            const KN_LABEL = {
-                ui_unet: "UI 截图域内核", doc_unet: "文档域内核", open_vmunet: "开源深度内核",
-                traditional: "传统线索", daily_image: "日常图片检测", teacher_dfstunet: "研究内核",
-            };
+            // Issue #75/#84：label / scope_note 取自 /api/kernels（KERNEL_INDEX），
+            //   前端不硬编码映射表；清单加载失败时如实回退显示 provider id。
             const used = data.kernel_used || "";
             const selMode = data.kernel || "auto";
+            const usedInfo = KERNEL_INDEX[used];
+            const usedLabel = (usedInfo && usedInfo.label) || used;
             document.getElementById("rKernelUsed").textContent = used
                 ? (used === "traditional"
                     ? "传统线索（仅传统通道，未跑深度）"
-                    : `${KN_LABEL[used] || used}（${used}）+ 传统线索（佐证）`
+                    : `${usedLabel}（${used}）+ 传统线索（佐证）`
                       + (selMode === "auto" ? "　※ 默认模式不识别图像类型" : ""))
                 : "—";
+            // 适用域声明：内核自述（scope_note），未登记时如实显示「未登记适用范围」
+            const scopeEl = document.getElementById("rScopeNote");
+            if (scopeEl) {
+                if (usedInfo) {
+                    scopeEl.textContent = "适用域：" + (usedInfo.scope_note || "未登记适用范围");
+                    scopeEl.style.display = "block";
+                } else {
+                    scopeEl.style.display = "none";
+                }
+            }
 
             // 需求 2：检测完成后给出跳转报告页的按钮
             currentReportUrl = `/report?case_id=${encodeURIComponent(img.case_id)}`
