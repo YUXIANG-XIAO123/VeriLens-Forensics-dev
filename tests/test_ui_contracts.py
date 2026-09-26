@@ -78,3 +78,22 @@ def test_report_keeps_mobile_breakpoint():
     """报告页 390px 不破版依赖既有 768px 断点，确认未被移除。"""
     src = _read("report.html")
     assert "@media (max-width: 768px)" in src
+
+
+# ------------------------------------------------------------------ 演示流程
+def test_index_can_start_next_analysis():
+    """首页出结果后能回到上传态继续下一张（否则连传两张只能刷新页面）。"""
+    src = _read("index.html")
+    assert 'id="newAnalysisBtn"' in src
+    assert "startNewAnalysis" in src
+    assert "setPageStage(1)" in src
+
+
+def test_index_restores_auto_kernel_after_list_load():
+    """内核清单晚于选图返回时，仍要补上「自动选择」——
+
+    否则会静默落到「默认（不识别图像类型）」通道：同一张干净截图也会判成中风险。
+    """
+    src = _read("index.html")
+    assert "kernel: d.kernel" in src                      # 推测结果里记住推荐内核
+    assert "lastGuess.confidence >= 0.85 && lastGuess.kernel" in src   # 清单加载后补切
