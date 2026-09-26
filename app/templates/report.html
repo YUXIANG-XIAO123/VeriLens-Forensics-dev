@@ -184,7 +184,15 @@
         }
         .scope-box .t { font-weight: 600; color: var(--ink); margin-bottom: 2px; }
 
-        @media (max-width: 768px) { .topbar { padding: 16px; } .brandline { align-items: flex-start; } .evidence-heading { align-items: flex-start; flex-direction: column; } }
+        /* 2026-09-26 Owner：修复报告页 390px 横向溢出（顶部操作区撑破，scrollWidth 407 > clientWidth 375）。
+           窄屏下 topbar 改为纵向堆叠、操作按钮允许换行；长文件名允许折行，避免再次撑破。 */
+        @media (max-width: 768px) {
+            .topbar { padding: 16px; flex-direction: column; align-items: stretch; gap: 10px; }
+            .brandline { align-items: flex-start; }
+            .topbar .sid { overflow-wrap: anywhere; }
+            .actions { flex-wrap: wrap; }
+            .evidence-heading { align-items: flex-start; flex-direction: column; }
+        }
 </style>
 </head>
 <body>
