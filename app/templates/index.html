@@ -499,6 +499,10 @@
             <!-- Issue #75/#84：实际执行内核的适用域声明（scope_note 来自 /api/kernels） -->
             <div class="scope-line" id="rScopeNote"></div>
             <button type="button" class="btn btn-outline" id="reportBtn">查看完整报告</button>
+            <!-- 2026-09-26 Owner：出结果后可回到上传态继续下一张。
+                 此前结果出来后整个上传表单被 stage-4 隐藏，"重新检测"按钮不可达，
+                 连续演示两张图必须刷新页面。 -->
+            <button type="button" class="btn btn-outline" id="newAnalysisBtn">继续检测下一张</button>
         </div>
 
         <div class="cases" id="cases">
@@ -618,16 +622,22 @@
                 // 说明：图像类型识别不作为一个「模式」放在这里 ——
                 //   它在选图后【自动执行】（见 guessDomain），结果连同「重新识别」入口
                 //   显示在下方的推测框里。这样避免了「自动识别」与「默认」两个名字的混淆。
+                // 2026-09-26 Owner：重建选项后补一次「自动选择」。
+                //   若用户在 /api/kernels 返回前就选了图，此前的自动切换会因选项尚不存在而静默失效，
+                //   结果是落到「默认（不识别图像类型）」通道 —— 演示时表现为同一张干净图也判中风险。
+                if (lastGuess && lastGuess.confidence >= 0.85 && lastGuess.kernel) {
+                    kernelSelect.dataset.autoSet = "1";
+                    kernelSelect.value = lastGuess.kernel;
+                }
                 updateKernelHint();
             } catch (err) { /* 静默：保留默认 auto */ }
-        }
 
         const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道" };
         const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
 
         let currentReportUrl = null;   // 检测完成后的报告页地址
         // 2026-09-19 Owner：保存「选图识别」的结果，供提交时携带
-        let lastGuess = null;           // {domain, confidence, source}
+        let lastGuess = null;           // {domain, confidence, source, kernel}
         let previewObjectUrl = null;
         const FLOW_STEPS = Array.from(document.querySelectorAll(".stepper .step"));
         function setFlowStep(stepNo) {
@@ -763,6 +773,7 @@
                     domain: d.domain,
                     confidence: conf,
                     source: conf >= 0.85 ? "auto" : "suggested",
+                    kernel: d.kernel || "",     // 2026-09-26：供内核清单晚到时补切（见 loadKernels）
                 };
                 showDomainConfirmation(d.name, d.confidence_text || `${Math.round(conf * 100)}%`);
                 const autoSwitch = conf >= 0.85;          // 仅高置信度才预选
@@ -969,6 +980,27 @@
         reportBtn.addEventListener("click", () => {
             if (currentReportUrl) location.href = currentReportUrl;
         });
+
+        // 2026-09-26 Owner：回到上传态继续下一张（不刷新页面）。
+        //   演示场景是同一张图的原件与篡改件连着传，必须能在页内回到第 01 步。
+        function startNewAnalysis() {
+            fileInput.value = "";                    // 允许重复选同一文件
+            if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
+            previewImg.removeAttribute("src");
+            previewWrap.classList.remove("show");
+            dropHint.classList.remove("hide");
+            dropZone.style.padding = "";
+            resultBox.classList.remove("show");
+            errorBox.classList.remove("show");
+            currentReportUrl = null;
+            lastGuess = null;
+            resetDomainConfirmation();               // 内部会置 stage-2
+            setPageStage(1);                         // 再回第 01 步（未选图）
+            setFlowStep(1);
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "确认路径后开始分析"; }
+        }
+        const newAnalysisBtn = document.getElementById("newAnalysisBtn");
+        newAnalysisBtn && newAnalysisBtn.addEventListener("click", startNewAnalysis);
 
         async function loadCases() {
             try {
