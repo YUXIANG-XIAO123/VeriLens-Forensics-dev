@@ -199,6 +199,9 @@ def main() -> int:
                     js("document.getElementById('uploadForm').className"),
                     js("document.getElementById('fileInput').files.length"),
                     js("JSON.stringify(window.__errs||[])")))
+            # 2026-09-27：确认门禁上线后，识别未返回 / 未选检测模式时「确认当前路径」是禁用的 → 先等它可用
+            wait_for("(function(){var b=document.getElementById('domainConfirmBtn');return !!b && !b.disabled;})()",
+                     150, "确认按钮可用（门禁解除）")
             time.sleep(1)
             st["2_域确认"] = json.loads(js(MEASURE)); shot(name + "_2_域确认")
 

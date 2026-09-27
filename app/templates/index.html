@@ -82,6 +82,10 @@
         }
         .btn:hover { background: #337ecc; }
         .btn:disabled { background: #a0cfff; cursor: not-allowed; }
+        /* 2026-09-27 Owner：确认门禁禁用态 —— 让「不可点」一眼可见 */
+        .domain-confirm-btn:disabled { opacity: .5; cursor: not-allowed; filter: grayscale(.35); }
+        .kernel-current { margin-top: 6px; font-size: 13px; color: #4a5568; }
+        .kernel-current .auto-tag { color: #4b53a8; font-weight: 500; }
         .btn-outline {
             background: #fff; color: #409eff; border: 1px solid #409eff; margin-top: 10px;
         }
@@ -438,6 +442,7 @@
                     <select id="kernelSelect" name="kernel">
                         <option value="auto">默认（不识别图像类型）</option>
                     </select>
+                    <div class="kernel-current" id="kernelCurrent"></div>
                     <div class="kernel-hint" id="kernelHint">
                         <span class="kernel-hint-inner">
                             <svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#656bc4" stroke-width="1.2" aria-hidden="true">
@@ -542,9 +547,39 @@
         const domainConfirmCopy = document.getElementById("domainConfirmCopy");
         const domainConfirmState = document.getElementById("domainConfirmState");
         let domainConfirmed = false;
+        // 2026-09-27 Owner：是否「用户主动选过检测模式」（含主动选「默认」）
+        let manualPicked = false;
+
+        // 2026-09-27 Owner：确认门禁（防呆）
+        //   ① 识别未返回        → 禁用，文案「识别中…」
+        //   ② 识别返回但系统未自动选内核（置信度 <85%）→ 用户须主动选过才可确认
+        //   ③ 系统已自动选 / 用户已选 → 可确认
+        //   目的：避免「停在默认（不识别图像类型）通道就提交」——
+        //        那会绕过域专用内核（实测同一张 UI 图：走对内核 70 分，走默认通道 36 分）。
+        function updateConfirmGate() {
+            if (!domainConfirmBtn) return;
+            if (domainConfirmed) { domainConfirmBtn.disabled = false; return; }
+            const autoSet = !!(kernelSelect && kernelSelect.dataset.autoSet === "1");
+            if (!lastGuess) {
+                domainConfirmBtn.disabled = true;
+                domainConfirmBtn.textContent = "识别中…";
+                return;
+            }
+            if (autoSet || manualPicked) {
+                domainConfirmBtn.disabled = false;
+                domainConfirmBtn.textContent = "确认当前路径";
+                return;
+            }
+            domainConfirmBtn.disabled = true;
+            domainConfirmBtn.textContent = "请先选择检测模式";
+        }
 
         function resetDomainConfirmation() {
             domainConfirmed = false;
+            manualPicked = false;
+            updateConfirmGate();
+            // 2026-09-27：换图后刷新「当前检测模式」行，避免残留上一张图的文案
+            updateKernelHint();
             if (domainConfirm) domainConfirm.classList.remove("show");
             if (domainConfirmState) domainConfirmState.textContent = "WAITING FOR CONFIRMATION";
             if (submitBtn) submitBtn.textContent = "确认路径后开始分析";
@@ -559,6 +594,7 @@
             domainConfirmCopy.textContent = `系统建议置信度 ${confidenceText || "未知"}。确认后才会进入正式分析；如果不符合实际情况，请先手动修改检测模式。`;
             domainConfirmState.textContent = "WAITING FOR CONFIRMATION";
             submitBtn.textContent = "确认路径后开始分析";
+            updateConfirmGate();
         }
 
         domainConfirmBtn && domainConfirmBtn.addEventListener("click", () => {
@@ -592,13 +628,38 @@
             const text = v === "auto" ? AUTO_HINT_TEXT : kernelScopeText(v);
             box.innerHTML = '<span class="kernel-hint-inner">' + KH_INFO_SVG + '<span></span></span>';
             box.querySelector(".kernel-hint-inner > span:last-child").textContent = text;
+            // 2026-09-27 Owner：把「当前到底选了哪个模式」常显出来，
+            //   并标明是系统自动选的还是用户选的 —— 避免「不知道有没有自动选」。
+            const cur = document.getElementById("kernelCurrent");
+            if (cur) {
+                const opt = kernelSelect.selectedOptions && kernelSelect.selectedOptions[0];
+                const label = opt ? opt.textContent : v;
+                const autoSet = kernelSelect.dataset.autoSet === "1";
+                cur.innerHTML = "";
+                const line = document.createElement("span");
+                line.textContent = "当前检测模式：" + label;
+                cur.appendChild(line);
+                const tag = document.createElement("span");
+                tag.className = "auto-tag";
+                // 2026-09-27 修正：手动选择优先判定 —— 用户改过就应显示「由你手动选择」，
+                //   不能因为 autoSet 尚未清空而误标为「系统自动选择」。
+                if (manualPicked) {
+                    tag.textContent = "（由你手动选择）";
+                    cur.appendChild(tag);
+                } else if (autoSet) {
+                    tag.textContent = "（系统按识别结果自动选择）";
+                    cur.appendChild(tag);
+                }
+            }
         }
         if (kernelSelect) kernelSelect.addEventListener("change", function () {
+            manualPicked = true;            // 用户主动选过（含主动选「默认」）
+            kernelSelect.dataset.autoSet = "";   // 2026-09-27：先清自动标记，再刷新提示（否则会误标「系统自动选择」）
             updateKernelHint();
+            updateConfirmGate();
             // 用户手动改过内核 → 记录为 manual（供后端区分「用户覆盖」）
-            if (lastGuess && !kernelSelect.dataset.autoSet) lastGuess.source = "manual";
+            if (lastGuess) lastGuess.source = "manual";
             if (lastGuess) showDomainConfirmation(lastGuess.domain || "手动选择", "手动确认");
-            kernelSelect.dataset.autoSet = "";
         });
 
         async function loadKernels() {
@@ -633,6 +694,7 @@
                     kernelSelect.value = lastGuess.kernel;
                 }
                 updateKernelHint();
+                updateConfirmGate();
             } catch (err) { /* 静默：保留默认 auto */ }
         }
 
@@ -754,6 +816,10 @@
             if (!box) return;
             box.classList.add("show");
             box.textContent = "正在推测图像类型…";
+            // 2026-09-27 Owner：识别期间进入「识别中」态，确认按钮禁用（防呆）
+            lastGuess = null;
+            manualPicked = false;
+            updateConfirmGate();
             try {
                 const fd = new FormData();
                 fd.append("file", file);
@@ -766,6 +832,9 @@
                     box.textContent = "图像类型识别不可用："
                         + (d.message || body.message || `HTTP ${resp.status}`)
                         + "（请在上方手动选择检测模式后确认路径）";
+                    // 2026-09-27：标记「识别已结束但无可用结果」，
+                    //   使门禁显示「请先选择检测模式」而不是「识别中…」
+                    lastGuess = { domain: "", confidence: 0, source: "manual", kernel: "" };
                     showDomainConfirmation("手动选择的图像域", "不可用");
                     return;
                 }
@@ -785,6 +854,7 @@
                     kernelSelect.dataset.autoSet = "1";
                     kernelSelect.value = d.kernel;
                     updateKernelHint();
+                    updateConfirmGate();   // 2026-09-27：自动选好后刷新门禁（否则会停在「请先选择检测模式」）
                 }
                 const pct = Math.round((d.confidence || 0) * 100);
                 box.innerHTML = "";
