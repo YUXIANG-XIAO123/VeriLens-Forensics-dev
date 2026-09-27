@@ -37,7 +37,30 @@ import urllib.request
 import websocket  # websocket-client
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PY = os.environ.get("FE_PY", sys.executable)                       # 服务用解释器（需含 torch）
+
+
+def _pick_service_python() -> str:
+    """挑一个**能 import torch** 的解释器来起服务。
+
+    2026-09-27 修复：此前用 `sys.executable` 兜底，若本脚本本身是用「没有 torch 的解释器」
+    （例如系统的默认 python）启动的，服务里所有深度内核都会不可用 ——
+    表现为预热分析 1s 返回 0.0、域识别失败、确认门禁永不解除。
+    """
+    cands = [os.environ.get("FE_PY"), sys.executable,
+             r"F:\_verilens_repro\venv312\Scripts\python.exe"]
+    for c in cands:
+        if not c or not os.path.isfile(c):
+            continue
+        try:
+            r = subprocess.run([c, "-c", "import torch"], capture_output=True, timeout=120)
+            if r.returncode == 0:
+                return c
+        except Exception:
+            continue
+    return os.environ.get("FE_PY") or sys.executable
+
+
+PY = _pick_service_python()
 EDGE = os.environ.get("FE_EDGE", r"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 PORT = int(os.environ.get("FE_PORT", 5131))
 CDP_PORT = int(os.environ.get("FE_CDP_PORT", 9355))
