@@ -37,7 +37,30 @@ import urllib.request
 import websocket  # websocket-client
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PY = os.environ.get("FE_PY", sys.executable)                       # 服务用解释器（需含 torch）
+
+
+def _pick_service_python() -> str:
+    """挑一个**能 import torch** 的解释器来起服务。
+
+    2026-09-27 修复：此前用 `sys.executable` 兜底，若本脚本本身是用「没有 torch 的解释器」
+    （例如系统的默认 python）启动的，服务里所有深度内核都会不可用 ——
+    表现为预热分析 1s 返回 0.0、域识别失败、确认门禁永不解除。
+    """
+    cands = [os.environ.get("FE_PY"), sys.executable,
+             r"F:\_verilens_repro\venv312\Scripts\python.exe"]
+    for c in cands:
+        if not c or not os.path.isfile(c):
+            continue
+        try:
+            r = subprocess.run([c, "-c", "import torch"], capture_output=True, timeout=120)
+            if r.returncode == 0:
+                return c
+        except Exception:
+            continue
+    return os.environ.get("FE_PY") or sys.executable
+
+
+PY = _pick_service_python()
 EDGE = os.environ.get("FE_EDGE", r"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 PORT = int(os.environ.get("FE_PORT", 5131))
 CDP_PORT = int(os.environ.get("FE_CDP_PORT", 9355))
@@ -91,15 +114,37 @@ def PL(*a):
     LOG.write(s + "\n")
 
 
+def _port_in_use(port: int) -> bool:
+    """端口是否已被占用（用于阻止"连到残留旧服务"造成的静默误判）。"""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1.0)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def main() -> int:
     if not os.path.isfile(IMG):
         PL("样本图不存在：", IMG, "→ 请用 FE_IMG 指定")
         return 1
+    # 2026-09-27：端口占用前置检查。
+    #   若上一次运行残留的服务还在监听，本脚本的「服务就绪」探测会连到**旧服务**，
+    #   而旧服务可能是用「没有 torch 的解释器」起的 → 内核不可用 → 结论全是误判。
+    if _port_in_use(PORT):
+        PL("✗ 端口 %d 已被占用 —— 很可能是上一次运行残留的服务进程。" % PORT)
+        PL("  直接继续会连到旧服务，导致「深度内核不可用 / 分数 0.0」等误判。")
+        PL("  请先结束残留进程，或用 FE_PORT 换一个端口重跑。")
+        return 1
     env = dict(os.environ, VERILENS_HOST="127.0.0.1", VERILENS_PORT=str(PORT))
+    PL("服务解释器:", PY)
     srv = subprocess.Popen([PY, "-m", "app.app"], cwd=PROJECT_ROOT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     edge = None
     try:
+        time.sleep(2)
+        if srv.poll() is not None:
+            PL("✗ 服务进程已退出（返回码 %s）—— 多半是端口/环境问题" % srv.returncode)
+            return 1
         for _ in range(30):
             time.sleep(2)
             try:
