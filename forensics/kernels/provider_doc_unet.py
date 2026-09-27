@@ -139,7 +139,7 @@ class DocUNet(KernelAdapter):
     provider = "doc_unet"
     maturity = "experimental"   # 2026-09-19 声明
     domain = "doc"
-    label = "文档域适配内核（自研 UNet）"
+    label = "文档 / 票据（手机拍摄）· 自研内核（实验性）"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
     scope_note = "适用：手机拍摄的文档/收据；UI 截图未验证且实测不适用"
 

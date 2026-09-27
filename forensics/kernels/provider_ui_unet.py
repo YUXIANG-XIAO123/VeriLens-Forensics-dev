@@ -184,7 +184,7 @@ class UIUnet(KernelAdapter):
     provider = "ui_unet"
     maturity = "stable"   # 2026-09-19 声明
     domain = "ui"
-    label = "UI 截图域内核（自研 UNet）"
+    label = "手机截图（转账 / 订单 / 账单）· 自研内核"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
     scope_note = "适用：手机截图；拍摄件/扫描件/自然照片请用其他内核"
 

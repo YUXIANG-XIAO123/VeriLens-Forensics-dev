@@ -60,7 +60,7 @@ def test_profile_kernel_registered_and_listed():
     assert k is not None and k.provider == "daily_image"
     listed = {p["provider"]: p for p in list_providers()}
     assert "daily_image" in listed
-    assert "日常图片检测" in listed["daily_image"]["label"]
+    assert "能力包" in listed["daily_image"]["label"]   # 2026-09-27：label 改为「适用优先」文案
 
 
 def test_default_provider_unaffected_by_profile(monkeypatch):

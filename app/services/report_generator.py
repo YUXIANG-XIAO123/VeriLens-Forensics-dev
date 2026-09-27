@@ -83,16 +83,36 @@ def _normalize(analysis: dict) -> tuple[dict, dict, dict, dict]:
     return final, image, deep, traditional
 
 
+# 内核名兜底文案（仅在取不到内核自述 label 时使用）
+# 2026-09-27 Owner：文书里的内核名改为**以内核自述为准**（单一数据源，避免与 provider.label 漂移；
+#   此前这里硬编码一份副本，改 provider 文案时会漏改）。
+_DEEP_NAME_FALLBACK = {
+    "open_vmunet": "自然照片（实拍图）· 开源深度内核",
+    "doc_unet": "文档 / 票据（手机拍摄）· 自研内核（实验性）",
+    "ui_unet": "手机截图（转账 / 订单 / 账单）· 自研内核",
+    "teacher_dfstunet": "研究内核（未启用）· 自研",
+}
+
+
+def _kernel_label(provider: str | None) -> str | None:
+    """取内核自述 label（provider.label）；取不到返回 None。"""
+    if not provider:
+        return None
+    try:
+        from forensics.kernels import get_provider
+
+        cls = get_provider(provider)
+        lab = getattr(cls, "label", None) if cls is not None else None
+        return lab or None
+    except Exception:
+        return None
+
+
 def _engine_rows(deep: dict, traditional: dict) -> list[list[str]]:
     rows = []
     provider = deep.get("provider") if isinstance(deep, dict) else None
-    deep_names = {
-        "open_vmunet": "开源深度内核（VM-UNetV2）",
-        "doc_unet": "文档域内核",
-        "ui_unet": "UI 截图域内核",
-        "teacher_dfstunet": "研究内核",
-    }
-    deep_label = f"深度（{deep_names.get(provider, provider) + '：' + provider if provider else '未执行'}）"
+    deep_names = _DEEP_NAME_FALLBACK
+    deep_label = f"深度（{(_kernel_label(provider) or deep_names.get(provider, provider)) + '：' + provider if provider else '未执行'}）"
     for label, res in ((deep_label, deep), ("传统（ELA/噪声/ghost/边缘）", traditional)):
         if not isinstance(res, dict) or not res:
             rows.append([label, "未执行", "—", "—"])
