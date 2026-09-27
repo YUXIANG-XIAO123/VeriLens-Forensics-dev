@@ -114,15 +114,37 @@ def PL(*a):
     LOG.write(s + "\n")
 
 
+def _port_in_use(port: int) -> bool:
+    """端口是否已被占用（用于阻止"连到残留旧服务"造成的静默误判）。"""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1.0)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def main() -> int:
     if not os.path.isfile(IMG):
         PL("样本图不存在：", IMG, "→ 请用 FE_IMG 指定")
         return 1
+    # 2026-09-27：端口占用前置检查。
+    #   若上一次运行残留的服务还在监听，本脚本的「服务就绪」探测会连到**旧服务**，
+    #   而旧服务可能是用「没有 torch 的解释器」起的 → 内核不可用 → 结论全是误判。
+    if _port_in_use(PORT):
+        PL("✗ 端口 %d 已被占用 —— 很可能是上一次运行残留的服务进程。" % PORT)
+        PL("  直接继续会连到旧服务，导致「深度内核不可用 / 分数 0.0」等误判。")
+        PL("  请先结束残留进程，或用 FE_PORT 换一个端口重跑。")
+        return 1
     env = dict(os.environ, VERILENS_HOST="127.0.0.1", VERILENS_PORT=str(PORT))
+    PL("服务解释器:", PY)
     srv = subprocess.Popen([PY, "-m", "app.app"], cwd=PROJECT_ROOT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     edge = None
     try:
+        time.sleep(2)
+        if srv.poll() is not None:
+            PL("✗ 服务进程已退出（返回码 %s）—— 多半是端口/环境问题" % srv.returncode)
+            return 1
         for _ in range(30):
             time.sleep(2)
             try:
