@@ -487,9 +487,12 @@
             <!-- 2026-09-19 Owner：结果解释状态条。
                  mismatched → 红条置顶（仍显示原始分数与档位，不隐藏数字）
                  uncertain / experimental → 橙条，放在档位下方 -->
-            <div class="interp-bar" id="rInterpTop"></div>
+            <!-- 2026-09-27 Owner：容器【不带】 .interp-bar 类 ——
+                 该类 CSS 为 display:none（靠子元素 .show 显示），父容器带它会把提示条整体隐藏，
+                 此前结果是「提示已渲染但永远看不见」。 -->
+            <div id="rInterpTop"></div>
             <div class="conclusion" id="rConclusion">—</div>
-            <div class="interp-bar" id="rInterpBottom"></div>
+            <div id="rInterpBottom"></div>
             <div class="row"><span class="label">文件名：</span><span class="value" id="rFilename">-</span></div>
             <div class="row"><span class="label">案例：</span><span class="value" id="rCase">-</span></div>
             <div class="row"><span class="label">SHA256：</span><span class="value" id="rSha256">-</span></div>
@@ -911,8 +914,8 @@
             // 2026-09-19 Owner：渲染解释状态条
             const ipTop = document.getElementById("rInterpTop");
             const ipBot = document.getElementById("rInterpBottom");
-            ipTop.className = "interp-bar"; ipTop.innerHTML = "";
-            ipBot.className = "interp-bar"; ipBot.innerHTML = "";
+            ipTop.className = ""; ipTop.innerHTML = "";
+            ipBot.className = ""; ipBot.innerHTML = "";
             const ip = data.interpretation;
             if (ip && ip.status && ip.status !== "normal") {
                 const el = document.createElement("div");
