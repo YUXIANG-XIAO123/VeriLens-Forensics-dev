@@ -512,8 +512,14 @@
         document.getElementById("mode").textContent = MODE_TEXT[f.mode] || f.mode || "—";
         document.getElementById("source").textContent = SRC_TEXT[f.source] || f.source || "—";
         const t = f.type || {};
-        document.getElementById("typeText").textContent =
-            `整图最可疑类型：${t.type || "unknown"}` + (t.sources && t.sources.length ? `（来源：${t.sources.join("、")}）` : "");
+        const TYPE_CN_ROW = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
+                              insertion: "插入", replacement: "替换", recompress: "重压缩" };
+        const tName = (t.type && t.type !== "unknown") ? (TYPE_CN_ROW[t.type] || t.type) : null;
+        const tConf = (typeof t.confidence === "number") ? `，置信度 ${(t.confidence * 100).toFixed(0)}%` : "";
+        const tSrc = (t.sources && t.sources.length) ? `（来源：${t.sources.join("、")}）` : "";
+        document.getElementById("typeText").textContent = tName
+            ? `整图最可疑类型：${tName}${tConf}${tSrc}`
+            : `无法判定类型${tSrc}`;
 
         // 2026-09-19 Owner：报告页同样展示解释状态（原始分数与档位不变）
         (function renderInterp() {
@@ -544,11 +550,17 @@
             const box = document.getElementById("typeHintBlock");
             if (!box) return;
             const t = (f.type && f.type.type) || "unknown";
+            const TYPE_CN = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
+                              insertion: "插入", replacement: "替换", recompress: "重压缩" };
             if (t === "unknown") {
-                box.innerHTML = '<div class="pending-block">type_hint = unknown ｜ 暂缺 / 待定：'
-                    + '篡改手法归因通道尚未接入，当前无法回答「怎么改的」。</div>';
+                box.innerHTML = '<div class="pending-block">暂缺 / 待定：本次未输出篡改手法。'
+                    + '类型判别仅在总分超过门槛且该类型通过逐类门槛时输出；'
+                    + '未达标、模型未就绪或域不匹配时如实留空，不编造。</div>';
             } else {
-                box.innerHTML = '<div class="conclusion">最可疑篡改手法：' + t + '</div>';
+                const _c = (typeof f.type.confidence === "number")
+                    ? `，置信度 ${(f.type.confidence * 100).toFixed(0)}%` : "";
+                box.innerHTML = '<div class="conclusion">最可疑篡改手法：'
+                    + (TYPE_CN[t] || t) + _c + '</div>';
             }
         })();
 

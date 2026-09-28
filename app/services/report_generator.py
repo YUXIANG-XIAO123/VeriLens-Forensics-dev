@@ -205,10 +205,21 @@ def build_report_payload(analysis: dict, image: dict | None = None,
             maturity = "已验证" if interpretation["kernel_maturity"] == "stable" else "实验性"
             verdict_fields.append(["内核成熟度", maturity])
 
+    _TYPE_CN = {
+        "copy_move": "同图复制", "splice": "拼接", "inpaint": "修补填充",
+        "insertion": "插入", "replacement": "替换", "recompress": "重压缩",
+    }
     type_seg = final.get("type") if isinstance(final.get("type"), dict) else {}
-    type_text = f"整图最可疑类型：{type_seg.get('type') or 'unknown'}"
-    if type_seg.get("sources"):
-        type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+    type_name = _TYPE_CN.get(str(type_seg.get("type")))
+    if type_name:
+        _conf = type_seg.get("confidence")
+        type_text = f"整图最可疑类型：{type_name}"
+        if isinstance(_conf, (int, float)):
+            type_text += f"，置信度 {_conf * 100:.0f}%"
+        if type_seg.get("sources"):
+            type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+    else:
+        type_text = "无法判定类型（未达类型输出门槛，或该类型未通过逐类门槛）"
 
     notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"]
     if str(final.get("source")) == "fallback":
