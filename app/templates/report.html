@@ -192,6 +192,10 @@
             .topbar .sid { overflow-wrap: anywhere; }
             .actions { flex-wrap: wrap; }
             .evidence-heading { align-items: flex-start; flex-direction: column; }
+            /* Issue #117：手机端流程条改为换行布局 —— 此前依赖 overflow-x 横向滚动，
+               390px 下第 4/5 步被裁（体检脚本报 .flow-step right=468）；换行后五步完整可见。 */
+            .flowbar { flex-wrap: wrap; }
+            .flowbar .flow-line { min-width: 14px; }
         }
 </style>
 </head>

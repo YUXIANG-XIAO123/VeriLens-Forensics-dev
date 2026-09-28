@@ -64,6 +64,8 @@
         .rechoose {
             margin-top: 8px; font-size: 12px; color: #409eff; cursor: pointer;
             background: none; border: none; text-decoration: underline;
+            /* Issue #117：触控目标 ≥32px（体检脚本口径 button 宽或高 <32 记小目标） */
+            min-height: 32px; display: inline-flex; align-items: center;
         }
         .drop-hint.hide { display: none; }
 
@@ -121,6 +123,8 @@
         .guess-retry {
             margin-left: 8px;
             padding: 1px 8px;
+            /* Issue #117：触控目标 ≥32px（「重新识别」原高约 21px） */
+            min-height: 32px; display: inline-flex; align-items: center;
             background: transparent;
             border: 1px solid #b7cfe8;
             border-radius: 3px;
@@ -377,7 +381,9 @@
             .brandbar, .page-intro { align-items: flex-start; flex-direction: column; }
             .system-meta { text-align: left; }
             h1 { font-size: 25px; }
-            .stepper { overflow-x: auto; }
+            /* Issue #117：手机端步骤条改为换行布局 —— 此前 overflow-x:auto 依赖横向滚动，
+               390px 下第 4/5 步被裁（体检脚本报 .step* 越界）；换行后五步全部完整可见。 */
+            .stepper { flex-wrap: wrap; }
             .step-line { min-width: 14px; }
         }
     </style>
