@@ -20,11 +20,14 @@ forensics/config_local.py
 uploads/
 outputs/
 
-# data/ 下全部不入库（含隐私的真实图片）
+# data/ 下图像一律不入库（含隐私的真实图片与第三方数据集）
 #   data/negative/  : 自然图像负样本，仅本地留存，不得提交
+#   data/manifest/  : 数据清单与固定测试集定义（仅来源与校验值，无图像），入库
 #   tests/fixtures/ : 入库的测试素材（样本 + manifest），不受本规则影响
 data/*
 !data/.gitkeep
+!data/manifest/
+!data/manifest/**
 
 # 本地分发与临时产物（不入库）
 *.zip

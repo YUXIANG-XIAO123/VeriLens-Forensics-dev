@@ -1,0 +1,85 @@
+{
+  "schema": "verilens-data-manifest/1",
+  "note": "本清单只记录来源、结构与校验值，不含任何图像内容。",
+  "datasets": {
+    "STFD": {
+      "full_name": "STFD (Screenshot Text Forgery Dataset)",
+      "paper": "Yu et al., Learning to Locate the Text Forgery in Smartphone Screenshots, ICASSP 2023",
+      "download_url": "https://huggingface.co/datasets/Zegkim/STFD",
+      "project_page": "https://github.com/ZeqinYu/STFL-Net",
+      "contact": "kimjyu@foxmail.com",
+      "license_note": "学术研究用途。数据集 Readme 明确请求不要再分发其中图像，因此本仓库只入库清单与校验值，不包含任何图像。",
+      "archive": "STFD_ICASSP2023.zip",
+      "archive_sha256": "6159a6611caaf71f40acf181b404af5a5dd0547f3d2d8d819bb640e3fb5de18c",
+      "structure": "{类别}/tamper/*.png 与 {类别}/masks/*.png，同名一一对应",
+      "local_path": "data/STFD",
+      "present_locally": true,
+      "file_count": 7867,
+      "tracked_in_repo": false,
+      "categories": {
+        "1_Copy-move": {
+          "tamper": 758,
+          "masks": 758,
+          "paired": true
+        },
+        "2_Splicing": {
+          "tamper": 830,
+          "masks": 830,
+          "paired": true
+        },
+        "3_Removal": {
+          "tamper": 1016,
+          "masks": 1016,
+          "paired": true
+        },
+        "4_Insertion": {
+          "tamper": 701,
+          "masks": 701,
+          "paired": true
+        },
+        "5_Replacement": {
+          "tamper": 627,
+          "masks": 627,
+          "paired": true
+        }
+      },
+      "tampered_total": 3932
+    },
+    "AutoSplice": {
+      "full_name": "AutoSplice: A Text-prompt Manipulated Image Dataset for Media Forensics",
+      "paper": "Jia et al., CVPR 2023 Workshop on Media Forensics",
+      "download_url": "https://openaccess.thecvf.com/content/CVPR2023W/WMF/papers/Jia_AutoSplice_A_Text-Prompt_Manipulated_Image_Dataset_for_Media_Forensics_CVPRW_2023_paper.pdf",
+      "contact": "autosplice.dataset@gmail.com",
+      "license_note": "仅限学术研究，教育机构可非商业使用；不随仓库分发图像。",
+      "structure": "Authentic/ 与 Forged_JPEG100|90|75/ 及 Mask/、Caption/",
+      "local_path": "data/AutoSplice",
+      "present_locally": true,
+      "file_count": 16559,
+      "tracked_in_repo": false
+    },
+    "Columbia": {
+      "full_name": "Columbia DVMM authentic / spliced image dataset (4cam)",
+      "paper": "Hsu & Chang, Detecting Image Splicing Using Geometry Invariants And Camera Characteristics Consistency, ICME 2006",
+      "download_url": "http://www.ee.columbia.edu/dvmm/trustfoto/",
+      "contact": "yfhsu@ee.columbia.edu, sfchang@ee.columbia.edu",
+      "license_note": "Readme 未附许可条款，仅要求引用 ICME 2006 论文；不随仓库分发图像。",
+      "structure": "4cam_auth/ 与 4cam_splc/ 及 edgemask 目录",
+      "local_path": "data/Columbia",
+      "present_locally": true,
+      "file_count": 1643,
+      "tracked_in_repo": false
+    },
+    "GRIP_CMFD": {
+      "full_name": "GRIP CMFD database (copy-move forgery detection)",
+      "paper": "Image Processing Research Group, University Federico II of Naples",
+      "download_url": "http://www.grip.unina.it/",
+      "contact": "-",
+      "license_note": "仅限信息与非营利目的，许可声明未授权其他任何用途；不随仓库分发图像。",
+      "structure": "forged_images/ 与 TP_*_gt.png 掩膜",
+      "local_path": "data/GRIP_CMFD",
+      "present_locally": true,
+      "file_count": 487,
+      "tracked_in_repo": false
+    }
+  }
+}
