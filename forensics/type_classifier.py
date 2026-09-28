@@ -2,7 +2,7 @@
 
 设计边界（对齐设计稿 2026-09-28）：
 - 只输出整图级类型，不做区域级类型标注。
-- 两道闸门：总分门槛（final > 25）+ 逐类门槛（跑分达标的类才开放）。
+- 两道闸门：内核分门槛（所属内核自身的分数 > 25）+ 逐类门槛（跑分达标的类才开放）。
 - 模型缺失、依赖缺失、特征异常一律降级为 unknown，绝不抛异常。
 - 运行时不依赖 scikit-learn：模型以 JSON 系数形式加载，推理用 numpy。
 """
@@ -17,17 +17,40 @@ import numpy as np
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL_PATH = _PROJECT_ROOT / "weights" / "type_clf.json"
 
-# 总分门槛：融合 final 必须大于该值（即进入「中」档及以上）才输出类型。
-# 依据：产品说明书 4.3 档位表（<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重）。
+# 内核分门槛：类型判别在所属内核内部执行，用的是**该内核自己的分数**，
+# 而不是融合后的 final。理由：类型特征来自该内核产出的掩膜/概率图，
+# 内核未检出（分数为 0）时不存在可供判别的证据；融合分可能由另一通道的
+# 传统线索抬高，不应据此解锁类型结论。
 TYPE_SCORE_FLOOR = 25
 
-# 逐类开放清单：仅固定测试集上精度 >= 0.80 且支持样本 >= 20 的类才列入。
-# 依据：docs/Q3类型判别_跑分表_20260928.md（120 张固定测试集，每组 24 张）
-#   inpaint     precision 0.960 → 开放
-#   insertion   precision 0.913 → 开放
-#   splice 0.750 / replacement 0.710 / copy_move 0.667 → 未达标，运行时输出 unknown
-# 未列入的类在运行时返回 unknown；放宽清单须先有新的跑分表支撑。
-OPEN_TYPES = ("inpaint", "insertion")
+# 概率图二值化阈值（2026-09-28）：类型特征取自内核的逐像素概率图，
+# 按此阈值转成二值掩膜后再提特征；未提供概率图时退回调用方传入的掩膜。
+PROB_THRESH = 0.5
+
+# 逐类开放清单：仅当某类在**线上条件**评测中精度 >= 0.80 且支持样本 >= 20 时列入。
+#
+# 2026-09-28 线上条件实测（内核预测概率图，STFD 全量 3932 张，检出 630 张，
+# 按文件名 SHA1 取模 30% 划分为 436 训练 / 194 测试）：
+#   copy_move    precision 0.300  support 37
+#   inpaint      precision 0.219  support 46
+#   insertion    precision 0.161  support 37
+#   replacement  precision 0.160  support 31
+#   splice       precision 0.161  support 43
+#   整体准确率 0.206（五类随机基线为 0.20）
+# 结论：全部未达标，故当前不开放任何类型，运行时一律返回 unknown。
+#
+# 重要背景：同一套特征在 **STFD 官方标注掩膜**上可达 0.80 准确率，但换成内核预测
+# 产物后掉到随机水平。原因是这十六个特征以掩膜几何为主，而 STFD 的五类差异在于
+# "文字被如何改动"（复制/拼接/删除/插入/替换），需要内容层面的证据（字形、字体、
+# 行结构），几何统计无法承载。产物粒度不是瓶颈：预测概率图有 21 至 80 个连通域，
+# 空间细节充分。
+#
+# 因此本模块的价值在于"接线完整、口径诚实"：判别链路、两道闸门、置信度透传与前端
+# 展示均已就绪，一旦有可用的判别器（内容特征或小模型）通过上述门槛，改这一行即可
+# 生效，无需改动其他代码。
+#
+# 未列入的类在运行时返回 unknown；放宽清单必须先有新的线上条件跑分表支撑。
+OPEN_TYPES: tuple[str, ...] = ()
 
 FEATURE_NAMES = (
     "n_components",        # 连通域个数
@@ -217,20 +240,29 @@ def _softmax(z: np.ndarray) -> np.ndarray:
 
 
 def classify(mask: np.ndarray, image: np.ndarray, score: float | None,
-             model: dict | None = None) -> dict:
+             model: dict | None = None, prob: np.ndarray | None = None) -> dict:
     """判别整图最可疑类型。
 
     返回 {"type": str, "confidence": float | None, "reason": str}，
     任一道闸门不通过时返回 type="unknown"，且绝不抛异常。
+
+    prob（2026-09-28 新增）：所属内核的逐像素概率图（float 0-1，与原图同尺寸）。
+      提供时按 PROB_THRESH 二值化后再提特征。块级掩膜最多只有十几个矩形块，
+      形状类特征接近为零，实测会导致线上判别塌向单一类别，故优先用概率图。
     """
     try:
         if score is None or float(score) <= TYPE_SCORE_FLOOR:
             return {"type": "unknown", "confidence": None,
-                    "reason": f"总分未达类型输出门槛（需 > {TYPE_SCORE_FLOOR}）"}
+                    "reason": f"内核分未达类型输出门槛（需 > {TYPE_SCORE_FLOOR}）"}
         mdl = model if model is not None else load_model()
         if mdl is None:
             return {"type": "unknown", "confidence": None, "reason": "类型模型未就绪"}
-        x = extract_features(mask, image)
+        feats_src = mask
+        if prob is not None:
+            arr = np.asarray(prob, dtype=np.float32)
+            if arr.ndim == 2 and arr.shape[:2] == np.asarray(image).shape[:2]:
+                feats_src = (arr >= PROB_THRESH).astype(np.uint8) * 255
+        x = extract_features(feats_src, image)
         z0 = (x - np.asarray(mdl["mean"], dtype=np.float64)) / np.asarray(mdl["scale"], dtype=np.float64)
         logits = z0 @ np.asarray(mdl["coef"], dtype=np.float64).T + np.asarray(mdl["intercept"], dtype=np.float64)
         probs = _softmax(logits)
@@ -238,6 +270,9 @@ def classify(mask: np.ndarray, image: np.ndarray, score: float | None,
         label = str(mdl["classes"][idx])
         conf = float(probs[idx])
         if label not in OPEN_TYPES:
+            if not OPEN_TYPES:
+                return {"type": "unknown", "confidence": None,
+                        "reason": f"当前无类型通过逐类门槛，不对外输出（判别结果 {label}）"}
             return {"type": "unknown", "confidence": None,
                     "reason": f"该类未通过逐类门槛，不对外输出（{label}）"}
         return {"type": label, "confidence": round(conf, 4),

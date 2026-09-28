@@ -554,7 +554,7 @@
                               insertion: "插入", replacement: "替换", recompress: "重压缩" };
             if (t === "unknown") {
                 box.innerHTML = '<div class="pending-block">暂缺 / 待定：本次未输出篡改手法。'
-                    + '类型判别仅在总分超过门槛且该类型通过逐类门槛时输出；'
+                    + '类型判别仅在所属内核的分数超过门槛且该类型通过逐类门槛时输出；'
                     + '未达标、模型未就绪或域不匹配时如实留空，不编造。</div>';
             } else {
                 const _c = (typeof f.type.confidence === "number")

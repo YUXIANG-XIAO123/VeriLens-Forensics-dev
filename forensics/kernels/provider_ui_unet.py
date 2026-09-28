@@ -236,7 +236,9 @@ class UIUnet(KernelAdapter):
             passed = bool(hit.sum() >= K_CONNECT and conn >= K_CONNECT)
             score = float(tails[hit].max()) * 100 if passed else 0.0
 
-            # 产物：掩码只保留"过线块"的并集（近似定位）
+            stem = Path(image_path).stem
+
+            # 产物一：块级掩码（"过线块"的并集）。保持既有口径不变，供 Q2 展示沿用。
             mask = np.zeros((h, w), np.uint8)
             for (b, g), hh in zip(tg, hit):
                 if hh:
@@ -244,12 +246,33 @@ class UIUnet(KernelAdapter):
                     mask[y0:y1, x0:x1] = 255
             out_dir = _PROJECT_ROOT / "outputs" / "masks"
             out_dir.mkdir(parents=True, exist_ok=True)
-            stem = Path(image_path).stem
             mp = out_dir / f"{stem}_uiunet_mask.png"
             _save_u8(mask, mp)
 
-            # Q3（2026-09-28）：类型判别挂在总分闸门之后；未达门槛或模型缺失一律 unknown
-            type_result = classify_type(mask, rgb, score=score)
+            # 产物二：逐像素概率图（2026-09-28 新增）。
+            #   模型对每块输出 256x256 的逐像素概率，此前只取 0.99 分位数做检测、
+            #   把空间细节整块丢弃，下发掩膜最多只有 16 个矩形、形状特征接近为零，
+            #   Q3 类型判别因此无论怎么训练都会塌向单一类。
+            #   这里把各块概率图缩放回原块尺寸并做重叠平均，得到与原图对齐的细粒度概率图。
+            #   检测判定（hit / passed / score）完全不变，仅新增产物。
+            probs = q.reshape(len(tg), INPUT_SIZE, INPUT_SIZE).cpu().numpy()
+            acc = np.zeros((h, w), np.float32)
+            cnt = np.zeros((h, w), np.float32)
+            for (b, _), pm in zip(tg, probs):
+                x0, y0, x1, y1 = b
+                acc[y0:y1, x0:x1] += cv2.resize(pm, (x1 - x0, y1 - y0),
+                                                interpolation=cv2.INTER_LINEAR)
+                cnt[y0:y1, x0:x1] += 1.0
+            prob_map = acc / np.maximum(cnt, 1.0)
+
+            hm_dir = _PROJECT_ROOT / "outputs" / "heatmaps"
+            hm_dir.mkdir(parents=True, exist_ok=True)
+            hp = hm_dir / f"{stem}_uiunet_heat.png"
+            _save_u8((np.clip(prob_map, 0.0, 1.0) * 255.0).astype(np.uint8), hp)
+
+            # Q3（2026-09-28）：类型判别挂在内核分闸门之后；未达门槛或模型缺失一律 unknown。
+            #   特征取自逐像素概率图（阈值 0.5 二值化），不再用块级掩码。
+            type_result = classify_type(mask, rgb, score=score, prob=prob_map)
 
             return {
                 "provider": self.provider,
@@ -257,7 +280,7 @@ class UIUnet(KernelAdapter):
                 "message": "UI 截图域内核分析完成（自研 UNet，训练域：手机屏幕截图）",
                 "score": round(score, 1),
                 "mask_path": str(mp),
-                "heatmap_path": None,
+                "heatmap_path": str(hp),
                 "overlay_path": None,
                 "type_hint": type_result["type"],
                 "type_confidence": type_result["confidence"],
