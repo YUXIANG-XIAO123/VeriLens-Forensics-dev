@@ -44,3 +44,47 @@ def test_two_similar_blocks_score_higher_shape_similarity_than_one():
     s1 = extract_features(one, _img())[FEATURE_NAMES.index("shape_sim_max")]
     s2 = extract_features(two, _img())[FEATURE_NAMES.index("shape_sim_max")]
     assert s2 >= s1
+
+
+# --------------------------------------------------------- 闸门与降级（Q3）
+from forensics.type_classifier import OPEN_TYPES, TYPE_SCORE_FLOOR, classify  # noqa: E402
+
+
+def _model_stub(label="splice", n=len(FEATURE_NAMES)):
+    """构造一个把权重全压在 label 上的最小可用模型。"""
+    classes = ["copy_move", "splice", "inpaint", "insertion", "replacement"]
+    coef = np.zeros((len(classes), n))
+    coef[classes.index(label), 0] = 5.0
+    return {"features": list(FEATURE_NAMES), "mean": [0.0] * n, "scale": [1.0] * n,
+            "coef": coef.tolist(), "intercept": [0.0] * len(classes), "classes": classes}
+
+
+def test_score_gate_blocks_low_score():
+    out = classify(_mask_rect(), _img(), score=TYPE_SCORE_FLOOR, model=_model_stub())
+    assert out["type"] == "unknown"
+    assert "门槛" in out["reason"]
+
+
+def test_score_above_floor_outputs_type():
+    out = classify(_mask_rect(), _img(), score=TYPE_SCORE_FLOOR + 1, model=_model_stub("splice"))
+    assert out["type"] == "splice"
+    assert 0.0 < out["confidence"] <= 1.0
+
+
+def test_missing_model_degrades_to_unknown():
+    out = classify(_mask_rect(), _img(), score=90.0, model=None)
+    # 本机若无 weights/type_clf.json，应降级为 unknown 而不是抛异常
+    assert out["type"] in ("unknown",) + OPEN_TYPES
+
+
+def test_closed_class_degrades_to_unknown(monkeypatch):
+    import forensics.type_classifier as tc
+    monkeypatch.setattr(tc, "OPEN_TYPES", ("copy_move",))
+    out = tc.classify(_mask_rect(), _img(), score=90.0, model=_model_stub("splice"))
+    assert out["type"] == "unknown"
+    assert "逐类门槛" in out["reason"]
+
+
+def test_none_score_degrades_to_unknown():
+    out = classify(_mask_rect(), _img(), score=None, model=_model_stub())
+    assert out["type"] == "unknown"
