@@ -66,8 +66,9 @@ def test_score_gate_blocks_low_score():
 
 
 def test_score_above_floor_outputs_type():
-    out = classify(_mask_rect(), _img(), score=TYPE_SCORE_FLOOR + 1, model=_model_stub("splice"))
-    assert out["type"] == "splice"
+    label = OPEN_TYPES[0]
+    out = classify(_mask_rect(), _img(), score=TYPE_SCORE_FLOOR + 1, model=_model_stub(label))
+    assert out["type"] == label
     assert 0.0 < out["confidence"] <= 1.0
 
 

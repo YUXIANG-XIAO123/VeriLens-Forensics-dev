@@ -21,9 +21,13 @@ DEFAULT_MODEL_PATH = _PROJECT_ROOT / "weights" / "type_clf.json"
 # 依据：产品说明书 4.3 档位表（<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重）。
 TYPE_SCORE_FLOOR = 25
 
-# 逐类开放清单：仅测试集上精度 >= 0.80 且支持样本 >= 20 的类才列入。
-# 训练后按跑分表结果更新；未列入的类运行时输出 unknown。
-OPEN_TYPES = ("copy_move", "splice", "inpaint", "insertion", "replacement")
+# 逐类开放清单：仅固定测试集上精度 >= 0.80 且支持样本 >= 20 的类才列入。
+# 依据：docs/Q3类型判别_跑分表_20260928.md（120 张固定测试集，每组 24 张）
+#   inpaint     precision 0.960 → 开放
+#   insertion   precision 0.913 → 开放
+#   splice 0.750 / replacement 0.710 / copy_move 0.667 → 未达标，运行时输出 unknown
+# 未列入的类在运行时返回 unknown；放宽清单须先有新的跑分表支撑。
+OPEN_TYPES = ("inpaint", "insertion")
 
 FEATURE_NAMES = (
     "n_components",        # 连通域个数
