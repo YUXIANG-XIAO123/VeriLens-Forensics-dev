@@ -295,3 +295,27 @@ def test_type_segment_accepts_insertion_and_replacement():
     assert out["type"]["type"] == "insertion"
     out2 = fuse(_kernel(score=80.0, type_hint="replacement"), _trad(score=10.0))
     assert out2["type"]["type"] == "replacement"
+
+
+def test_type_confidence_passthrough_from_kernel():
+    """Q3：内核给的 type_confidence 应透传到 type 段。"""
+    k = _kernel(score=80.0, type_hint="splice")
+    k["type_confidence"] = 0.83
+    out = fuse(k, _trad(score=10.0))
+    assert out["type"]["confidence"] == 0.83
+
+
+def test_type_confidence_none_when_absent():
+    """Q3：内核未给置信度时为 None，不得编造。"""
+    out = fuse(_kernel(score=80.0, type_hint="splice"), _trad(score=10.0))
+    assert out["type"]["confidence"] is None
+
+
+def test_type_confidence_takes_max_when_both_agree():
+    """Q3：两路类型一致时取较大置信度。"""
+    k = _kernel(score=80.0, type_hint="splice")
+    k["type_confidence"] = 0.61
+    t = _trad(score=10.0, type_hint="splice")
+    t["type_confidence"] = 0.74
+    out = fuse(k, t)
+    assert out["type"]["confidence"] == 0.74
