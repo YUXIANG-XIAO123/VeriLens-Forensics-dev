@@ -97,3 +97,23 @@ def test_index_restores_auto_kernel_after_list_load():
     src = _read("index.html")
     assert "kernel: d.kernel" in src                      # 推测结果里记住推荐内核
     assert "lastGuess.confidence >= 0.85 && lastGuess.kernel" in src   # 清单加载后补切
+
+
+# ------------------------------------------------------------------ Issue #117（前端体检整改）
+def test_issue117_step_bars_wrap_not_scroll():
+    """手机端步骤条/流程条必须换行完整可见，不得依赖 overflow-x 横向滚动。
+
+    此前 390px 下第 4/5 步被裁（fe_audit 报 .step* / .flow-step 越界）。
+    """
+    idx = _read("index.html")
+    assert ".stepper { flex-wrap: wrap; }" in idx
+    assert ".stepper { overflow-x: auto; }" not in idx
+    rep = _read("report.html")
+    assert ".flowbar { flex-wrap: wrap; }" in rep
+
+
+def test_issue117_small_touch_targets_at_least_32px():
+    """小触控目标（重新选择图片 / 重新识别）高度 ≥32px（体检口径：button 宽或高 <32 记小目标）。"""
+    src = _read("index.html")
+    assert src.count("min-height: 32px") >= 2
+    assert "min-height: 32px; display: inline-flex; align-items: center;" in src
