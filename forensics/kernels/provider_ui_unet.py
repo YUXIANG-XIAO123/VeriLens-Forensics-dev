@@ -50,6 +50,8 @@ from pathlib import Path
 import numpy as np
 
 from .base import KernelAdapter, register
+from ..type_classifier import classify as classify_type
+from ..type_classifier import OPEN_TYPES as TYPE_OPEN_TYPES
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "ui_unet.pt"
@@ -246,6 +248,9 @@ class UIUnet(KernelAdapter):
             mp = out_dir / f"{stem}_uiunet_mask.png"
             _save_u8(mask, mp)
 
+            # Q3（2026-09-28）：类型判别挂在总分闸门之后；未达门槛或模型缺失一律 unknown
+            type_result = classify_type(mask, rgb, score=score)
+
             return {
                 "provider": self.provider,
                 "status": "ok",
@@ -254,7 +259,8 @@ class UIUnet(KernelAdapter):
                 "mask_path": str(mp),
                 "heatmap_path": None,
                 "overlay_path": None,
-                "type_hint": "unknown",
+                "type_hint": type_result["type"],
+                "type_confidence": type_result["confidence"],
                 "elapsed_ms": int((time.time() - t0) * 1000),
                 "source": "live",
                 "meta": {
@@ -270,6 +276,8 @@ class UIUnet(KernelAdapter):
                     "trained_domain": "screen_ui",
                     "measured": {"false_positive": "0%", "recall": "67%",
                                  "note": "measured on unseen apps (dewu/pinduoduo/taobao)"},
+                    "type_reason": type_result["reason"],
+                    "type_open": list(TYPE_OPEN_TYPES),
                     "scope_note": "适用：手机截图；拍摄件/扫描件/自然照片请用其他内核",
                 },
             }
@@ -280,5 +288,6 @@ class UIUnet(KernelAdapter):
         return {
             "provider": self.provider, "status": "failed", "message": message,
             "score": None, "mask_path": None, "heatmap_path": None, "overlay_path": None,
-            "type_hint": None, "elapsed_ms": 0, "source": None, "meta": {},
+            "type_hint": None, "type_confidence": None,
+            "elapsed_ms": 0, "source": None, "meta": {},
         }

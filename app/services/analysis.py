@@ -37,6 +37,7 @@ def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
         "heatmap_path": None,
         "overlay_path": None,
         "type_hint": None,
+        "type_confidence": None,
         "elapsed_ms": elapsed_ms,
         "source": None,          # §13.4：失败统一取 None
         "meta": {},
