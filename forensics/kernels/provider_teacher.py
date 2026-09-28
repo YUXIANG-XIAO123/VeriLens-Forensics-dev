@@ -12,7 +12,9 @@ from .base import KernelAdapter, register
 @register
 class TeacherDFSTuner(KernelAdapter):
     provider = "teacher_dfstunet"
-    label = "老师 DFST-UNet（自研 SOTA，Gear 2）"
+    label = "研究内核（未启用）· 自研"
+    # Issue #84/#75：如实声明——未启用即无适用域实测数据
+    scope_note = "研究内核（未启用）：权重未接入，暂无适用域实测数据"
 
     def available(self) -> bool:
         # TODO(#5 + Gear2)：本地权重配置就绪后返回 True

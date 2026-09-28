@@ -106,18 +106,131 @@
         .interp.danger { background: #FEF0F0; border-left: 4px solid #F56C6C; color: #a02020; }
         .interp .t { font-weight: 600; margin-bottom: 2px; }
         .interp .note { color: #8896a6; font-size: 12px; margin-top: 4px; }
+        :root {
+            --ink: #173b4a;
+            --ink-soft: #426875;
+            --muted: #58737d;
+            --paper: #fbfaf6;
+            --mist: #e8eef0;
+            --line: #d3dede;
+            --indigo: #656bc4;
+            --indigo-soft: #eef0ff;
+            --success: #398778;
+            --danger: #c95d56;
+        }
+        body { background: var(--mist); color: var(--ink); font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; position: relative; }
+        body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .2; background-image: linear-gradient(rgba(23,59,74,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(23,59,74,.08) 1px, transparent 1px); background-size: 72px 72px; }
+        .wrap { position: relative; max-width: 1240px; }
+        .topbar { background: var(--paper); border: 1px solid rgba(23,59,74,.12); border-radius: 14px; box-shadow: 0 14px 34px rgba(23,59,74,.1); padding: 17px 24px; }
+        .brandline { display: flex; align-items: center; gap: 12px; }
+        .brand-mark { width: 38px; height: 38px; flex: none; }
+        .topbar h1 { color: var(--ink); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; font-size: 20px; font-weight: 600; }
+        .topbar .sid { color: var(--muted); font-family: Consolas, "JetBrains Mono", monospace; letter-spacing: .03em; }
+        .btn.primary { background: var(--ink); }
+        .btn.primary:hover { background: #245768; }
+        .btn.ghost { color: var(--ink); border-color: var(--ink); }
+        .btn.ghost:hover { background: var(--mist); }
+        .card { background: var(--paper); border: 1px solid rgba(23,59,74,.1); border-radius: 14px; box-shadow: 0 10px 28px rgba(23,59,74,.08); }
+        .card h2 { color: var(--ink); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; font-weight: 600; letter-spacing: .02em; }
+        .card h2 .sub { color: var(--muted); font-family: Consolas, "JetBrains Mono", monospace; }
+        .row { border-bottom-color: var(--line); }
+        .row .k { color: var(--muted); }
+        .row .v { color: var(--ink); }
+        .row .v.mono, td.num, .topbar .sid { font-family: Consolas, "JetBrains Mono", monospace; }
+        figure img { border-color: var(--line); background: var(--mist); }
+        figcaption, .notes { color: var(--muted); }
+        .overlay-stage { background: #24284a; border-radius: 8px; padding: 8px; border: 1px solid var(--indigo); }
+        .overlay-stage img { border-color: #4f55b8; }
+        .overlay-controls { border-top: 1px solid var(--line); padding-top: 10px; }
+        .op-label { color: var(--muted); }
+        .verdict .score { color: var(--ink); font-family: Consolas, "JetBrains Mono", monospace; font-weight: 600; }
+        .tag { border-radius: 5px; }
+        .conclusion { background: #f4f7f7; border-left-color: var(--indigo); }
+        .conflict { background: #fff4f1; border-left-color: var(--danger); color: #8a3d38; }
+        .interp.warn { background: #f3f0ff; border-left-color: var(--indigo); color: #4a4d8e; }
+        .interp.danger { background: #fff1ef; border-left-color: var(--danger); color: #8a3d38; }
+        table th { background: #eef3f3; color: var(--ink); }
+        table th, table td { border-bottom-color: var(--line); }
+        .loading { color: var(--muted); }
+        .spinner { border-color: #d6e0e0; border-top-color: var(--indigo); }
+        .error { background: #fff1ef; color: #8a3d38; border-left: 4px solid var(--danger); }
+        .evidence-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .evidence-code { color: var(--muted); font: 10px/1.5 Consolas, "JetBrains Mono", monospace; letter-spacing: .05em; }
+        .flowbar { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 11px 14px; background: rgba(251,250,246,.92); border: 1px solid rgba(23,59,74,.1); border-radius: 10px; color: #8a9a9e; overflow-x: auto; }
+        .flowbar .flow-step { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font: 10px/1.2 Consolas, "JetBrains Mono", monospace; }
+        .flowbar .flow-step::before { content: attr(data-step); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #bccdcd; font-size: 9px; }
+        .flowbar .flow-step.done, .flowbar .flow-step.active { color: var(--ink); }
+        .flowbar .flow-step.done::before { background: #e1f5ee; border-color: #9fe1cb; color: var(--success); }
+        .flowbar .flow-step.active::before { background: var(--indigo-soft); border-color: var(--indigo); color: #4f55b8; }
+        .flowbar .flow-step.done:last-child::before { background: #e1f5ee; border-color: #9fe1cb; color: var(--success); }
+        .flowbar .flow-line { flex: 1; min-width: 18px; height: 1px; background: var(--line); }
+        .archive-card { display: none; background: var(--paper); border: 1px solid #9fe1cb; border-left: 4px solid var(--success); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 10px 24px rgba(23,59,74,.07); }
+        .archive-card.show { display: block; }
+        .archive-title { color: var(--ink); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; font-size: 18px; font-weight: 600; }
+        .archive-copy { color: var(--muted); font-size: 13px; line-height: 1.7; margin-top: 5px; }
+        .archive-meta { color: var(--success); font: 11px/1.7 Consolas, "JetBrains Mono", monospace; margin-top: 8px; word-break: break-all; }
+        .archive-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+        .archive-actions .btn { width: auto; margin: 0; }
+        .archive-actions a { text-decoration: none; }
+        /* Issue #75：四连问骨架 —— Q3/Q4 暂缺区块（灰、虚线：如实标注，不编造内容） */
+        .pending-block {
+            background: #f2f4f4; border: 1px dashed #9aa5a6; border-radius: 8px;
+            padding: 10px 12px; font-size: 12.5px; color: #58737d; line-height: 1.7;
+        }
+        /* Issue #75/#84：多内核呈现 —— 当前内核 + 适用域声明（scope_note 由 /api/kernels 下发） */
+        .scope-box {
+            margin-top: 12px; background: #eef0ff; border-left: 3px solid var(--indigo);
+            border-radius: 6px; padding: 9px 12px; font-size: 12.5px; line-height: 1.7; color: #4a4d8e;
+        }
+        .scope-box .t { font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+
+        /* 2026-09-26 Owner：修复报告页 390px 横向溢出（顶部操作区撑破，scrollWidth 407 > clientWidth 375）。
+           窄屏下 topbar 改为纵向堆叠、操作按钮允许换行；长文件名允许折行，避免再次撑破。 */
+        @media (max-width: 768px) {
+            .topbar { padding: 16px; flex-direction: column; align-items: stretch; gap: 10px; }
+            .brandline { align-items: flex-start; }
+            .topbar .sid { overflow-wrap: anywhere; }
+            .actions { flex-wrap: wrap; }
+            .evidence-heading { align-items: flex-start; flex-direction: column; }
+        }
 </style>
 </head>
 <body>
 <div class="wrap">
     <div class="topbar">
-        <div>
-            <h1>VeriLens · 明鉴　图片篡改鉴定报告</h1>
-            <div class="sid" id="subline">正在读取…</div>
+        <div class="brandline">
+            <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-label="V-Lens 几何 Logo">
+                <path d="M20 2L37 20L20 38L3 20L20 2Z" fill="#173B4A"/>
+                <path d="M20 9L30 20L20 31L10 20L20 9Z" fill="#656BC4"/>
+                <path d="M20 15L25 20L20 25L15 20L20 15Z" fill="#FBFAF6"/>
+                <circle cx="20" cy="20" r="2.2" fill="#173B4A"/>
+            </svg>
+            <div>
+                <h1>明鉴 / 证据复核</h1>
+                <div class="sid" id="subline">正在读取…</div>
+            </div>
         </div>
         <div class="actions">
             <button class="btn ghost" id="backBtn">返回上传页</button>
             <button class="btn primary" id="pdfBtn" disabled>下载 PDF 报告</button>
+        </div>
+    </div>
+    <nav class="flowbar" aria-label="取证流程">
+        <span class="flow-step done" data-step="01">上传原图</span><span class="flow-line"></span>
+        <span class="flow-step done" data-step="02">域确认</span><span class="flow-line"></span>
+        <span class="flow-step done" data-step="03">分析</span><span class="flow-line"></span>
+        <span class="flow-step active" data-step="04">证据复核</span><span class="flow-line"></span>
+        <span class="flow-step" data-step="05">归档</span>
+    </nav>
+
+    <div class="archive-card" id="archiveCard">
+        <div class="archive-title">05 / 归档完成</div>
+        <div class="archive-copy">PDF 证据报告已经生成。原图身份、分析结果、解释状态和 SHA256 已保留，可继续新建分析或返回案件列表。</div>
+        <div class="archive-meta" id="archiveMeta">REPORT: —</div>
+        <div class="archive-actions">
+            <a class="btn primary" id="archiveDownload" href="#" target="_blank" rel="noopener">再次下载 PDF</a>
+            <button type="button" class="btn ghost" id="newAnalysisBtn">新建分析</button>
+            <button type="button" class="btn ghost" id="archiveCasesBtn">返回案件列表</button>
         </div>
     </div>
 
@@ -137,7 +250,7 @@
             <!-- 左列：图像证据 -->
             <div>
                 <div class="card">
-                    <h2>送检原图 <span class="sub" id="origName"></span></h2>
+                    <div class="evidence-heading"><h2>送检原图 <span class="sub" id="origName"></span></h2><span class="evidence-code">01 / ORIGINAL</span></div>
                     <figure>
                         <div class="overlay-stage">
                             <img id="origImg" alt="送检原图">
@@ -152,16 +265,30 @@
                         </label>
                     </div>
                 </div>
+                <!-- Issue #75：四连问 Q2 —— 改在哪？（热力图 / 掩码定位证据） -->
                 <div class="card" id="evidenceCard">
-                    <h2>定位证据图</h2>
+                    <div class="evidence-heading"><h2>定位证据图 <span class="sub">Q2 · 改在哪？</span></h2><span class="evidence-code">02 / EVIDENCE</span></div>
                     <div id="evidenceBox"></div>
+                </div>
+
+                <!-- Issue #75：四连问 Q3 —— 怎么改的？（type_hint 当前恒 unknown，如实标注「暂缺 / 待定」） -->
+                <div class="card">
+                    <div class="evidence-heading"><h2>篡改手法 <span class="sub">Q3 · 怎么改的？</span></h2><span class="evidence-code">03 / ATTRIBUTION</span></div>
+                    <div id="typeHintBlock"></div>
+                </div>
+
+                <!-- Issue #75：四连问 Q4 —— 改了有什么后果？（暂无数据维度，如实标注、不编造内容） -->
+                <div class="card">
+                    <div class="evidence-heading"><h2>影响评估 <span class="sub">Q4 · 改了有什么后果？</span></h2><span class="evidence-code">04 / IMPACT</span></div>
+                    <div class="pending-block">暂缺：影响评估维度当前无数据（如对下游业务的推断）；页面如实标注，不编造内容。</div>
                 </div>
             </div>
 
             <!-- 右列：结论与信息 -->
             <div>
+                <!-- Issue #75：四连问 Q1 —— 改没改？（风险分档 + 分数，已在 #47/#86 落地） -->
                 <div class="card" id="conclusionCard">
-                    <h2>鉴定结论</h2>
+                    <div class="evidence-heading"><h2>鉴定结论 <span class="sub">Q1 · 改没改？</span></h2><span class="evidence-code">01 / CONCLUSION</span></div>
             <div id="interpBox" style="display:none"></div>
                     <div class="verdict">
                         <span class="score" id="score">—<small>/100</small></span>
@@ -182,12 +309,14 @@
                     <div class="row"><span class="k">文件大小</span><span class="v" id="iSize">—</span></div>
                 </div>
 
+                <!-- Issue #75/#84：多内核呈现 —— 表格下方给出当前内核 + 适用域声明 -->
                 <div class="card" id="engineCard">
-                    <h2>定位内核明细</h2>
+                    <div class="evidence-heading"><h2>定位内核明细 <span class="sub">多内核呈现</span></h2><span class="evidence-code">05 / KERNELS</span></div>
                     <table>
                         <thead><tr><th>内核</th><th>状态</th><th>分数</th><th>来源</th></tr></thead>
                         <tbody id="engineRows"></tbody>
                     </table>
+                    <div class="scope-box" id="kernelScopeBox" style="display:none"></div>
                 </div>
 
                 <div class="card">
@@ -204,10 +333,57 @@
     const caseId = q.get("case_id");
     const filename = q.get("filename");
     const kernel = q.get("kernel") || "auto";
+    const storedAnalysisKey = "verilens:last-analysis";
+
+    function readStoredAnalysis() {
+        try {
+            const raw = sessionStorage.getItem(storedAnalysisKey);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.data || parsed.case_id !== caseId || parsed.filename !== filename) return null;
+            return parsed.data;
+        } catch (err) {
+            return null;
+        }
+    }
 
     const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道", none: "无可用通道" };
     const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
     const STATUS_TEXT = { ok: "正常", degraded: "降级", failed: "失败" };
+
+    // Issue #75/#84：内核索引（provider -> {label, scope_note}），来自 /api/kernels。
+    // ★ 前端不硬编码「内核 → 适用说明」映射表：scope_note 由内核自述（KernelAdapter 类属性），
+    //   经 /api/kernels 下发；未登记时如实显示「未登记适用范围」。
+    let KERNEL_INDEX = {};
+    async function loadKernelIndex() {
+        try {
+            const resp = await fetch("/api/kernels");
+            const body = await resp.json();
+            if (body && body.success) {
+                KERNEL_INDEX = {};
+                for (const k of (body.data.kernels || [])) KERNEL_INDEX[k.provider] = k;
+            }
+        } catch (err) { /* 静默：适用域展示回退为「未登记适用范围」 */ }
+    }
+
+    function showArchive(report) {
+        const card = document.getElementById("archiveCard");
+        const meta = document.getElementById("archiveMeta");
+        const link = document.getElementById("archiveDownload");
+        if (!card || !report) return;
+        const url = report.download_url || "#";
+        meta.textContent = `REPORT: ${report.report_id || "—"} · DOWNLOAD: READY`;
+        link.href = url;
+        card.classList.add("show");
+        const archiveStep = document.querySelector('.flowbar .flow-step[data-step="05"]');
+        if (archiveStep) archiveStep.classList.add("done");
+        const reviewStep = document.querySelector('.flowbar .flow-step[data-step="04"]');
+        if (reviewStep) reviewStep.classList.remove("active");
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    document.getElementById("newAnalysisBtn").addEventListener("click", () => { location.href = "/"; });
+    document.getElementById("archiveCasesBtn").addEventListener("click", () => { location.href = "/#cases"; });
 
     function fmtSize(b) {
         if (b == null) return "—";
@@ -362,6 +538,20 @@
             box.appendChild(t); box.appendChild(m); box.appendChild(n);
         })();
 
+        // Issue #75：四连问 Q3 —— 怎么改的？type_hint 当前恒 unknown：
+        // 如实标注「暂缺 / 待定」，不编造篡改手法（后续归因通道接入后此处自然显示真实类型）。
+        (function renderTypeHint() {
+            const box = document.getElementById("typeHintBlock");
+            if (!box) return;
+            const t = (f.type && f.type.type) || "unknown";
+            if (t === "unknown") {
+                box.innerHTML = '<div class="pending-block">type_hint = unknown ｜ 暂缺 / 待定：'
+                    + '篡改手法归因通道尚未接入，当前无法回答「怎么改的」。</div>';
+            } else {
+                box.innerHTML = '<div class="conclusion">最可疑篡改手法：' + t + '</div>';
+            }
+        })();
+
         document.getElementById("iName").textContent = img.filename || "—";
         document.getElementById("iCase").textContent = img.case_id || "—";
         document.getElementById("iSha").textContent = img.sha256 || "—";
@@ -369,11 +559,15 @@
 
         // 2026-09-19 Owner：深度行的名称改为【实际执行的 provider】，不再硬编码 open_vmunet。
         //   此前无论实跑 ui_unet / doc_unet，报告上都写「open_vmunet / VM-UNetV2」。
+        //   Issue #75：label 优先取 /api/kernels 下发的（内核自述），仅作回退保留 KN_NAME。
         const KN_NAME = {
-            ui_unet: "UI 截图域内核", doc_unet: "文档域内核", open_vmunet: "开源深度内核（VM-UNetV2）",
+            ui_unet: "手机截图（转账 / 订单 / 账单）· 自研内核", doc_unet: "文档 / 票据（手机拍摄）· 自研内核（实验性）", open_vmunet: "自然照片（实拍图）· 开源深度内核",
             daily_image: "日常图片检测（能力包）", teacher_dfstunet: "研究内核",
         };
-        const deepName = (deep && deep.provider) ? (KN_NAME[deep.provider] || deep.provider) : null;
+        const deepName = (deep && deep.provider)
+            ? ((KERNEL_INDEX[deep.provider] && KERNEL_INDEX[deep.provider].label)
+                || KN_NAME[deep.provider] || deep.provider)
+            : null;
         const rows = [
             ["深度（" + (deepName ? deepName + "：" + deep.provider : "未执行") + "）", deep],
             ["传统（ELA / 噪声 / JPEG-ghost / 边缘）", trad],
@@ -384,6 +578,25 @@
                     <td class="num">${r.score == null ? "—" : r.score}</td>
                     <td>${SRC_TEXT[r.source] || r.source || "—"}</td></tr>`;
         }).join("");
+
+        // Issue #75/#84：多内核呈现 —— 当前内核（kernel_used）+ 适用域声明（scope_note）。
+        // 数据全部来自 /api/kernels 与 /api/analyze，前端不猜测、不硬编码。
+        (function renderKernelScope() {
+            const box = document.getElementById("kernelScopeBox");
+            if (!box) return;
+            const used = data.kernel_used || (deep && deep.provider) || "";
+            if (!used) { box.style.display = "none"; return; }
+            const info = KERNEL_INDEX[used];
+            box.style.display = "block";
+            box.innerHTML = "";
+            const t = document.createElement("div");
+            t.className = "t";
+            t.textContent = `当前内核：${(info && info.label) || used}（${used}）`;
+            const s = document.createElement("div");
+            s.textContent = `适用域：${info ? (info.scope_note || "未登记适用范围") : "未登记适用范围"}`;
+            box.appendChild(t);
+            box.appendChild(s);
+        })();
 
         const notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"];
         if (String(f.source) === "fallback") notes.push("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。");
@@ -402,6 +615,20 @@
             showError("缺少参数：请从上传页点击「查看完整报告」，或在地址栏提供 ?case_id=...&filename=...");
             return;
         }
+
+        // Issue #75/#84：先取内核清单（label + scope_note），渲染时直接可用；失败静默回退。
+        await loadKernelIndex();
+
+        // 上传页已经完成过一次“存证 + 分析”时，优先复用同一份结果。
+        // 这样不会因为跳转报告页再次分析而丢失域确认、实际内核或解释状态。
+        const cached = readStoredAnalysis();
+        if (cached) {
+            render(cached);
+            window.__analysis = cached;
+            document.getElementById("pdfBtn").disabled = false;
+            return;
+        }
+
         try {
             const resp = await fetch("/api/analyze", {
                 method: "POST",
@@ -438,11 +665,12 @@
                 return;
             }
             window.open(body.data.download_url, "_blank");
+            showArchive(body.data);
         } catch (err) {
             alert("网络错误：" + err.message);
         } finally {
             btn.disabled = false;
-            btn.textContent = "下载 PDF 报告";
+            btn.textContent = "再次生成 PDF";
         }
     });
 

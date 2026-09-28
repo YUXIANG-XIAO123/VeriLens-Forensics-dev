@@ -141,7 +141,7 @@ def test_payload_includes_interpretation_warning(tmp_path):
 def test_payload_lists_engine_rows_and_images(tmp_path):
     payload = rg.build_report_payload(_mock_analysis(tmp_path))
     labels = [row[0] for row in payload["engine_rows"]]
-    assert labels == ["深度（开源深度内核（VM-UNetV2）：open_vmunet）", "传统（ELA/噪声/ghost/边缘）"]
+    assert labels == ["深度（自然照片（实拍图）· 开源深度内核：open_vmunet）", "传统（ELA/噪声/ghost/边缘）"]
     assert payload["engine_rows"][1][2] == "51.3"          # 传统分数原样展示
     # 深度 heatmap 与传统 heatmap 同路径 → 去重后 2 张（heat + mask）
     assert len(payload["evidence_images"]) == 2

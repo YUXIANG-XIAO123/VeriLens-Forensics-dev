@@ -38,3 +38,5 @@ mask_output.png
 .idea/
 .vscode/
 .DS_Store
+# 前端体检脚本（scripts/fe_audit.py）的本地产物
+.audit_out/

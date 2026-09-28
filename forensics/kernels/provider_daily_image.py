@@ -121,7 +121,10 @@ class DailyImageKernel(KernelAdapter):
     provider = "daily_image"
     maturity = "experimental"   # 2026-09-19 声明
     domain = "photo"
-    label = "日常图片检测（等价于 auto 双通道：VM-UNetV2 + 传统四线索）"
+    label = "自然照片（实拍图）· 能力包（深度 + 传统）"
+    # Issue #84/#75：与 analyze meta（PROVIDER_PROFILE）中的 scope_note 同源同文
+    scope_note = ("适用：自然拍摄照片的局部篡改；"
+                  "不适用：UI 截图、手机拍摄的文档 / 票据；同图复制（copy-move）基本不适用")
 
     def available(self) -> bool:
         """任一通道可用即算可用（传统通道始终可用）。"""

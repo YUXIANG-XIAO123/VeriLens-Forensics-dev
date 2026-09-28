@@ -1,0 +1,81 @@
+{
+ "dataset": "GRIP",
+ "license": "学术研究用途（见 docs 数据集说明）",
+ "fixtures": [
+  {
+   "id": "c02_001",
+   "source": "GRIP (Cozzolino et al. 2015, Efficient dense-field copy-move forgery detection)",
+   "original": "c02_001_original.png",
+   "tampered": "c02_001_tampered.png",
+   "mask": "c02_001_mask.png",
+   "downscaled_from": "1024x768 -> 512x384",
+   "mask_values_after": [
+    0,
+    255
+   ],
+   "forgery_type": "copy-move",
+   "mask_note": "原始掩码含抗锯齿中间灰度（254 级）→ 二值化阈值 127，入库取值 {0,255}",
+   "license": "GRIP-UNINA，仅限非营利用途，使用时需引用 Cozzolino et al. 2015 (ICIP)"
+  },
+  {
+   "id": "c02_017",
+   "source": "GRIP (Cozzolino et al. 2015, Efficient dense-field copy-move forgery detection)",
+   "original": "c02_017_original.png",
+   "tampered": "c02_017_tampered.png",
+   "mask": "c02_017_mask.png",
+   "downscaled_from": "1024x768 -> 512x384",
+   "mask_values_after": [
+    0,
+    255
+   ],
+   "forgery_type": "copy-move",
+   "mask_note": "原始掩码含抗锯齿中间灰度（197 级）→ 二值化阈值 127，入库取值 {0,255}",
+   "license": "GRIP-UNINA，仅限非营利用途，使用时需引用 Cozzolino et al. 2015 (ICIP)"
+  },
+  {
+   "id": "c01_019",
+   "source": "GRIP (Cozzolino et al. 2015, Efficient dense-field copy-move forgery detection)",
+   "original": "c01_019_original.png",
+   "tampered": "c01_019_tampered.png",
+   "mask": "c01_019_mask.png",
+   "downscaled_from": "1024x768 -> 512x384",
+   "mask_values_after": [
+    0,
+    255
+   ],
+   "forgery_type": "copy-move",
+   "mask_note": "原始掩码含抗锯齿中间灰度（244 级）→ 二值化阈值 127，入库取值 {0,255}",
+   "license": "GRIP-UNINA，仅限非营利用途，使用时需引用 Cozzolino et al. 2015 (ICIP)"
+  },
+  {
+   "id": "c01_014",
+   "source": "GRIP (Cozzolino et al. 2015, Efficient dense-field copy-move forgery detection)",
+   "original": "c01_014_original.png",
+   "tampered": "c01_014_tampered.png",
+   "mask": "c01_014_mask.png",
+   "downscaled_from": "1024x768 -> 512x384",
+   "mask_values_after": [
+    0,
+    255
+   ],
+   "forgery_type": "copy-move",
+   "mask_note": "原始掩码含抗锯齿中间灰度（243 级）→ 二值化阈值 127，入库取值 {0,255}",
+   "license": "GRIP-UNINA，仅限非营利用途，使用时需引用 Cozzolino et al. 2015 (ICIP)"
+  },
+  {
+   "id": "c01_011",
+   "source": "GRIP (Cozzolino et al. 2015, Efficient dense-field copy-move forgery detection)",
+   "original": "c01_011_original.png",
+   "tampered": "c01_011_tampered.png",
+   "mask": "c01_011_mask.png",
+   "downscaled_from": "1024x768 -> 512x384",
+   "mask_values_after": [
+    0,
+    255
+   ],
+   "forgery_type": "copy-move",
+   "mask_note": "原始掩码含抗锯齿中间灰度（243 级）→ 二值化阈值 127，入库取值 {0,255}",
+   "license": "GRIP-UNINA，仅限非营利用途，使用时需引用 Cozzolino et al. 2015 (ICIP)"
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+"""前端模板契约测试（Issue #75 / #96 验收线）。
+
+运行：pytest tests/test_ui_contracts.py -q
+
+策略：前端无构建步骤、模板即源码，直接读取模板做关键点断言。覆盖：
+- Issue #75/#84：scope_note 下发后前端不再硬编码内核→适用说明映射表；四问区块；多内核呈现
+- Issue #96：置信度语义说明、阶段化提示（估算）、桌面左右布局与移动端单列
+"""
+from pathlib import Path
+
+TEMPLATES = Path(__file__).resolve().parents[1] / "app" / "templates"
+
+
+def _read(name: str) -> str:
+    return (TEMPLATES / name).read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------------ Issue #75（含 #84）
+def test_index_no_hardcoded_kernel_scope_map():
+    """上传页不得再维护 provider→适用说明 的硬编码映射表（scope_note 由 /api/kernels 下发）。"""
+    src = _read("index.html")
+    assert "KERNEL_INFO" not in src, "旧硬编码映射表 KERNEL_INFO 必须删除"
+    assert "kernelScopeText" in src           # 统一从 KERNEL_INDEX 取 scope_note
+    assert "未登记适用范围" in src              # 未登记时的如实兜底文案
+
+
+def test_index_result_shows_kernel_used_and_scope():
+    """结果页显示实际执行内核 + 适用域声明（kernel_used + scope_note）。"""
+    src = _read("index.html")
+    assert 'id="rKernelUsed"' in src
+    assert 'id="rScopeNote"' in src
+
+
+def test_report_four_question_blocks():
+    """报告页四连问骨架：Q1 结论 / Q2 定位 / Q3 手法 / Q4 影响，暂缺也保留区块并如实标注。"""
+    src = _read("report.html")
+    assert "Q1 · 改没改" in src
+    assert "Q2 · 改在哪" in src
+    assert "Q3 · 怎么改的" in src
+    assert "Q4 · 改了有什么后果" in src
+    assert "暂缺" in src                       # 如实标注而非编造
+    assert 'id="typeHintBlock"' in src
+
+
+def test_report_multi_kernel_presentation():
+    """报告页多内核呈现：当前内核 + 适用域声明，数据来自 /api/kernels。"""
+    src = _read("report.html")
+    assert 'id="kernelScopeBox"' in src
+    assert "KERNEL_INDEX" in src
+    assert "未登记适用范围" in src
+
+
+# ------------------------------------------------------------------ Issue #96
+def test_index_confidence_copy():
+    """域置信度旁必须有语义说明：判断把握 ≠ 篡改概率。"""
+    src = _read("index.html")
+    assert "识别置信度表示「系统对图像类型的判断把握」，不代表图片被篡改的概率" in src
+
+
+def test_index_stage_timeline_is_estimate():
+    """分析中阶段化提示必须注明是估算、非服务端真实进度（当前为同步请求）。"""
+    src = _read("index.html")
+    assert "startStageTimeline" in src
+    assert "估算" in src and "不是服务端真实进度" in src
+    for stage_text in ("文件已接收", "SHA256 已固定", "正在整理证据"):
+        assert stage_text in src
+
+
+def test_index_desktop_two_column_layout():
+    """桌面端左右布局（左：上传与预览；右：域识别 + 内核确认），≤768px（含 390px）单列。"""
+    src = _read("index.html")
+    assert "upload-grid" in src
+    assert "grid-template-columns: 1fr 1fr" in src
+    assert "grid-template-columns: 1fr" in src
+
+
+def test_report_keeps_mobile_breakpoint():
+    """报告页 390px 不破版依赖既有 768px 断点，确认未被移除。"""
+    src = _read("report.html")
+    assert "@media (max-width: 768px)" in src
+
+
+# ------------------------------------------------------------------ 演示流程
+def test_index_can_start_next_analysis():
+    """首页出结果后能回到上传态继续下一张（否则连传两张只能刷新页面）。"""
+    src = _read("index.html")
+    assert 'id="newAnalysisBtn"' in src
+    assert "startNewAnalysis" in src
+    assert "setPageStage(1)" in src
+
+
+def test_index_restores_auto_kernel_after_list_load():
+    """内核清单晚于选图返回时，仍要补上「自动选择」——
+
+    否则会静默落到「默认（不识别图像类型）」通道：同一张干净截图也会判成中风险。
+    """
+    src = _read("index.html")
+    assert "kernel: d.kernel" in src                      # 推测结果里记住推荐内核
+    assert "lastGuess.confidence >= 0.85 && lastGuess.kernel" in src   # 清单加载后补切
