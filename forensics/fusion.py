@@ -70,7 +70,9 @@ CONFLICT_CONCLUSION = "深度未见异常但传统线索强烈，需人工复核
 FAILED_CONCLUSION = "分析失败：深度与传统通道均不可用，无可用结论。"
 
 # type 枚举（契约 §2 / §11.2）
-TYPE_ENUM = ("splice", "copy_move", "recompress", "inpaint")
+#   2026-09-28：对齐 STFD 五类（Q3）。新增 insertion / replacement；
+#   recompress 无对应数据集，保留仅为兼容既有实现。
+TYPE_ENUM = ("copy_move", "splice", "inpaint", "insertion", "replacement", "recompress")
 
 _KERNEL_USABLE_STATUS = ("ok",)                 # §6 规则 1：仅 status="ok" 走加权
 _TRAD_USABLE_STATUS = ("ok", "degraded")        # §5：传统 degraded（部分线索失败）仍可用
