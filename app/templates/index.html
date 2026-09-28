@@ -983,7 +983,9 @@
             document.getElementById("rScore").innerHTML =
                 `${f.score == null ? "—" : f.score}<small>/100</small>`;
             const tag = document.getElementById("rRisk");
-            tag.textContent = f.risk_level ? `${f.risk_level}（${f.risk_text || ""}）` : "—";
+            // 2026-09-28 Owner：档位标签此前显示「中（中风险）」——重复"中"，读感别扭。
+            //   改为优先用 risk_text（本身含"风险"二字），缺失时才退回 risk_level。
+            tag.textContent = f.risk_text || f.risk_level || "—";
             tag.className = "tag lv-" + (f.risk_level || "未知");
             document.getElementById("rConclusion").textContent = f.conclusion || "无可用结论";
 
@@ -1019,7 +1021,10 @@
             }
             document.getElementById("rFilename").textContent = img.original_name || img.filename;
             document.getElementById("rCase").textContent = img.case_id;
-            document.getElementById("rSha256").textContent = img.sha256;
+            // 2026-09-28 Owner：SHA256 长串占第一屏视觉带宽 → 截断显示，完整值放 title（报告页仍有全文）
+            const shaEl = document.getElementById("rSha256");
+            shaEl.textContent = img.sha256 ? (img.sha256.slice(0, 20) + "…") : "-";
+            shaEl.title = img.sha256 || "";
             document.getElementById("rSize").textContent = formatSize(img.size);
             document.getElementById("rMode").textContent =
                 `${MODE_TEXT[f.mode] || f.mode || "—"} / ${SRC_TEXT[f.source] || f.source || "—"}`;
@@ -1087,9 +1092,10 @@
                 const resp = await fetch("/api/cases");
                 const data = await resp.json();
                 caseList.innerHTML = "";
-                const cases = (data.data && data.data.cases) || [];
+                // 2026-09-28 Owner：只列「含文件的案例」——空案例（未完成上传的残留）此前占满首屏
+                const cases = ((data.data && data.data.cases) || []).filter((c) => (c.file_count || 0) > 0);
                 if (cases.length === 0) {
-                    caseList.innerHTML = '<li class="empty">暂无案例，上传时填写案例编号即可自动创建</li>';
+                    caseList.innerHTML = '<li class="empty">暂无含文件的案例，上传时填写案例编号即可创建</li>';
                     return;
                 }
                 cases.forEach((c) => {
