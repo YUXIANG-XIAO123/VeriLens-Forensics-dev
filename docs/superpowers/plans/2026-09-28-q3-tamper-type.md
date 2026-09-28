@@ -1000,6 +1000,89 @@ git commit -m "feat(q3): 融合层透传类型置信度"
 
 ### Task 7: 报告页与 PDF 展示
 
+> **Task 7 修订（2026-09-28，合并 origin/main 后）**
+>
+> 上游 41 个提交里已由 Issue #75 建好 Q3 骨架，本任务的落点因此改变：
+>
+> | 位置 | 现状 | 本任务要做的 |
+> |---|---|---|
+> | `report.html:274-278` | Q3 卡片与 `<div id="typeHintBlock">` 已存在 | 不动 |
+> | `report.html:514-516` | `typeText` 行已渲染 `t.type`，无中文名与置信度 | 补中文名与置信度 |
+> | `report.html:543-553` | `renderTypeHint()`：unknown 时提示"归因通道尚未接入"，否则显示原始枚举值 | 改写 unknown 的原因说明；else 分支补中文名与置信度 |
+> | `report_generator.py:208-211` | 已拼装 `type_text`（英文枚举 + 来源） | 改为中文名 + 置信度；无法判定时给出原因 |
+>
+> **必须保留的三处契约**（`tests/test_ui_contracts.py::test_report_four_question_blocks` 会断言）：
+> `"Q3 · 怎么改的"`、`"暂缺"`、`id="typeHintBlock"`。改写 Q3 文案时不得移除 `typeHintBlock`，
+> 且 `"暂缺"` 至少仍出现在 Q4 区块中。
+>
+> **下方 Step 3 与 Step 4 已被本修订取代**，按修订后的代码执行；Step 1、2、5、6、7 不变。
+
+**修订后的 report_generator.py 改法（取代 Step 3 与 Step 4）**
+
+把 `app/services/report_generator.py` 中：
+
+```python
+    type_seg = final.get("type") if isinstance(final.get("type"), dict) else {}
+    type_text = f"整图最可疑类型：{type_seg.get('type') or 'unknown'}"
+    if type_seg.get("sources"):
+        type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+```
+
+替换为：
+
+```python
+    _TYPE_CN = {
+        "copy_move": "同图复制", "splice": "拼接", "inpaint": "修补填充",
+        "insertion": "插入", "replacement": "替换", "recompress": "重压缩",
+    }
+    type_seg = final.get("type") if isinstance(final.get("type"), dict) else {}
+    type_name = _TYPE_CN.get(str(type_seg.get("type")))
+    if type_name:
+        _conf = type_seg.get("confidence")
+        type_text = f"整图最可疑类型：{type_name}"
+        if isinstance(_conf, (int, float)):
+            type_text += f"，置信度 {_conf * 100:.0f}%"
+        if type_seg.get("sources"):
+            type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+    else:
+        type_text = "无法判定类型（未达类型输出门槛，或该类型未通过逐类门槛）"
+```
+
+**修订后的 report.html 改法**
+
+把 `renderTypeHint()` 的 if/else 两个分支替换为：
+
+```js
+            const t = (f.type && f.type.type) || "unknown";
+            const TYPE_CN = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
+                              insertion: "插入", replacement: "替换", recompress: "重压缩" };
+            if (t === "unknown") {
+                box.innerHTML = '<div class="pending-block">暂缺 / 待定：本次未输出篡改手法。'
+                    + '类型判别仅在总分超过门槛且该类型通过逐类门槛时输出；'
+                    + '未达标、模型未就绪或域不匹配时如实留空，不编造。</div>';
+            } else {
+                const _c = (typeof f.type.confidence === "number")
+                    ? `，置信度 ${(f.type.confidence * 100).toFixed(0)}%` : "";
+                box.innerHTML = '<div class="conclusion">最可疑篡改手法：'
+                    + (TYPE_CN[t] || t) + _c + '</div>';
+            }
+```
+
+`typeText` 行（`report.html:514-516`）替换为：
+
+```js
+        const t = f.type || {};
+        const TYPE_CN_ROW = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
+                              insertion: "插入", replacement: "替换", recompress: "重压缩" };
+        const tName = (t.type && t.type !== "unknown") ? (TYPE_CN_ROW[t.type] || t.type) : null;
+        const tConf = (typeof t.confidence === "number") ? `，置信度 ${(t.confidence * 100).toFixed(0)}%` : "";
+        const tSrc = (t.sources && t.sources.length) ? `（来源：${t.sources.join("、")}）` : "";
+        document.getElementById("typeText").textContent = tName
+            ? `整图最可疑类型：${tName}${tConf}${tSrc}`
+            : `无法判定类型${tSrc}`;
+```
+
+
 **Files:**
 - Modify: `app/templates/report.html:338-340`
 - Modify: `app/services/report_generator.py`（模块常量区与 `type_text` 赋值处）
@@ -1286,4 +1369,43 @@ git push
 **两处偏离已在前置说明中记录**：模型格式由 pickle 改为 JSON；说明书的编辑改为产出待改清单。
 
 **待补验项**：真实推理链路的端到端验收依赖 `weights/ui_unet.pt`，已在 Task 9 Step 3 记录。
+
+---
+
+## 验收备注（2026-09-28）
+
+### 已完成
+
+枚举扩充与契约回写；类型判别模块（十六维特征 + numpy 推理 + 两道闸门）；闸门与降级单测；
+训练脚本与固定测试集评测；截图域内核接线与置信度透传；报告页与 PDF 展示；
+全量回归 193 项通过（合并上游后基线为 177 项）。
+
+### 跑分结果（固定测试集 120 张，STFD 官方标注掩膜）
+
+| 类别 | precision | recall | F1 | support | 是否开放 |
+|---|---|---|---|---|---|
+| inpaint（修补填充） | 0.960 | 1.000 | 0.980 | 24 | 开放 |
+| insertion（插入） | 0.913 | 0.875 | 0.894 | 24 | 开放 |
+| splice（拼接） | 0.750 | 0.625 | 0.682 | 24 | 未达标 |
+| replacement（替换） | 0.710 | 0.917 | 0.800 | 24 | 未达标 |
+| copy_move（同图复制） | 0.667 | 0.583 | 0.622 | 24 | 未达标 |
+
+整体准确率 0.800。按逐类闸门（精度 ≥ 0.80 且支持样本 ≥ 20），
+`OPEN_TYPES` 定为 `("inpaint", "insertion")`，其余三类运行时输出 unknown。
+
+### 待补验
+
+本机缺少 `weights/ui_unet.pt`，真实推理链路的端到端验收未完成。权重到位后需补验：
+上传一张 STFD 篡改截图，确认报告页的 Q3 区块显示具体类型与置信度。
+
+### 执行中发现并修正的三处计划缺陷
+
+1. `cv2.imread` 读不了中文路径（本仓库路径含中文），读图必须走 `forensics/traditional/io_utils.read_image_bgr`。
+2. 训练脚本的 `--limit` 原先取前 N 张，会落到单类导致逻辑回归无法拟合，已改为按类分层取样。
+3. 上游 `origin/main` 已建好 Q3 前端骨架，Task 7 的落点已按实际情况修订（见 Task 7 修订块）。
+
+### 后续可选改进
+
+splice、replacement、copy_move 三类当前精度不足 0.80。若要扩大开放范围，
+可考虑给这三类加置信度阈值后再判定精度，或补充特征；两项都需先产出新的跑分表。
 
