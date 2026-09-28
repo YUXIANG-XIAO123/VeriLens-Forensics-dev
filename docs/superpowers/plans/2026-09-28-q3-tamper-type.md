@@ -30,12 +30,23 @@
 
 ### 统一运行环境
 
-所有命令在仓库根目录执行，Python 使用 `.venv-gpu12`：
+实机环境与计划初稿不同，按实测结果为准：
+
+| 用途 | 解释器 | 已具备 |
+|---|---|---|
+| 跑 pytest | `.venv\Scripts\python.exe` | Python 3.14.2、pytest 9.1.1 |
+| 训练类型分类器 | `.venv-gpu12\Scripts\python.exe` | Python 3.12.10、torch 2.8.0+cu129 |
+
+`.venv` 没有 torch，`.venv-gpu12` 没有 pytest，两者分工不同。类型判别模块只依赖 numpy 与 opencv，两个环境都能跑。
+
+命令统一在仓库根目录执行：
 
 ```powershell
 Set-Location 'd:\study1\项目\demo代码\网页入口\VeriLens-Forensics'
-& '.venv-gpu12\Scripts\python.exe' -m pytest -q
+& '.venv\Scripts\python.exe' -m pytest -q
 ```
+
+下文步骤中凡写 `.venv-gpu12` 跑 pytest 的地方，一律改用 `.venv`；训练脚本仍用 `.venv-gpu12`。scikit-learn 装到 `.venv-gpu12`（Python 3.12 有稳定 wheel）。
 
 ---
 
