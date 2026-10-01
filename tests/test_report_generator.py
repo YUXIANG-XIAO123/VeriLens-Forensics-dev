@@ -285,3 +285,24 @@ def test_api_generate_accepts_bare_final(client):
     })
     assert r.status_code == 201
     assert r.get_json()["data"]["size"] > 0
+
+
+# ------------------------------------------------------------------ Q3（2026-09-28）
+def test_type_text_shows_chinese_name_and_confidence():
+    """Q3：输出类型时展示中文名与置信度。"""
+    from app.services.report_generator import build_report_payload
+    payload = build_report_payload({"score": 87.0, "risk_level": "严重", "risk_text": "高度可疑",
+                                    "type": {"type": "splice", "confidence": 0.83,
+                                             "sources": ["kernel"]}})
+    assert "拼接" in payload["type_text"]
+    assert "83%" in payload["type_text"]
+
+
+def test_type_text_shows_undeterminable_when_unknown():
+    """Q3：未输出类型时显示无法判定，且不得出现具体类型名。"""
+    from app.services.report_generator import build_report_payload
+    payload = build_report_payload({"score": 87.0, "risk_level": "严重", "risk_text": "高度可疑",
+                                    "type": {"type": "unknown", "confidence": None, "sources": []}})
+    assert "无法判定" in payload["type_text"]
+    for name in ("同图复制", "拼接", "修补填充", "插入", "替换"):
+        assert name not in payload["type_text"]

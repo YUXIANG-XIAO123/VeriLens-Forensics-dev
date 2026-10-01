@@ -1,0 +1,764 @@
+{
+  "schema": "verilens-testset/1",
+  "dataset": "STFD",
+  "purpose": "篡改类型判别（Q3）的固定测试集定义；只固定样本，不分发图像。",
+  "root": "data/STFD/extracted/STFD_ICASSP2023",
+  "sampling": {
+    "method": "equidistant_by_sorted_filename",
+    "per_category": 24,
+    "deterministic": true
+  },
+  "rebuild_hint": "按 sampling 所述算法对同名目录重跑 make_data_manifest.py 即可得到同一批样本",
+  "categories": {
+    "1_Copy-move": {
+      "available": 758,
+      "selected": 24,
+      "items": [
+        {
+          "tamper": "1_Copy-move/tamper/00572ecfbd354b8946b53e9ef4ad1630.png",
+          "mask": "1_Copy-move/masks/00572ecfbd354b8946b53e9ef4ad1630.png",
+          "sha256_tamper": "1e0085b4b0dcf0cb44a5ad96c3757e23b0bf14f8327831ce25d1408bd58b76b3",
+          "sha256_mask": "c3957fc1d4d0a8b86846b5960b6c6d2253f0e25b4bfc7baf62eb03efb7a1bee0"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/0c06e9cb158605d473729a990b782ccf.png",
+          "mask": "1_Copy-move/masks/0c06e9cb158605d473729a990b782ccf.png",
+          "sha256_tamper": "9b99d48416fa0c6da27771fdc3a2486e428f3d011373c38d00918f6539aa0719",
+          "sha256_mask": "2f3f9cf148fac7be5da3a9419180ec108b422f7de8b3f4ef2302488891103fe7"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/1645fcf2c06cd37724dc05a780313216.png",
+          "mask": "1_Copy-move/masks/1645fcf2c06cd37724dc05a780313216.png",
+          "sha256_tamper": "87957153d7fe8df594bf4ae2d71a329e02849d34d6bbf3acc376eaa59d9c0cc9",
+          "sha256_mask": "1bdea6247b9675bab763abce913355a49ab4a38eb92731c4e1a3375f7969ad4e"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/220d4f3bbb2791520132db33eb49250e.png",
+          "mask": "1_Copy-move/masks/220d4f3bbb2791520132db33eb49250e.png",
+          "sha256_tamper": "72dcc56b8a54116ac7907b4e847e32749f8f78cb04beba348ef2a70dad2f9b46",
+          "sha256_mask": "90df24992ac0290d88a9713c8bc0c0084123e330a9d9c7df4fb88fdb645e3355"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/2fe15eb6e6f7089204588eee49672412.png",
+          "mask": "1_Copy-move/masks/2fe15eb6e6f7089204588eee49672412.png",
+          "sha256_tamper": "ca52fd32a422704ed66f5162bc5cffcdf97f6da6d4c492e928da2714433f19f0",
+          "sha256_mask": "16198087aa384abf5c9a0776a59a2fc3a4cb22c59d259fd251146998b499292e"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/3a34f6008034ae09e4fda26795eb768e.png",
+          "mask": "1_Copy-move/masks/3a34f6008034ae09e4fda26795eb768e.png",
+          "sha256_tamper": "2052014c845ba6df711446bc166936b4a88fb55b2ef253b14d102f2ca041fcbf",
+          "sha256_mask": "fe0e2c4e9457a1af1977390c968ee294a2f0c9f484e166a4eba241234b66cde8"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/40ffa301b6f48d5105c6a2445ad36acc.png",
+          "mask": "1_Copy-move/masks/40ffa301b6f48d5105c6a2445ad36acc.png",
+          "sha256_tamper": "0fb57dc475931c579f74ba6b080a3fc4bdc478ccaa6857f3a88a7a2016b263be",
+          "sha256_mask": "1eee3159d7f9ee95f42c8662f45a3b55c29f07838d0c24bcc865f20cffd3cba5"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/4ae4247f6a32750aa075b38a61be0092.png",
+          "mask": "1_Copy-move/masks/4ae4247f6a32750aa075b38a61be0092.png",
+          "sha256_tamper": "1a90c5fa58d864e69ac17a67515b63cf85a27bd698bcbe04eeb65e00509dd47b",
+          "sha256_mask": "43d8cdeeec7f33d0b1b47499a575fbe0909f43485fbfc2505363ff81fe689c58"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/583fa06c32cfa2932c0ad599a722cc76.png",
+          "mask": "1_Copy-move/masks/583fa06c32cfa2932c0ad599a722cc76.png",
+          "sha256_tamper": "57433f4f6b1cff44d9ead66dd5883f2c293aa0c6650552117dd15355ec2e9aa2",
+          "sha256_mask": "d945ae08e34cb2a51884a3f961f7d7479e57b47dce8d7cde17672e458e6a6455"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/63e65921741aa389553663a1fd6a7e36.png",
+          "mask": "1_Copy-move/masks/63e65921741aa389553663a1fd6a7e36.png",
+          "sha256_tamper": "328d1223dc87c493701ba6fbeee567bbbe40703c393217ec811870059d151fc3",
+          "sha256_mask": "4f3b794cb9c4dd594bd22ba3603a10b230c55cd827f55f73e0ccebc02327bcbe"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/6d4c7782a1251f9c5dd4a4b5aae5deb5.png",
+          "mask": "1_Copy-move/masks/6d4c7782a1251f9c5dd4a4b5aae5deb5.png",
+          "sha256_tamper": "b8dae01cdb82ba04bc7a58bc989f7ead9e74905deaa8d9c8805b37ea71e6dd86",
+          "sha256_mask": "f633366d898b5822259b0f82bcffb3423a269feba45f5afb7015514c3fc55765"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/77c56c64340491ff00365ed523fdbe7a.png",
+          "mask": "1_Copy-move/masks/77c56c64340491ff00365ed523fdbe7a.png",
+          "sha256_tamper": "126900412efb22cd8e5ce6807386823f5e338dc05069f3463f0dfa2dda8208e1",
+          "sha256_mask": "59c054be24b01a51f3c234e79f599167a2134794f45d6a0d036e6f85b1454b23"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/8339b51180c226c94e390562dcef9e4a.png",
+          "mask": "1_Copy-move/masks/8339b51180c226c94e390562dcef9e4a.png",
+          "sha256_tamper": "c19916e94f42d20468743bf422e74efc60188cda7332b4666cecff5001f6bb5b",
+          "sha256_mask": "b4c41f8fe4e1b02e5c4fc2ca101fbed35ea39030d5269233f35ca4cf349025b9"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/8d5f1e1fb1aaa3f67cd89dff8136b9f4.png",
+          "mask": "1_Copy-move/masks/8d5f1e1fb1aaa3f67cd89dff8136b9f4.png",
+          "sha256_tamper": "b4f8036a9f9055ed02a568b9281875f6f63e24ae4438f976d5c614447469f78e",
+          "sha256_mask": "31b09eb1e60731f157bbb1ef91ed28f2cece6d86316f7496b8ade15c321fad23"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/9a2899e50848920934d81a615faefc46.png",
+          "mask": "1_Copy-move/masks/9a2899e50848920934d81a615faefc46.png",
+          "sha256_tamper": "b59b64defd9e87f90991ede449eeb5bf10f2c0e969c3c37e844013180b8d8d58",
+          "sha256_mask": "c8eba65399bfa8e87a3dcf28c4c2176ea42cd34ecf71543f7613c79cc66ed01a"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/a57588f0bdba1bb6cdd146799cf66a24.png",
+          "mask": "1_Copy-move/masks/a57588f0bdba1bb6cdd146799cf66a24.png",
+          "sha256_tamper": "e7fc56b7ada8a27feddf53fc8ed52c84d43b030bef34773bd9dcb4b1cce51f0c",
+          "sha256_mask": "cbbe23d7507da172e8cc429f820658c6798f04c8c968d95991b5d989d3d09d36"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/af3b2320e41df9d534d848cfab6e0287.png",
+          "mask": "1_Copy-move/masks/af3b2320e41df9d534d848cfab6e0287.png",
+          "sha256_tamper": "aa92c02f49a48ee2868dd76e2c5801cbcbb362dcfb89d7c66edf4e943802eefb",
+          "sha256_mask": "b18a9f18466d609583e3522d2d0e1721678b45bd0c7e59c9655cc8789f66830f"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/b8d3c1236b290d2f87fa2898c6f1df41.png",
+          "mask": "1_Copy-move/masks/b8d3c1236b290d2f87fa2898c6f1df41.png",
+          "sha256_tamper": "0c75408ee1a1bacb0f8546933bc7f6e8c1e4c27df40c23cca582f54d72e0a69a",
+          "sha256_mask": "bea7ec59c9ff55c367c7b3165dad4e8212b3a3bcc1b2509f9c8ad7b7e1729599"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/c35a87cf67011ba24f5b32e1418fb58a.png",
+          "mask": "1_Copy-move/masks/c35a87cf67011ba24f5b32e1418fb58a.png",
+          "sha256_tamper": "e9e44def2ec0a3a123831db4b2cc3104f9e1423c5060a12c440b397223c6a7e4",
+          "sha256_mask": "b7584efc28ec97690024cf1b7fde8c7173101deefdf1372ddfa9a93a5bee8f31"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/cd5f0bc30f2dba1fc8bc029306cd9a39.png",
+          "mask": "1_Copy-move/masks/cd5f0bc30f2dba1fc8bc029306cd9a39.png",
+          "sha256_tamper": "58d5c3add06ecde30eb6adc8fbd474a82d1f4bfd7be500f641d70c0a8303b67c",
+          "sha256_mask": "e6e375d89218712d4aed710f67787b6f6e659b5e5180ba5ab63b8973155e0d39"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/d6752816b647df31a544b66a402a17e5.png",
+          "mask": "1_Copy-move/masks/d6752816b647df31a544b66a402a17e5.png",
+          "sha256_tamper": "947b6982ec2de0ba2ad0b92cc213ccf1a8af4e7ab65fbd8e22bd8e9be01f589b",
+          "sha256_mask": "1b0b1bdd8df9d6684dc18890c7a94e40df099d7db5fb969659db1f954ab5490d"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/df72c416f3b3a18ea6dc812f510a9832.png",
+          "mask": "1_Copy-move/masks/df72c416f3b3a18ea6dc812f510a9832.png",
+          "sha256_tamper": "bfe3c0fdd3ea0648696cbb5f67dbaca957cbdc5c523356896ec3fd18c1e37afb",
+          "sha256_mask": "be292c1d480e9a428bad234ec9dd0cb3882b5adf647001f04d3c69500423ca7d"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/eb6b6e9947983b058cf4d794a5d45559.png",
+          "mask": "1_Copy-move/masks/eb6b6e9947983b058cf4d794a5d45559.png",
+          "sha256_tamper": "f476050a4b029ebe8ffd9f253fb5f7127a6a63d6bb973d363d287cf8d0d5d11b",
+          "sha256_mask": "11e02dd25e64333c25439d9148168ecb6b3123628630eb7762a0d19ebf796633"
+        },
+        {
+          "tamper": "1_Copy-move/tamper/f524a3ee6b7ea028f5d6ff69464f4036.png",
+          "mask": "1_Copy-move/masks/f524a3ee6b7ea028f5d6ff69464f4036.png",
+          "sha256_tamper": "c5b0b98cf8d341cddda7fac956c64b2b99fea40c5ccab0d19e5fd5c40ab5bc5d",
+          "sha256_mask": "91df25d77ff992b2e5c8b63b5bd79a932a2567ed8ec135aa35ee1d4dbcafb0b8"
+        }
+      ]
+    },
+    "2_Splicing": {
+      "available": 830,
+      "selected": 24,
+      "items": [
+        {
+          "tamper": "2_Splicing/tamper/0049b03c573ed561d785090ee63420ee.png",
+          "mask": "2_Splicing/masks/0049b03c573ed561d785090ee63420ee.png",
+          "sha256_tamper": "9dcd72e9163c66d4a0d4968d05d699d9513973040c7b0978a9aa52e59da44dd9",
+          "sha256_mask": "8c4c783245a9fc451e16e36e7f14abbb4aa092deee932a5c1a00a032d03c985d"
+        },
+        {
+          "tamper": "2_Splicing/tamper/0bd3706c82c685061a57b0bb17e65d95.png",
+          "mask": "2_Splicing/masks/0bd3706c82c685061a57b0bb17e65d95.png",
+          "sha256_tamper": "134708a9dd91259537ab815fe0fbda36fea07f3db72616ec794e0f9f1136bef2",
+          "sha256_mask": "9f4f5d4fe1e8bdfa2dc7cc5afb5df65960fa903fee6e18eb4e228fccc90907d2"
+        },
+        {
+          "tamper": "2_Splicing/tamper/14e021bc2ebe19b76947389fa3c712fa.png",
+          "mask": "2_Splicing/masks/14e021bc2ebe19b76947389fa3c712fa.png",
+          "sha256_tamper": "4908e50542ee005802d74df7d36bd47dbfcd449c5fa4ed97330d3da02571aa73",
+          "sha256_mask": "cd3e13ed5d8160a0a8b282b2f61bda77e29f421f02cb848adb4b3608955c6e14"
+        },
+        {
+          "tamper": "2_Splicing/tamper/20bc94ca66f9537bc397a58f1e21795d.png",
+          "mask": "2_Splicing/masks/20bc94ca66f9537bc397a58f1e21795d.png",
+          "sha256_tamper": "6ff8e45b50c2721fb2002e34673f03b6cb347dfe2fb68317a785d7979e09cb8b",
+          "sha256_mask": "372dc9abcdd0f4a8da12d999605564bd5d944df3d6da82a2e15808bbeac6ff3b"
+        },
+        {
+          "tamper": "2_Splicing/tamper/2afc0a1675c0a2e25ec995d1d3887daa.png",
+          "mask": "2_Splicing/masks/2afc0a1675c0a2e25ec995d1d3887daa.png",
+          "sha256_tamper": "6f832bd05ecae1303db6e72c5e0c7ca4917ef8d064ed2a3c514183b02479b8bc",
+          "sha256_mask": "f4a7bffe75ed9f9199a56ddb8708fc76ed0129d8b0671c90b6dd890d711950b6"
+        },
+        {
+          "tamper": "2_Splicing/tamper/35780335c3eb83674a31437003347615.png",
+          "mask": "2_Splicing/masks/35780335c3eb83674a31437003347615.png",
+          "sha256_tamper": "7cddd201adcb02c6b8856572377e0f7cffa7ac21cde34788333c8da1bbb53b29",
+          "sha256_mask": "64548e02146c3fbf7e91ad917f2451385a31eb250d0eebe79cafa518c6ea1738"
+        },
+        {
+          "tamper": "2_Splicing/tamper/3f36897a72406956ab16c2bb7029b431.png",
+          "mask": "2_Splicing/masks/3f36897a72406956ab16c2bb7029b431.png",
+          "sha256_tamper": "d0fabcd38cf6c74c1fc4f47e2c796c9eb97defd667403aaf61ab413667a24a2b",
+          "sha256_mask": "55c75ab83a65e1ff5ef8d4d40fc60f3d6abf5774e8ebed30dd763aada76282eb"
+        },
+        {
+          "tamper": "2_Splicing/tamper/482afef40f0660f5ae432fc2d1e9fd50.png",
+          "mask": "2_Splicing/masks/482afef40f0660f5ae432fc2d1e9fd50.png",
+          "sha256_tamper": "0ecfe0551178a29892434c2905f6f3ad85edfc894647af50264aec2202bfbd1a",
+          "sha256_mask": "b0e4c5bebb3982f316c5e1bbcf86ddbd7ef129148f335705300713ce67bdbd9a"
+        },
+        {
+          "tamper": "2_Splicing/tamper/51357e53409f9b73814cec31c931e740.png",
+          "mask": "2_Splicing/masks/51357e53409f9b73814cec31c931e740.png",
+          "sha256_tamper": "2fca44057eedfd69d052a03235e6a34b46e61b0d98e57a5fb779db1d8d72a453",
+          "sha256_mask": "673f0f3582eb8c6dec0bd768f0b6a783ae45e1f6383235c32d278c06394f4798"
+        },
+        {
+          "tamper": "2_Splicing/tamper/5d35723a4b1d62e021ddb043a8fbfc5d.png",
+          "mask": "2_Splicing/masks/5d35723a4b1d62e021ddb043a8fbfc5d.png",
+          "sha256_tamper": "b86cbaad470d2ba358b20401155b078e09ef01759a7d80e695e0243a3c5b1995",
+          "sha256_mask": "7ba742ab424f4769eeddd582c5025dee7fa7ff9dd3c2f8e858e00b2135478e07"
+        },
+        {
+          "tamper": "2_Splicing/tamper/66f864a3c383020da10b2d6cece78cbd.png",
+          "mask": "2_Splicing/masks/66f864a3c383020da10b2d6cece78cbd.png",
+          "sha256_tamper": "496f3d99dcd5ba455c77f25dd068b61b66f4fd4e1018a5bd3667deb383bf7a45",
+          "sha256_mask": "61120ce2bbf34c3cb84a788a489de343951a6ac1a2016096b07278a8bedb8ab6"
+        },
+        {
+          "tamper": "2_Splicing/tamper/6fc13732e17d5b8b8cafc3748310bfbf.png",
+          "mask": "2_Splicing/masks/6fc13732e17d5b8b8cafc3748310bfbf.png",
+          "sha256_tamper": "926c24243c3a62e9c0ed80fcb46da859697502b953592d447e8545a907f7d0d9",
+          "sha256_mask": "e7be4b1e7967d2f2b09ca41c1460bc3d550ca9407492a82cb79f680861827a10"
+        },
+        {
+          "tamper": "2_Splicing/tamper/7ba36c34cb9b994bbedabe65df6eccec.png",
+          "mask": "2_Splicing/masks/7ba36c34cb9b994bbedabe65df6eccec.png",
+          "sha256_tamper": "25f3031f24fc999c652b72e11bc292f9eb8ee482318dbff258e2f4beb1a5ec2b",
+          "sha256_mask": "26c50fa5b4292f222f8a0ada48a4c1d104faa740192a1d8c39f255d4ff117a31"
+        },
+        {
+          "tamper": "2_Splicing/tamper/87f84e37aa67d60a8a52de56e0e9749a.png",
+          "mask": "2_Splicing/masks/87f84e37aa67d60a8a52de56e0e9749a.png",
+          "sha256_tamper": "3c73c337e2a894b7699b77f28e37976cc63703ef96e10e00f7997786a4f4525c",
+          "sha256_mask": "69c96e719318aeb5895d548b5a0f1d9529b83af7cd6e348443cb5cc00a2490d8"
+        },
+        {
+          "tamper": "2_Splicing/tamper/92d2a674d64ba2924822d91935179037.png",
+          "mask": "2_Splicing/masks/92d2a674d64ba2924822d91935179037.png",
+          "sha256_tamper": "a814b5a0db9b8c722820c0161f5f8852dadaf7130b3fe192e9492ca2be899666",
+          "sha256_mask": "24669eb2a425fba548881ee7211ebe0fecefba73b09cc124b9881c78a1ad5f4f"
+        },
+        {
+          "tamper": "2_Splicing/tamper/9d4b788c4d57b46c84b25a61dd55299b.png",
+          "mask": "2_Splicing/masks/9d4b788c4d57b46c84b25a61dd55299b.png",
+          "sha256_tamper": "8db1f989e282ed6b1b7dd32597264a9ce0106ae899af86a8f9c0ad5479fa69e7",
+          "sha256_mask": "e6ebc38209fa32f11716bc12cd253539c03cd2283c372018534497f37e85b1d1"
+        },
+        {
+          "tamper": "2_Splicing/tamper/a86ad09670abbc59a70781cbb1746e95.png",
+          "mask": "2_Splicing/masks/a86ad09670abbc59a70781cbb1746e95.png",
+          "sha256_tamper": "8e7639b29e9506d858e4fd4bdb0041e6dca6ad91ef79cee6344fd67039ef6877",
+          "sha256_mask": "02a9b48e84256d2137d73acdd1b2d59a34f7c9ba90a623fdda18862d94bc3c51"
+        },
+        {
+          "tamper": "2_Splicing/tamper/b071930905211346855c28c39d5fa9a4.png",
+          "mask": "2_Splicing/masks/b071930905211346855c28c39d5fa9a4.png",
+          "sha256_tamper": "16870cad5ccdf5246bdaf8bd19ba4106184c3afc3acd17d1f120982c515d0551",
+          "sha256_mask": "98d88fee821975528f020b5975e0bf8be32d47ae8d2a1c139a458c8115d068f0"
+        },
+        {
+          "tamper": "2_Splicing/tamper/bcaad7c53c6c38e191c18f55a3adc725.png",
+          "mask": "2_Splicing/masks/bcaad7c53c6c38e191c18f55a3adc725.png",
+          "sha256_tamper": "9319dabaeba6ef836489d1081a16201492d9ebfdaf89398936d1650d0f1df9b0",
+          "sha256_mask": "506d8c7dd91dd1216fb30902c7f6f5e7a7fbe77aea46b3a5a61fe31e26b6163e"
+        },
+        {
+          "tamper": "2_Splicing/tamper/c71718521699ba5a9e098bd1b2ae4ede.png",
+          "mask": "2_Splicing/masks/c71718521699ba5a9e098bd1b2ae4ede.png",
+          "sha256_tamper": "5f8a6f30e20abe4ef626c0903264b3b937f7d0a5c4f957da23c492aa9a75ca29",
+          "sha256_mask": "09779a0faa986bec6c4502fa7433b7a8ffd10291b25bcaaba8dfbb08768e0578"
+        },
+        {
+          "tamper": "2_Splicing/tamper/d1b5c9be4ec8a6543ddfe7084d58e32b.png",
+          "mask": "2_Splicing/masks/d1b5c9be4ec8a6543ddfe7084d58e32b.png",
+          "sha256_tamper": "e33d5d2e6478467b651172bff6d1c352195ba1dba1f7f8dabea6993bb377068c",
+          "sha256_mask": "24561a7dbed6de341a5c28651eda0d29d29c7e68a612090c202d3e357fbdbf69"
+        },
+        {
+          "tamper": "2_Splicing/tamper/dd9d9f7a847f4c8ca0690be26ad50527.png",
+          "mask": "2_Splicing/masks/dd9d9f7a847f4c8ca0690be26ad50527.png",
+          "sha256_tamper": "3e5d2c6dceae5185bc4426e98a5ce2f15fe8904c7bb396ab5bd7255e85f34146",
+          "sha256_mask": "eac11fad352c02ba199f02bdfeceee543b3d19d1650d0eb04fbd2e2fd2c55d91"
+        },
+        {
+          "tamper": "2_Splicing/tamper/eb2ad1557046f3be2bb809cb53adeb7a.png",
+          "mask": "2_Splicing/masks/eb2ad1557046f3be2bb809cb53adeb7a.png",
+          "sha256_tamper": "50b5caceef950de058b17afe45aafaa4bf045ac91ad470ebc7030657bad8504b",
+          "sha256_mask": "4b88c0e2db69d678c4c177d4a3f682ac8c88a1eb15aeb4dedaa7f60ada00a0bb"
+        },
+        {
+          "tamper": "2_Splicing/tamper/f5a928c500b9e5c38f4c4f4d3ab11f0c.png",
+          "mask": "2_Splicing/masks/f5a928c500b9e5c38f4c4f4d3ab11f0c.png",
+          "sha256_tamper": "e43b211ff1ff25758afd0258e14097bebed4c6c927eda1ed76ef7825af2b892f",
+          "sha256_mask": "e7b35b29290ab07e605fb5530ad0c0c3300c02bdc536922d4920cdccabbe1881"
+        }
+      ]
+    },
+    "3_Removal": {
+      "available": 1016,
+      "selected": 24,
+      "items": [
+        {
+          "tamper": "3_Removal/tamper/003a444b58fce6515c2136079f5b6b7c.png",
+          "mask": "3_Removal/masks/003a444b58fce6515c2136079f5b6b7c.png",
+          "sha256_tamper": "2947ebb1787c8aa55e84e523fdcf2b6fcb530e8f1350ab05bf345b735937f04f",
+          "sha256_mask": "9184902b789d7c52060a3880e5a7ad470cb018581d9c126c301c2ed2a70de9e4"
+        },
+        {
+          "tamper": "3_Removal/tamper/0af82397cd958f639df2b02ecdc63ce2.png",
+          "mask": "3_Removal/masks/0af82397cd958f639df2b02ecdc63ce2.png",
+          "sha256_tamper": "c151fb8f1044b873f9960e57bb4a4fa8df6785754c92aad827e44a5c83f59e5e",
+          "sha256_mask": "fe2816224d118cc03d7ad2f1a5d450073635a1f6e8727dd3c18c6ca5276b2691"
+        },
+        {
+          "tamper": "3_Removal/tamper/13a001e5c42dd4779d4e6f394f6ebe18.png",
+          "mask": "3_Removal/masks/13a001e5c42dd4779d4e6f394f6ebe18.png",
+          "sha256_tamper": "fdb1717b388ba6648bceeb3026869d8b9c4c2e32760adc533b5b773d51c4d0f6",
+          "sha256_mask": "a53d9edcabd7125d7623ded7dd659c09240c3a0be1b1d30dbbe89bea639d0470"
+        },
+        {
+          "tamper": "3_Removal/tamper/1f233694b873066cb5b7238d2d6cd20c.png",
+          "mask": "3_Removal/masks/1f233694b873066cb5b7238d2d6cd20c.png",
+          "sha256_tamper": "3c5adb76604fe30abef2890e7212d92d8e6e2e544391b28e91c4941b4034ceff",
+          "sha256_mask": "d0822c02a861efcc426a9334b3971418d17b19bdeec10243a93bf3c4036b2c24"
+        },
+        {
+          "tamper": "3_Removal/tamper/2bbcd9cf6958279dc19fa075a4c8bdfd.png",
+          "mask": "3_Removal/masks/2bbcd9cf6958279dc19fa075a4c8bdfd.png",
+          "sha256_tamper": "83fff4a0ec77da2a20612ba77e4023e8bdca97181ad8268e48c01c09adc5b303",
+          "sha256_mask": "405f8d3ac8b3e9911d622072fd6f8cb50013f34b2209d469a9f4d213fcbe35e4"
+        },
+        {
+          "tamper": "3_Removal/tamper/35aa708ced4fb74081addd0c403fd096.png",
+          "mask": "3_Removal/masks/35aa708ced4fb74081addd0c403fd096.png",
+          "sha256_tamper": "f3df95d96f40bfaca211279f1f995159e2743420bd0857428ab1dfc0ee895862",
+          "sha256_mask": "2b232485516370393474bf008633e16482dc19584770eac9e1af6f3cc5f06d16"
+        },
+        {
+          "tamper": "3_Removal/tamper/3fa08a94ed5c58c59e2267d30aaf5013.png",
+          "mask": "3_Removal/masks/3fa08a94ed5c58c59e2267d30aaf5013.png",
+          "sha256_tamper": "52a06657ab49892e84f9a5627294ed7de16bc5f80bdf6aac3c22676be51b85ab",
+          "sha256_mask": "3a532ca93e94bbce35159a1ff01b9e13ef2f43458c468b038e0c0891e4a3ad02"
+        },
+        {
+          "tamper": "3_Removal/tamper/49914b3c86ed099f1f69ba2526f86b96.png",
+          "mask": "3_Removal/masks/49914b3c86ed099f1f69ba2526f86b96.png",
+          "sha256_tamper": "5f59ada8dadcc778d3078c8aeef68ccb80e141659cabc03262a0f526fde5e3f1",
+          "sha256_mask": "41c9127f3c23180253e13229db91e0884704661eb4941ec8a0f40697e32fff2e"
+        },
+        {
+          "tamper": "3_Removal/tamper/559a9341724235ba9d3120f2d8ce13aa.png",
+          "mask": "3_Removal/masks/559a9341724235ba9d3120f2d8ce13aa.png",
+          "sha256_tamper": "3edd7b8429608008eb67c23c93ac0b2246bc7670f3c779bd4d14c42ebbd1cee7",
+          "sha256_mask": "cf4f90b096f92776cd1079fc61d685d7eefd00a441f0f9b0129a5a9a5f0f6abb"
+        },
+        {
+          "tamper": "3_Removal/tamper/5ff33bcad16c377c52f1848002fe05a1.png",
+          "mask": "3_Removal/masks/5ff33bcad16c377c52f1848002fe05a1.png",
+          "sha256_tamper": "6d7cf960d3b9bcf391272a016f93cf7e5dbe66fc210a7cec16b6ac9f49d4147d",
+          "sha256_mask": "5fa489bc2b513bfae73951aa305a66b7c30e289582970fd656bbf683d1dd6587"
+        },
+        {
+          "tamper": "3_Removal/tamper/66a453559625cbc53c0264e6c2d00cf3.png",
+          "mask": "3_Removal/masks/66a453559625cbc53c0264e6c2d00cf3.png",
+          "sha256_tamper": "4dfe4d9ae9b259b6504a5a539d6154ddf3ff35423d36f4bec60b9d4be0eb678c",
+          "sha256_mask": "224662f25e1580cbdab47b9688e0d745b7ddb241bfe2450f28794851fed1a076"
+        },
+        {
+          "tamper": "3_Removal/tamper/71464567677dd838187b955c5d9dc0ec.png",
+          "mask": "3_Removal/masks/71464567677dd838187b955c5d9dc0ec.png",
+          "sha256_tamper": "78960c266df6e62e03fec977cc709e090d914accd1deefb6ce886d075f8eef31",
+          "sha256_mask": "f982d6898e08cbf27459585e65399e828bb176659092e9fbf7354bfde169ab0f"
+        },
+        {
+          "tamper": "3_Removal/tamper/7e5277dc11ff3a82a62701c76d1c7047.png",
+          "mask": "3_Removal/masks/7e5277dc11ff3a82a62701c76d1c7047.png",
+          "sha256_tamper": "7722d79d0e753bab3e8834e745713002fa3ebe9c76171ff6d05bed16c8e103bc",
+          "sha256_mask": "5c3fabae5caf11a7a7ba7099aedd0d54aba6e023efa8dd54ade8bb85c333f28b"
+        },
+        {
+          "tamper": "3_Removal/tamper/885b579d62e5afe4af782dbcab135e2a.png",
+          "mask": "3_Removal/masks/885b579d62e5afe4af782dbcab135e2a.png",
+          "sha256_tamper": "d7a831d12f79ca8b53faebf7e9f8b14fb55ecc2a90da1c2b271a9950dd838fe0",
+          "sha256_mask": "d270c9409c7e58c8d12c74fd091cb1c18d9a5e7563faecf6821446293f9432cf"
+        },
+        {
+          "tamper": "3_Removal/tamper/901d6eec383e7cdf51bdad2cf816d005.png",
+          "mask": "3_Removal/masks/901d6eec383e7cdf51bdad2cf816d005.png",
+          "sha256_tamper": "6748b56c68613f4a7e71d15616f6feafa4f2f5dafcb1dabc1140dc93078e0baa",
+          "sha256_mask": "17ea2d16f68b0383d4ba70deb1a6ad2bff6004cd379a26568e6be24d9d192c31"
+        },
+        {
+          "tamper": "3_Removal/tamper/988b9a0f68c71d8cd21a14b15e303b64.png",
+          "mask": "3_Removal/masks/988b9a0f68c71d8cd21a14b15e303b64.png",
+          "sha256_tamper": "33568bbfbb00e2012caa146f172cf7d33013ed3c655a33de5c6d3c3c6ef294c3",
+          "sha256_mask": "b3503f4f4502e525786472cb6ff2b400f0d2746dcc251e9907ef2dacb58bf179"
+        },
+        {
+          "tamper": "3_Removal/tamper/a35e1033ec43fdd60916445fee63dc6e.png",
+          "mask": "3_Removal/masks/a35e1033ec43fdd60916445fee63dc6e.png",
+          "sha256_tamper": "cf542d13daba23e244dbb69d6abd89e5aff04e47dd765c07f19e6b0b2c77b4c7",
+          "sha256_mask": "196a7317c1edb1fc0a4e95cd9d7e0599188be26b0062b3741868da9b4a5e9daa"
+        },
+        {
+          "tamper": "3_Removal/tamper/af93e4709fe3b23a375f1e91bb0a41ef.png",
+          "mask": "3_Removal/masks/af93e4709fe3b23a375f1e91bb0a41ef.png",
+          "sha256_tamper": "b3fc4236b6047496a179dd0c312eabdbf3729af54e4aabbc3cf6bfc7d5d71e51",
+          "sha256_mask": "fe9b3faa0837821742ec4ab45b850383c1216a738298731e4b4d91b0adf25c75"
+        },
+        {
+          "tamper": "3_Removal/tamper/ba6ab6898e7da0fa64900e5a587ef4d8.png",
+          "mask": "3_Removal/masks/ba6ab6898e7da0fa64900e5a587ef4d8.png",
+          "sha256_tamper": "e97ed1234817b9b5dc5d735402ca8054f1ac2f692ec00256c88fc05305f1c555",
+          "sha256_mask": "ea59544b1548e6bf7ec2059e386ccfc723be870bf1d49687cc09a15aaf84a1a6"
+        },
+        {
+          "tamper": "3_Removal/tamper/c14dffcb0634672263158148df392356.png",
+          "mask": "3_Removal/masks/c14dffcb0634672263158148df392356.png",
+          "sha256_tamper": "e136b58e220276779b25a22e2e45362084a4919c92ad1c9933f962152fb19193",
+          "sha256_mask": "ca7ef6b2c4de99f411d4be1c9202ca688114eed193e6fe493fce26fadb1b7545"
+        },
+        {
+          "tamper": "3_Removal/tamper/cc03072972dfb5b77d386e8896fb41fa.png",
+          "mask": "3_Removal/masks/cc03072972dfb5b77d386e8896fb41fa.png",
+          "sha256_tamper": "b861cd921406fd0f071cab89fd502f5198772e84baddddcd32e1f7b7117b050f",
+          "sha256_mask": "5a2477d2c5d07eb53c91eaeece9f075e19b4670f4243d17273d459f1b40cd4a1"
+        },
+        {
+          "tamper": "3_Removal/tamper/d8d987306bc9079932dc26972039395d.png",
+          "mask": "3_Removal/masks/d8d987306bc9079932dc26972039395d.png",
+          "sha256_tamper": "a3c01e6f9f355a68329bcc32fdda570daa2d817f39725679a428b22fc7e0afcd",
+          "sha256_mask": "73870cff204c7e452a1c58d97752a6974aec0d0af16a0b9a99ff18343dffddcb"
+        },
+        {
+          "tamper": "3_Removal/tamper/e262f24dd3f424b62bbe9c82d6165686.png",
+          "mask": "3_Removal/masks/e262f24dd3f424b62bbe9c82d6165686.png",
+          "sha256_tamper": "39585d6a45b7b2ecfd6b6679027ea77b6ef78cd78db821746c43824c61b19ad3",
+          "sha256_mask": "0c35976c94c3c617c50b3cb07a17a8cee6430dae5798ae0bd28325c1d4ab653d"
+        },
+        {
+          "tamper": "3_Removal/tamper/ef19c3f48ecb63104235c32597de95e5.png",
+          "mask": "3_Removal/masks/ef19c3f48ecb63104235c32597de95e5.png",
+          "sha256_tamper": "7ff6f26932ee3e8dc13834b1fe4d044b494b8558c31444f0462d6a235307f18b",
+          "sha256_mask": "a1be0fdb53729efc3f3745828389e795df5c9c1d8660c2ca16affb20618c34e6"
+        }
+      ]
+    },
+    "4_Insertion": {
+      "available": 701,
+      "selected": 24,
+      "items": [
+        {
+          "tamper": "4_Insertion/tamper/01111cf6690099872aa289d5fb09f108.png",
+          "mask": "4_Insertion/masks/01111cf6690099872aa289d5fb09f108.png",
+          "sha256_tamper": "b4e37e04a145c4127c56d9583533041455885238695678a1b7f01ccd9ff73301",
+          "sha256_mask": "e445732c7a65f344a2e5b17db65cbade49b77f52a5310c9166f8b43bdafa5850"
+        },
+        {
+          "tamper": "4_Insertion/tamper/0ae77922ede8bd4d815bd9afbbc655e7.png",
+          "mask": "4_Insertion/masks/0ae77922ede8bd4d815bd9afbbc655e7.png",
+          "sha256_tamper": "206af8253a9dc6903ce171560a6339ca1d79d8b037d05ff575bb1113b8511c82",
+          "sha256_mask": "b28cb8d41af3e3a806dd917b30fee13ca96e0a22f33368b8332bb27146e516f8"
+        },
+        {
+          "tamper": "4_Insertion/tamper/13fc3e61bebf2e333c62f845dc41005b.png",
+          "mask": "4_Insertion/masks/13fc3e61bebf2e333c62f845dc41005b.png",
+          "sha256_tamper": "9738713a1ab94ca57753a26945e966c3dc52de131c4d122dc0083c11d573265e",
+          "sha256_mask": "128ede02880922cc23d232770f092a9a599dd2a4a3b89102cd7008347907495e"
+        },
+        {
+          "tamper": "4_Insertion/tamper/1ce103edbf736cc07e04186187e1770e.png",
+          "mask": "4_Insertion/masks/1ce103edbf736cc07e04186187e1770e.png",
+          "sha256_tamper": "4a4ae06756c7eb5f165e09ec366d383f08d91cf664985723c5c0e604958f5eb6",
+          "sha256_mask": "b1408b9db1854d00b534eda9f9de8d6d46b4c8ee6d6697a6c66697079c3a13e0"
+        },
+        {
+          "tamper": "4_Insertion/tamper/262d2f3e9efd4c1d68628eab336e98bb.png",
+          "mask": "4_Insertion/masks/262d2f3e9efd4c1d68628eab336e98bb.png",
+          "sha256_tamper": "1e7718a67897f4b0e817f769e714d9890e54ba081359b1f4b108610f491a7bd3",
+          "sha256_mask": "8d55470b1604484a5c0675acaba80927c1ac8df62114b509906dc5e9d10f32ee"
+        },
+        {
+          "tamper": "4_Insertion/tamper/30d1ef53eae640f0f6969d3ac2bd1fda.png",
+          "mask": "4_Insertion/masks/30d1ef53eae640f0f6969d3ac2bd1fda.png",
+          "sha256_tamper": "1ede86be31853d3a34c32e6576f1c975126f96d9bab25e3e4e856b251d150256",
+          "sha256_mask": "e602eccfc3a5207a894713d41f6c43a514280fd5c6f8d0f166f732459f07949e"
+        },
+        {
+          "tamper": "4_Insertion/tamper/3b33e341ecbfd853ee0c2c0b56a0dd2c.png",
+          "mask": "4_Insertion/masks/3b33e341ecbfd853ee0c2c0b56a0dd2c.png",
+          "sha256_tamper": "0125ab0340f35d23f58646ce60d026a3949d34d5fb5db0ad7f2e2a5b3b4633cd",
+          "sha256_mask": "0eccb1d87f9308212ecd193087d286b96ebc287f18490f1de0bf1f2793480a11"
+        },
+        {
+          "tamper": "4_Insertion/tamper/466ea558ed74cca5f4d3385e6c798f43.png",
+          "mask": "4_Insertion/masks/466ea558ed74cca5f4d3385e6c798f43.png",
+          "sha256_tamper": "7665fd70614d9df2baaefb9d52648d9c0a33660c5b9c5708315357cda046cde3",
+          "sha256_mask": "2d9ed20a47278a40594a2250b40128227a37a8a1b43f160b446ddbac042bcf91"
+        },
+        {
+          "tamper": "4_Insertion/tamper/5071855c573f504d617b2add95815f65.png",
+          "mask": "4_Insertion/masks/5071855c573f504d617b2add95815f65.png",
+          "sha256_tamper": "1bcc7950d96aa44f273c8d512956b7a8a520b90e56e710264e6f1afef8d5405f",
+          "sha256_mask": "716364101db185536be9977cf10f104245945df3fb6e8f792194110faa11d6f1"
+        },
+        {
+          "tamper": "4_Insertion/tamper/5d9b50cf57dae9c7a10f149e1889aff4.png",
+          "mask": "4_Insertion/masks/5d9b50cf57dae9c7a10f149e1889aff4.png",
+          "sha256_tamper": "d820cb626a45a3c92c5a53bcda3d81b86c5c2c709fa2176f062f7def0b95d42d",
+          "sha256_mask": "8d40c749d0469d635ea98659fe0c859c7f631a81bf98c71bb22db7df00345ffd"
+        },
+        {
+          "tamper": "4_Insertion/tamper/667e85e9c17bb732add6174f0e13254d.png",
+          "mask": "4_Insertion/masks/667e85e9c17bb732add6174f0e13254d.png",
+          "sha256_tamper": "fb4441448097c4707f3d8249895a43fd404b0efe637b67c6c98af2456154f780",
+          "sha256_mask": "4ec31a8174aaf60915e05984883c9628e3e4e7963e767a22041ffcb7cd8734de"
+        },
+        {
+          "tamper": "4_Insertion/tamper/7309b9e5b7e71bb8ac0ce3fc1e2faf57.png",
+          "mask": "4_Insertion/masks/7309b9e5b7e71bb8ac0ce3fc1e2faf57.png",
+          "sha256_tamper": "cae1183b6b7c198004a00a5d7322b334dfca29154ce023f47b4e3cd4dd042e39",
+          "sha256_mask": "230b41a8ebf1fe193f2b592ef8cc3d63b575ee93082a12f56414aa1704b749ee"
+        },
+        {
+          "tamper": "4_Insertion/tamper/7d62428163b0a458f0c574a33fda0898.png",
+          "mask": "4_Insertion/masks/7d62428163b0a458f0c574a33fda0898.png",
+          "sha256_tamper": "8eadf9a1b987aaf62a3a9f18a2e5b56ebb7207eb8767c5ea61eb1d56eb3d2654",
+          "sha256_mask": "f7a75aa8bfc0a8fe98dcaaf279853b0ac14a1433f6cac2a6664bbd1addb20d5b"
+        },
+        {
+          "tamper": "4_Insertion/tamper/8786162341439774f473ea0c1fbe495a.png",
+          "mask": "4_Insertion/masks/8786162341439774f473ea0c1fbe495a.png",
+          "sha256_tamper": "8b04f7b8e0db87dfdee7ec2f924ae0c51e646398972cd91574d885d505f87b9f",
+          "sha256_mask": "d821277be78c3931021a62ad8a5b26874fa5901dbdb6471f2bd3788d0fd16843"
+        },
+        {
+          "tamper": "4_Insertion/tamper/951c0231d400021afc9d4e4c4fa1ce65.png",
+          "mask": "4_Insertion/masks/951c0231d400021afc9d4e4c4fa1ce65.png",
+          "sha256_tamper": "fd84c54db982bf921910b75bd93d53d89ae30175900be9e666cb4e83d915d46d",
+          "sha256_mask": "5f30757bcd7f234c90d853da8511300e63ee42591a7e203e5923254ac1ea43d4"
+        },
+        {
+          "tamper": "4_Insertion/tamper/9fa1fb9e86e4fc5acfa0160eb4954436.png",
+          "mask": "4_Insertion/masks/9fa1fb9e86e4fc5acfa0160eb4954436.png",
+          "sha256_tamper": "987d2f2ec5970113f6d638d45e455add8c8111c23a6a262f056909a58fcb6288",
+          "sha256_mask": "672158bf2e9bb3b1515d384a9f1b7efbef67a0528812196c7230e259aadca2b8"
+        },
+        {
+          "tamper": "4_Insertion/tamper/a9bce040284791091ead1469fd89f35e.png",
+          "mask": "4_Insertion/masks/a9bce040284791091ead1469fd89f35e.png",
+          "sha256_tamper": "33912fc1395e85b59fa04c87df3f1376b6739ae8f67871573fccf99a3200ea01",
+          "sha256_mask": "dc5efebed85a1d43659c17c61ee5022a0234175f74b4fff1be4b476469ec20c4"
+        },
+        {
+          "tamper": "4_Insertion/tamper/b7020db431619bae81f60aaf61e6837f.png",
+          "mask": "4_Insertion/masks/b7020db431619bae81f60aaf61e6837f.png",
+          "sha256_tamper": "5e410bc87342570e6a717705c4a852179ef2a8a037a87c015c05429a27819ba9",
+          "sha256_mask": "7e39395fe1fc97820b50ea4b19588ef49886ae0eefc70de45d5e084604129997"
+        },
+        {
+          "tamper": "4_Insertion/tamper/c07491e24dbae04ce4b7e8703184ff4a.png",
+          "mask": "4_Insertion/masks/c07491e24dbae04ce4b7e8703184ff4a.png",
+          "sha256_tamper": "f1778a39f750f9509731b95b24388f8e54e67ab7d0deebceb20ff805dc8c98ff",
+          "sha256_mask": "991512990b5aeb96ed585dcd946ea0d595a10cbec79101c989e9f8b86cace96c"
+        },
+        {
+          "tamper": "4_Insertion/tamper/c931bef0a78f2cdb2e7fffa3ec993f83.png",
+          "mask": "4_Insertion/masks/c931bef0a78f2cdb2e7fffa3ec993f83.png",
+          "sha256_tamper": "d3608d0ef2d1ecbad414a54584992af72b27e78c53db44baab6e9dd74ef7dede",
+          "sha256_mask": "9f77ed4fd774f5e39e0face629733846cbb1d7bc58c6d65f80f9896b82a1c139"
+        },
+        {
+          "tamper": "4_Insertion/tamper/d688de3e3cf159770a858df6e656fa0a.png",
+          "mask": "4_Insertion/masks/d688de3e3cf159770a858df6e656fa0a.png",
+          "sha256_tamper": "08c8dad01e79d8a4e440455dfba2811db33d0fcd8bb2b0609b10a84627e0bde3",
+          "sha256_mask": "eac2495556de0d93f710f69db1271029e5116d7bdf85585b7c7c1bc8a531d84f"
+        },
+        {
+          "tamper": "4_Insertion/tamper/e435b5ef12fb70b735e571973fc75582.png",
+          "mask": "4_Insertion/masks/e435b5ef12fb70b735e571973fc75582.png",
+          "sha256_tamper": "7dd32930d63d23cdc16155626955e8e28c4a1370437643d83351a699c7557d11",
+          "sha256_mask": "ce52ffc19313aea03df5ed57cef5b81700ab555eca24e86258f37ab57303818f"
+        },
+        {
+          "tamper": "4_Insertion/tamper/eeac74e012b00bbe5e0f8fe40ab4e54a.png",
+          "mask": "4_Insertion/masks/eeac74e012b00bbe5e0f8fe40ab4e54a.png",
+          "sha256_tamper": "8486ea341cd456c603667a936d17f9c46686f48c40b955cfea2a28c425478252",
+          "sha256_mask": "1ae73b3a2207142534bc8e74f0a3685fe523f73d396e12b5f2dfa46e93a47993"
+        },
+        {
+          "tamper": "4_Insertion/tamper/f8125f668c6c74a2d96699ee798a2ed5.png",
+          "mask": "4_Insertion/masks/f8125f668c6c74a2d96699ee798a2ed5.png",
+          "sha256_tamper": "120f47d0c5666d39b174294611f40e0bbc6da6f8557988cc2073a65ac500f921",
+          "sha256_mask": "7f09cca6fb39aca890d5209e680735dc82e58fba6c969b160946213f8fb0d546"
+        }
+      ]
+    },
+    "5_Replacement": {
+      "available": 627,
+      "selected": 24,
+      "items": [
+        {
+          "tamper": "5_Replacement/tamper/003a5ba4f1f817af97a102776ced6ce9.png",
+          "mask": "5_Replacement/masks/003a5ba4f1f817af97a102776ced6ce9.png",
+          "sha256_tamper": "2cd7e60f024246421ac2e998b635f28d2ff6754f5c52bb25ca09caea9c388d37",
+          "sha256_mask": "e1030a0b1f496aa2540a6c4eb430a3da9259b2545433eee281afd17034048e96"
+        },
+        {
+          "tamper": "5_Replacement/tamper/0657eb42b836704777abf15bbd9473af.png",
+          "mask": "5_Replacement/masks/0657eb42b836704777abf15bbd9473af.png",
+          "sha256_tamper": "3ac6c735965dbb891ff918c6d3ea8fa9408d38046f363cb52e59b2ca53196493",
+          "sha256_mask": "d5b5f2311921391c65801e6d8ea6fcfefe59c1dec642c474834f52f254dbef66"
+        },
+        {
+          "tamper": "5_Replacement/tamper/1050dfe933b6e454daae1a9085b16fb7.png",
+          "mask": "5_Replacement/masks/1050dfe933b6e454daae1a9085b16fb7.png",
+          "sha256_tamper": "ed7f48b056a0cadd3f6f2058e83d2aebca7a1ab88987cec920e772fc5aad901e",
+          "sha256_mask": "770139cc439cae6b9e29679084a9915865f9859d4c27d52e46d7aa2ea5d83913"
+        },
+        {
+          "tamper": "5_Replacement/tamper/1c75f7ed469511f44c0a083abd5cbb11.png",
+          "mask": "5_Replacement/masks/1c75f7ed469511f44c0a083abd5cbb11.png",
+          "sha256_tamper": "948625cc6db8d9418d08cdab66a3efadd58ff9734d38ccc46e2543b9d359c132",
+          "sha256_mask": "3b33de96a0684db226ef38da4422ada9a467dcbc320bf241617d5c6719b41d82"
+        },
+        {
+          "tamper": "5_Replacement/tamper/27febf30ac39a915c08a116d317935db.png",
+          "mask": "5_Replacement/masks/27febf30ac39a915c08a116d317935db.png",
+          "sha256_tamper": "60b6f5e1aaf73048aa223ca0fc6b3d34bf70752a88e57789102d5afc2bdee921",
+          "sha256_mask": "80048d9792fe2920745e3ee31f4877376e3a89e2837ab1fbccf43838d4030f6f"
+        },
+        {
+          "tamper": "5_Replacement/tamper/33d05cc58c0f03ab0e1324925efd8307.png",
+          "mask": "5_Replacement/masks/33d05cc58c0f03ab0e1324925efd8307.png",
+          "sha256_tamper": "7cd6c1b741eaa88bb79305a19caaece6896c695ed55a8569a40782e799f27ac6",
+          "sha256_mask": "196819c30ffaf12f3159ebde7810a4e2e0800204ddffd772c895b2aad9cc5a39"
+        },
+        {
+          "tamper": "5_Replacement/tamper/413eb7460b93e876230320be6cef5d5f.png",
+          "mask": "5_Replacement/masks/413eb7460b93e876230320be6cef5d5f.png",
+          "sha256_tamper": "c12df801e6fa2ae5131033e64e474b7e5b3832a36774694bdc4aea9cf95945cc",
+          "sha256_mask": "cb6e8085b0f0e08ea79cb74c73820bd79674001df604eb4b081c6dc2970a8039"
+        },
+        {
+          "tamper": "5_Replacement/tamper/4a5b2c170d40bab7fec53c307e51edfc.png",
+          "mask": "5_Replacement/masks/4a5b2c170d40bab7fec53c307e51edfc.png",
+          "sha256_tamper": "bfa4988d5c97578e650ee79587a27bec102ea60a6aa2fe0064726e8a59e2eb0d",
+          "sha256_mask": "5d5b8dbe887b1873420fac24bbd1ce38fa5665afa0dc548b3853c6ab41519d8d"
+        },
+        {
+          "tamper": "5_Replacement/tamper/557c38e1cabaa375eb873aade3a4d733.png",
+          "mask": "5_Replacement/masks/557c38e1cabaa375eb873aade3a4d733.png",
+          "sha256_tamper": "80e9a7253d8d8204d5db870806c4ccfa6260b7134c483e9df0dd4922f549fbf2",
+          "sha256_mask": "cec25d99f512c70b7f2ca6a5be06cf75f629438cf9c196c7f31d7087a2b6f3b6"
+        },
+        {
+          "tamper": "5_Replacement/tamper/6037ab4d1d9f7cc109573b87627df9f0.png",
+          "mask": "5_Replacement/masks/6037ab4d1d9f7cc109573b87627df9f0.png",
+          "sha256_tamper": "9c4af87aea7f553e2dd0f81e7f8a8e3d4ae5d60014e4153c34c9d159a8f4e548",
+          "sha256_mask": "a6bfba2d0cfa24cd661293e7cff8019b820027b0434e1690620401e02da69de5"
+        },
+        {
+          "tamper": "5_Replacement/tamper/69f59a112b5746c731c69044ff188986.png",
+          "mask": "5_Replacement/masks/69f59a112b5746c731c69044ff188986.png",
+          "sha256_tamper": "f59c79a8cf6e71c53598c57e6e77c1eebc149b2f26f58826e357be0d5fe98f9f",
+          "sha256_mask": "14c2c65595b3a06c1b46a44f78ab457a1e87c4faec60bffb9c40f857c898e06c"
+        },
+        {
+          "tamper": "5_Replacement/tamper/7376b4e5dc10a835fad32f74a2b6f3a7.png",
+          "mask": "5_Replacement/masks/7376b4e5dc10a835fad32f74a2b6f3a7.png",
+          "sha256_tamper": "16646d2701ec453d1ef578633b0d211fd68dfaa6c9c3b468f078f5e7adb72edf",
+          "sha256_mask": "a4d73f560a04bd7d0ab55d4ac16eb75174525c093e061ddddd922f0d570ec8fd"
+        },
+        {
+          "tamper": "5_Replacement/tamper/7cf93651ee16432b5a64eb5a72d1d852.png",
+          "mask": "5_Replacement/masks/7cf93651ee16432b5a64eb5a72d1d852.png",
+          "sha256_tamper": "9e6ac46cafd7c2a4a8765d83baa01f6a6806507c81ef47d8f639c85467a9185e",
+          "sha256_mask": "35166397fbfa255eac1913a8906235ed2f62d2462e241986c49e3b185fcb9542"
+        },
+        {
+          "tamper": "5_Replacement/tamper/870ce8893cfec6490cd223e2f16e773f.png",
+          "mask": "5_Replacement/masks/870ce8893cfec6490cd223e2f16e773f.png",
+          "sha256_tamper": "db5dc4db0378d0e941d75b94376238b1ce44a4cad98acda0c47ec50786491faa",
+          "sha256_mask": "1f1b5ebcd98f15815b5b24a30795a33e59c0d4d69caaba715fcd16065a28b214"
+        },
+        {
+          "tamper": "5_Replacement/tamper/91163e5d94fdacd370ac5d313d653172.png",
+          "mask": "5_Replacement/masks/91163e5d94fdacd370ac5d313d653172.png",
+          "sha256_tamper": "e2a95cdf4bfa736e63b8481c60454c68ca751f1a7ccb48c71f657e7d2d4ad932",
+          "sha256_mask": "da49adf0084c331f014d1a5ac79b5af17534501153f7251b9760092378e22e1e"
+        },
+        {
+          "tamper": "5_Replacement/tamper/9b3813b3eb23197769eeb855b87ff4c7.png",
+          "mask": "5_Replacement/masks/9b3813b3eb23197769eeb855b87ff4c7.png",
+          "sha256_tamper": "27d315175a337d66b23dae4901a9dd6d7aa83bfe69d7f2280bf8a219bcf1074c",
+          "sha256_mask": "fa207d8a352ae44d8a6af1b837aa4fde04b9a2ea1202742a1be0b2ae41b36bfa"
+        },
+        {
+          "tamper": "5_Replacement/tamper/a92c079be97f2ba2310fcdd79e710ad4.png",
+          "mask": "5_Replacement/masks/a92c079be97f2ba2310fcdd79e710ad4.png",
+          "sha256_tamper": "a39374078203b116358e69e19940c2672ca459482c1482da2b9a9c936f9063c8",
+          "sha256_mask": "3653da2ee1ff0969432b30883ca399378929a34ec8f4876bc9c2f0f7cbd6e830"
+        },
+        {
+          "tamper": "5_Replacement/tamper/b0dba03973389461cdcac737854a5065.png",
+          "mask": "5_Replacement/masks/b0dba03973389461cdcac737854a5065.png",
+          "sha256_tamper": "d3fed57f314eb7fe207a6e1f46527ac1057a1c041655c87b2dfbf24b4533138b",
+          "sha256_mask": "f6b2d95fc16a8ef56d04e893b1fae916d31237688fba9fe797b648c33fc02ca5"
+        },
+        {
+          "tamper": "5_Replacement/tamper/bb3027b416a14729d8219b56d75cf7d7.png",
+          "mask": "5_Replacement/masks/bb3027b416a14729d8219b56d75cf7d7.png",
+          "sha256_tamper": "400fae49c37534d386803ceba283778dbf1c6965156e26d622e7d9fd8a553750",
+          "sha256_mask": "1adcaa7d9f4be0dc6b467644e9a58ca9bd30b8ff76aaa1260231968b84fd3596"
+        },
+        {
+          "tamper": "5_Replacement/tamper/c64f5b757981c4118e0242a986d119b6.png",
+          "mask": "5_Replacement/masks/c64f5b757981c4118e0242a986d119b6.png",
+          "sha256_tamper": "a5b19dc0affcf3e5190f4f801c5b6522bda166eba3e263652a9bd6f0207aa596",
+          "sha256_mask": "07261398752a4520a3c9c05b1d2c75187c219ae307a1e04231eb61f30a9e1de6"
+        },
+        {
+          "tamper": "5_Replacement/tamper/cf34670dc9ad0d1d29dd1765729abe89.png",
+          "mask": "5_Replacement/masks/cf34670dc9ad0d1d29dd1765729abe89.png",
+          "sha256_tamper": "0221c3299a7fa1505e0c825c2a8702da9d1d330e036b47380fb2eea400bd5c21",
+          "sha256_mask": "423839a4ef253b4e05b5b13f85a2892b52fcdd4721f2e8301f3d063c42962d61"
+        },
+        {
+          "tamper": "5_Replacement/tamper/da355aeec3f0eeb23fceeda5b6689675.png",
+          "mask": "5_Replacement/masks/da355aeec3f0eeb23fceeda5b6689675.png",
+          "sha256_tamper": "2c33592365a27ceaf4b1a6a12318a3503d0210107055831f5c3477ab9c93116f",
+          "sha256_mask": "004d6bfc36b9cddd622e6cf1fd784d7310e4c3846fc21c37ca39ec9997f50a97"
+        },
+        {
+          "tamper": "5_Replacement/tamper/e893507defad9b0f590931743861f425.png",
+          "mask": "5_Replacement/masks/e893507defad9b0f590931743861f425.png",
+          "sha256_tamper": "0fb751450b1c1f43bd1612cf9f05e8703176e7158010ba86a5608182e859d798",
+          "sha256_mask": "481d67e2dd3a2d02778007b5158f48645f54f861e77872c8a54a65dc8b4f944a"
+        },
+        {
+          "tamper": "5_Replacement/tamper/f3200471d39dc8ab348f54259d56bc7e.png",
+          "mask": "5_Replacement/masks/f3200471d39dc8ab348f54259d56bc7e.png",
+          "sha256_tamper": "e262368a0a45c18d719dccd7231f431a7dce130f3b832e92188ee954661addbd",
+          "sha256_mask": "011eb5e8f9b82f31078b5110e19c75c1d56c2cf518954fa772ac36783dfa91fe"
+        }
+      ]
+    }
+  }
+}

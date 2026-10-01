@@ -278,3 +278,44 @@ def test_degraded_kernel_with_unavailable_traditional_yields_failed():
     assert r["score"] is None
     assert r["source"] is None
     assert r["mode"] == "none"
+
+
+# --------------------------------------------------- §11.2 type（Q3，2026-09-28）
+def test_type_enum_covers_stfd_five_categories():
+    """Q3：枚举须覆盖 STFD 五类，且保留 recompress 兼容既有实现。"""
+    from forensics.fusion import TYPE_ENUM
+    for name in ("copy_move", "splice", "inpaint", "insertion", "replacement", "recompress"):
+        assert name in TYPE_ENUM, name
+
+
+def test_type_segment_accepts_insertion_and_replacement():
+    """Q3：新枚举值应能通过 _valid_type 并进入 type 段。"""
+    from forensics.fusion import fuse
+    out = fuse(_kernel(score=80.0, type_hint="insertion"), _trad(score=10.0))
+    assert out["type"]["type"] == "insertion"
+    out2 = fuse(_kernel(score=80.0, type_hint="replacement"), _trad(score=10.0))
+    assert out2["type"]["type"] == "replacement"
+
+
+def test_type_confidence_passthrough_from_kernel():
+    """Q3：内核给的 type_confidence 应透传到 type 段。"""
+    k = _kernel(score=80.0, type_hint="splice")
+    k["type_confidence"] = 0.83
+    out = fuse(k, _trad(score=10.0))
+    assert out["type"]["confidence"] == 0.83
+
+
+def test_type_confidence_none_when_absent():
+    """Q3：内核未给置信度时为 None，不得编造。"""
+    out = fuse(_kernel(score=80.0, type_hint="splice"), _trad(score=10.0))
+    assert out["type"]["confidence"] is None
+
+
+def test_type_confidence_takes_max_when_both_agree():
+    """Q3：两路类型一致时取较大置信度。"""
+    k = _kernel(score=80.0, type_hint="splice")
+    k["type_confidence"] = 0.61
+    t = _trad(score=10.0, type_hint="splice")
+    t["type_confidence"] = 0.74
+    out = fuse(k, t)
+    assert out["type"]["confidence"] == 0.74

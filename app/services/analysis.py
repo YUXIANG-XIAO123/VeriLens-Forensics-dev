@@ -17,6 +17,7 @@ from pathlib import Path
 
 from forensics.fusion import fuse
 from forensics.kernels import get_provider, list_providers
+from forensics.method_note import describe_method
 
 DEEP_PROVIDER = "open_vmunet"
 TRAD_PROVIDER = "traditional"
@@ -37,6 +38,7 @@ def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
         "heatmap_path": None,
         "overlay_path": None,
         "type_hint": None,
+        "type_confidence": None,
         "elapsed_ms": elapsed_ms,
         "source": None,          # §13.4：失败统一取 None
         "meta": {},
@@ -116,10 +118,15 @@ def run_profile(image_path: str) -> dict:
     final = meta.get("fusion") or {}
     if not final:
         return {"error": r.get("message") or "能力包未返回融合结论"}
+    deep = meta.get("deep") or {}
+    trad = meta.get("traditional") or {}
+    # 2026-09-28（Q3）：与 run_analysis 对齐 —— 能力包的单结论也附篡改手法说明。
+    if not final.get("method_note"):
+        final["method_note"] = describe_method(deep, trad, final)
     return {
         "final": final,
-        "traditional": meta.get("traditional") or {},
-        "deep": meta.get("deep") or {},
+        "traditional": trad,
+        "deep": deep,
         "kernel": PROFILE_PROVIDER,
         # 2026-09-19 Owner：与 run_analysis 对齐 —— 能力包也要给出「实际执行的内核」
         "kernel_used": PROFILE_PROVIDER,
@@ -246,6 +253,12 @@ def run_analysis(image_path: str, kernel: str = "auto",
     interp["selection_source"] = selection_source
     interp["guess_domain"] = guess_domain
     interp["guess_confidence"] = guess_confidence
+    # 2026-09-28（Q3）：篡改手法说明 —— 基于本次已有证据的**描述性**输出，
+    #   与 type_classifier 的判别式输出不同，不受逐类门槛约束（详见 forensics/method_note.py）。
+    #   在此处一次生成，报告页与 PDF 共用同一份文本。
+    #   ⚠️ 必须放在 interp 之后：实验性 / 域不匹配时说明要降级措辞，
+    #   否则会出现页面提示「不可直接作为篡改结论」而同屏说明却给出确定性手法的矛盾。
+    final["method_note"] = describe_method(deep, trad, final, interpretation=interp)
     return {"final": final, "traditional": trad, "deep": deep, "kernel": kernel,
             "kernel_used": kernel_used, "interpretation": interp}
 

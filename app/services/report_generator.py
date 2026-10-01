@@ -16,6 +16,7 @@ import hashlib
 import re
 from datetime import datetime
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -205,10 +206,33 @@ def build_report_payload(analysis: dict, image: dict | None = None,
             maturity = "已验证" if interpretation["kernel_maturity"] == "stable" else "实验性"
             verdict_fields.append(["内核成熟度", maturity])
 
+    _TYPE_CN = {
+        "copy_move": "同图复制", "splice": "拼接", "inpaint": "修补填充",
+        "insertion": "插入", "replacement": "替换", "recompress": "重压缩",
+    }
     type_seg = final.get("type") if isinstance(final.get("type"), dict) else {}
-    type_text = f"整图最可疑类型：{type_seg.get('type') or 'unknown'}"
-    if type_seg.get("sources"):
-        type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+    type_name = _TYPE_CN.get(str(type_seg.get("type")))
+    if type_name:
+        _conf = type_seg.get("confidence")
+        type_text = f"整图最可疑类型：{type_name}"
+        if isinstance(_conf, (int, float)):
+            type_text += f"，置信度 {_conf * 100:.0f}%"
+        if type_seg.get("sources"):
+            type_text += f"（来源：{'、'.join(str(s) for s in type_seg['sources'])}）"
+    else:
+        type_text = "无法判定类型（未达类型输出门槛，或该类型未通过逐类门槛）"
+
+    # 2026-09-28（Q3）：篡改手法说明 —— 描述性输出（见 forensics/method_note.py），
+    #   与上面的 type_text（判别式、当前不开放）并列呈现，二者不互相替代。
+    _mn = final.get("method_note") if isinstance(final.get("method_note"), dict) else {}
+    method_block = {
+        "available": bool(_mn.get("available")),
+        "headline": _txt(_mn.get("headline")),
+        "note": _txt(_mn.get("note"), ""),
+        "evidence": [str(s) for s in (_mn.get("evidence") or [])],
+        "limits": [str(s) for s in (_mn.get("limits") or [])],
+        "caveat": _txt(_mn.get("caveat"), ""),
+    }
 
     notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"]
     if str(final.get("source")) == "fallback":
@@ -236,6 +260,7 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "image_fields": image_fields,
         "verdict_fields": verdict_fields,
         "type_text": type_text,
+        "method_block": method_block,
         "engine_rows": _engine_rows(deep, trad),
         "evidence_images": _evidence_images(deep, trad),
         "notes": notes,
@@ -269,6 +294,26 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         Spacer(1, 6),
         Paragraph(payload["type_text"], styles["body"]),
     ]
+
+    # 2026-09-28（Q3）：篡改手法说明（描述性）。文本经 XML 转义后再进 Paragraph，
+    #   避免证据串里的 "<" "&" 被 reportlab 当作标记解析而报错。
+    _mb = payload.get("method_block") or {}
+    if _mb.get("available"):
+        story += [
+            Spacer(1, 4),
+            Paragraph("篡改手法说明（倾向性描述，非认定）", styles["cell_label"]),
+            Paragraph(escape(_mb.get("headline", "")), styles["body"]),
+        ]
+        if _mb.get("note"):
+            story.append(Paragraph(escape(_mb["note"]), styles["body"]))
+        if _mb.get("evidence"):
+            story.append(Paragraph("证据要点", styles["cell_label"]))
+            story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _mb["evidence"]]
+        if _mb.get("limits"):
+            story.append(Paragraph("本次限制", styles["cell_label"]))
+            story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _mb["limits"]]
+        if _mb.get("caveat"):
+            story.append(Paragraph(escape(_mb["caveat"]), styles["note"]))
 
     for item in payload["evidence_images"]:
         # 半幅宽 + 高度上限：证据图不占满整页，报告整体控制在 1-2 页

@@ -70,7 +70,9 @@ CONFLICT_CONCLUSION = "深度未见异常但传统线索强烈，需人工复核
 FAILED_CONCLUSION = "分析失败：深度与传统通道均不可用，无可用结论。"
 
 # type 枚举（契约 §2 / §11.2）
-TYPE_ENUM = ("splice", "copy_move", "recompress", "inpaint")
+#   2026-09-28：对齐 STFD 五类（Q3）。新增 insertion / replacement；
+#   recompress 无对应数据集，保留仅为兼容既有实现。
+TYPE_ENUM = ("copy_move", "splice", "inpaint", "insertion", "replacement", "recompress")
 
 _KERNEL_USABLE_STATUS = ("ok",)                 # §6 规则 1：仅 status="ok" 走加权
 _TRAD_USABLE_STATUS = ("ok", "degraded")        # §5：传统 degraded（部分线索失败）仍可用
@@ -126,19 +128,32 @@ def _deep_source(kernel: dict, notes: list) -> str:
     return "live"
 
 
+def _conf(value: Any) -> Optional[float]:
+    """类型置信度：仅接受数值，其余一律 None（不编造）。"""
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
 def _type_segment(kernel: dict, trad: dict, notes: list) -> dict:
-    """type 段（契约 §11.2）：深度可用以深度为准 → 深度未知取传统 → 冲突无法裁决取 unknown。"""
+    """type 段（契约 §11.2）：深度可用以深度为准 → 深度未知取传统 → 冲突无法裁决取 unknown。
+
+    2026-09-28（Q3）：新增 confidence 透传。两路类型一致时取较大置信度；
+    类型未知或冲突时置信度一律 None。
+    """
     k_type = _valid_type(kernel.get("type_hint"))
     t_type = _valid_type(trad.get("type_hint"))
+    k_conf = _conf(kernel.get("type_confidence"))
+    t_conf = _conf(trad.get("type_confidence"))
     if k_type and t_type:
         if k_type == t_type:
-            return {"type": k_type, "confidence": None, "sources": ["kernel", "traditional"]}
+            confs = [c for c in (k_conf, t_conf) if c is not None]
+            return {"type": k_type, "confidence": max(confs) if confs else None,
+                    "sources": ["kernel", "traditional"]}
         notes.append("类型冲突且无法裁决（契约 §11.2 规则 3）→ unknown，报告需标注「需人工复核」")
         return {"type": "unknown", "confidence": None, "sources": ["kernel", "traditional"]}
     if k_type:
-        return {"type": k_type, "confidence": None, "sources": ["kernel"]}
+        return {"type": k_type, "confidence": k_conf, "sources": ["kernel"]}
     if t_type:
-        return {"type": t_type, "confidence": None, "sources": ["traditional"]}
+        return {"type": t_type, "confidence": t_conf, "sources": ["traditional"]}
     return {"type": "unknown", "confidence": None, "sources": []}
 
 

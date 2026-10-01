@@ -38,6 +38,22 @@ def test_traditional_always_available():
     assert get_provider("traditional").available() is True
 
 
+# ------------------------------------------------------------------ Q3（2026-09-28）
+def test_ui_unet_result_carries_type_confidence_field():
+    """Q3：内核返回 dict 必须带 type_confidence 字段（可为 None）。"""
+    from forensics.kernels.provider_ui_unet import UIUnet
+    res = UIUnet().analyze("不存在的图片.png")
+    assert "type_confidence" in res
+
+
+def test_analysis_failure_dict_has_type_confidence():
+    """Q3：编排层失败分支的默认 dict 需与契约一致。"""
+    import inspect
+    from app.services import analysis
+    src = inspect.getsource(analysis)
+    assert '"type_confidence"' in src
+
+
 def test_default_provider_falls_back_to_traditional(tmp_path, monkeypatch):
     """优先级链全部不可用时，get_provider() 兜底返回 traditional。
 

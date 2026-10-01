@@ -61,6 +61,10 @@ class TraditionalKernel(KernelAdapter):
                 "meta": {
                     "regions": int(trad["regions"]),
                     "maps": list(trad["maps"].keys()),
+                    # 2026-09-28（Q3）：线索相对贡献（可序列化的百分比摘要），
+                    #   供 forensics/method_note.py 生成「篡改手法说明」时判断主导线索。
+                    #   线索图本身是 numpy 数组，不进 meta、不进 JSON。
+                    "clue_contrib": trad.get("clue_contrib"),
                     # 2026-09-17：条件线索与门限透明化（ELA/ghost 仅在有 JPEG 压缩历史时参与）
                     "jpeg_history": trad.get("jpeg_history"),
                     "excluded_clues": trad.get("excluded_clues"),

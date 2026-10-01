@@ -516,8 +516,14 @@
         document.getElementById("mode").textContent = MODE_TEXT[f.mode] || f.mode || "—";
         document.getElementById("source").textContent = SRC_TEXT[f.source] || f.source || "—";
         const t = f.type || {};
-        document.getElementById("typeText").textContent =
-            `整图最可疑类型：${t.type || "unknown"}` + (t.sources && t.sources.length ? `（来源：${t.sources.join("、")}）` : "");
+        const TYPE_CN_ROW = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
+                              insertion: "插入", replacement: "替换", recompress: "重压缩" };
+        const tName = (t.type && t.type !== "unknown") ? (TYPE_CN_ROW[t.type] || t.type) : null;
+        const tConf = (typeof t.confidence === "number") ? `，置信度 ${(t.confidence * 100).toFixed(0)}%` : "";
+        const tSrc = (t.sources && t.sources.length) ? `（来源：${t.sources.join("、")}）` : "";
+        document.getElementById("typeText").textContent = tName
+            ? `整图最可疑类型：${tName}${tConf}${tSrc}`
+            : `无法判定类型${tSrc}`;
 
         // 2026-09-19 Owner：报告页同样展示解释状态（原始分数与档位不变）
         (function renderInterp() {
@@ -542,17 +548,64 @@
             box.appendChild(t); box.appendChild(m); box.appendChild(n);
         })();
 
-        // Issue #75：四连问 Q3 —— 怎么改的？type_hint 当前恒 unknown：
-        // 如实标注「暂缺 / 待定」，不编造篡改手法（后续归因通道接入后此处自然显示真实类型）。
+        // Issue #75：四连问 Q3 —— 怎么改的？
+        // 2026-09-28：改为「基于已有证据的手法说明」（描述性输出，见 forensics/method_note.py）。
+        //   判别式五分类仍不开放（线上条件 0.206 vs 随机 0.200），故此处不下互斥类型标签，
+        //   只呈现：倾向性结论 + 证据要点 + 本次限制 + 免责句；无说明时如实回退到「暂缺」。
         (function renderTypeHint() {
             const box = document.getElementById("typeHintBlock");
             if (!box) return;
-            const t = (f.type && f.type.type) || "unknown";
-            if (t === "unknown") {
-                box.innerHTML = '<div class="pending-block">type_hint = unknown ｜ 暂缺 / 待定：'
-                    + '篡改手法归因通道尚未接入，当前无法回答「怎么改的」。</div>';
-            } else {
-                box.innerHTML = '<div class="conclusion">最可疑篡改手法：' + t + '</div>';
+            box.textContent = "";
+            const mn = f.method_note;
+
+            const fallback = () => {
+                const d = document.createElement("div");
+                d.className = "pending-block";
+                d.textContent = "暂缺 / 待定：本次未生成篡改手法说明"
+                    + "（未拿到可用证据或说明生成失败）；不编造内容。";
+                box.appendChild(d);
+            };
+            if (!mn || !mn.available) { fallback(); return; }
+
+            if (mn.headline) {
+                const h = document.createElement("div");
+                h.className = "conclusion";
+                h.textContent = `篡改手法：${mn.headline}`;
+                box.appendChild(h);
+            }
+            if (mn.note) {
+                const n = document.createElement("div");
+                n.className = "notes";
+                n.style.marginTop = "8px";
+                n.textContent = mn.note;
+                box.appendChild(n);
+            }
+            const section = (title, items, extraStyle) => {
+                if (!Array.isArray(items) || !items.length) return;
+                const wrap = document.createElement("div");
+                wrap.className = "notes";
+                wrap.style.marginTop = "10px";
+                if (extraStyle) Object.assign(wrap.style, extraStyle);
+                const t = document.createElement("div");
+                t.textContent = title;
+                wrap.appendChild(t);
+                items.forEach((s) => {
+                    const li = document.createElement("div");
+                    li.style.marginTop = "4px";
+                    li.textContent = `· ${s}`;
+                    wrap.appendChild(li);
+                });
+                box.appendChild(wrap);
+            };
+            section("证据要点", mn.evidence);
+            section("本次限制", mn.limits, { color: "#909399" });
+            if (mn.caveat) {
+                const c = document.createElement("div");
+                c.className = "notes";
+                c.style.marginTop = "10px";
+                c.style.color = "#909399";
+                c.textContent = mn.caveat;
+                box.appendChild(c);
             }
         })();
 

@@ -7,11 +7,14 @@
   · open_vmunet 对文档/截图零区分
 本内核是**在 UI 截图域上重新训练**的（配对退化 + 块级训练）。
 
-实测（第二批真实截图，训练时**未见过的 App**：得物 / 拼多多 / 淘宝）
-  · 误报率  **0%**（54 张干净图全部判低）
-  · 检出率  67%
-  · gap     66.6
-  · 对照：用 27 张训练时，误报 33% / 检出 76% —— **扩数据把误报压到 0**
+实测（两套口径，引用时必须并列，不得只取其一）
+  A. 训练分布内（完整截图）
+     · 检出率  **94%**
+  B. 跨 App 未见样本（第二批真实截图，训练时**未见过的 App**：得物 / 拼多多 / 淘宝）
+     · 误报率  **0%**（54 张干净图全部判低）
+     · 检出率  67%
+     · gap     66.6
+     · 对照：用 27 张训练时，误报 33% / 检出 76% —— **扩数据把误报压到 0**
 
 ⚠️ 聚合口径说明（与契约 §12.3 的关系）
 --------------------------------------
@@ -26,9 +29,11 @@
 未篡改图抬高（PR #60 的教训）。**「要求连通」是关键** —— 真篡改连成一片，
 噪声响应是散落的。
 
-标定（第二批 54+54 上）：
-    T=0.90, K=3  ->  误报 0%  / 检出 67%
+标定过程（历史记录；下列组合**均非当前生效参数**，当前生效值见下方常量）
+    T=0.90, K=3  ->  误报 0%  / 检出 67%（上表 B 口径的 67% 即出自该组合）
     T=0.80, K=2  ->  误报 30% / 检出 100%（过宽，不采用）
+当前生效：T_THRESH=0.95 / K_CONNECT=2（2026-09-19 网格搜索结果，见常量注释）。
+    该组合下的跨 App 检出率**尚未单独记录**；对外引用 67% 时须注明其出自 T=0.90/K=3 的标定。
 
 能力边界
 --------
@@ -50,6 +55,8 @@ from pathlib import Path
 import numpy as np
 
 from .base import KernelAdapter, register
+from ..type_classifier import classify as classify_type
+from ..type_classifier import OPEN_TYPES as TYPE_OPEN_TYPES
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_WEIGHT = _PROJECT_ROOT / "weights" / "ui_unet.pt"
@@ -234,7 +241,9 @@ class UIUnet(KernelAdapter):
             passed = bool(hit.sum() >= K_CONNECT and conn >= K_CONNECT)
             score = float(tails[hit].max()) * 100 if passed else 0.0
 
-            # 产物：掩码只保留"过线块"的并集（近似定位）
+            stem = Path(image_path).stem
+
+            # 产物一：块级掩码（"过线块"的并集）。保持既有口径不变，供 Q2 展示沿用。
             mask = np.zeros((h, w), np.uint8)
             for (b, g), hh in zip(tg, hit):
                 if hh:
@@ -242,9 +251,33 @@ class UIUnet(KernelAdapter):
                     mask[y0:y1, x0:x1] = 255
             out_dir = _PROJECT_ROOT / "outputs" / "masks"
             out_dir.mkdir(parents=True, exist_ok=True)
-            stem = Path(image_path).stem
             mp = out_dir / f"{stem}_uiunet_mask.png"
             _save_u8(mask, mp)
+
+            # 产物二：逐像素概率图（2026-09-28 新增）。
+            #   模型对每块输出 256x256 的逐像素概率，此前只取 0.99 分位数做检测、
+            #   把空间细节整块丢弃，下发掩膜最多只有 16 个矩形、形状特征接近为零，
+            #   Q3 类型判别因此无论怎么训练都会塌向单一类。
+            #   这里把各块概率图缩放回原块尺寸并做重叠平均，得到与原图对齐的细粒度概率图。
+            #   检测判定（hit / passed / score）完全不变，仅新增产物。
+            probs = q.reshape(len(tg), INPUT_SIZE, INPUT_SIZE).cpu().numpy()
+            acc = np.zeros((h, w), np.float32)
+            cnt = np.zeros((h, w), np.float32)
+            for (b, _), pm in zip(tg, probs):
+                x0, y0, x1, y1 = b
+                acc[y0:y1, x0:x1] += cv2.resize(pm, (x1 - x0, y1 - y0),
+                                                interpolation=cv2.INTER_LINEAR)
+                cnt[y0:y1, x0:x1] += 1.0
+            prob_map = acc / np.maximum(cnt, 1.0)
+
+            hm_dir = _PROJECT_ROOT / "outputs" / "heatmaps"
+            hm_dir.mkdir(parents=True, exist_ok=True)
+            hp = hm_dir / f"{stem}_uiunet_heat.png"
+            _save_u8((np.clip(prob_map, 0.0, 1.0) * 255.0).astype(np.uint8), hp)
+
+            # Q3（2026-09-28）：类型判别挂在内核分闸门之后；未达门槛或模型缺失一律 unknown。
+            #   特征取自逐像素概率图（阈值 0.5 二值化），不再用块级掩码。
+            type_result = classify_type(mask, rgb, score=score, prob=prob_map)
 
             return {
                 "provider": self.provider,
@@ -252,9 +285,10 @@ class UIUnet(KernelAdapter):
                 "message": "UI 截图域内核分析完成（自研 UNet，训练域：手机屏幕截图）",
                 "score": round(score, 1),
                 "mask_path": str(mp),
-                "heatmap_path": None,
+                "heatmap_path": str(hp),
                 "overlay_path": None,
-                "type_hint": "unknown",
+                "type_hint": type_result["type"],
+                "type_confidence": type_result["confidence"],
                 "elapsed_ms": int((time.time() - t0) * 1000),
                 "source": "live",
                 "meta": {
@@ -268,8 +302,13 @@ class UIUnet(KernelAdapter):
                     "inference_config_version": INFERENCE_CONFIG_VERSION,
                     "aggregation": "tile_connectivity",
                     "trained_domain": "screen_ui",
-                    "measured": {"false_positive": "0%", "recall": "67%",
-                                 "note": "measured on unseen apps (dewu/pinduoduo/taobao)"},
+                    "measured": {"recall_in_distribution": "94%",
+                                 "recall_cross_app": "67%",
+                                 "false_positive": "0%",
+                                 "note": "两套口径并列：94%=训练分布内（完整截图）；67%=跨 App 未见样本"
+                                         "（dewu/pinduoduo/taobao），且该数出自 T=0.90/K=3 标定，当前生效为 T=0.95/K=2"},
+                    "type_reason": type_result["reason"],
+                    "type_open": list(TYPE_OPEN_TYPES),
                     "scope_note": "适用：手机截图；拍摄件/扫描件/自然照片请用其他内核",
                 },
             }
@@ -280,5 +319,6 @@ class UIUnet(KernelAdapter):
         return {
             "provider": self.provider, "status": "failed", "message": message,
             "score": None, "mask_path": None, "heatmap_path": None, "overlay_path": None,
-            "type_hint": None, "elapsed_ms": 0, "source": None, "meta": {},
+            "type_hint": None, "type_confidence": None,
+            "elapsed_ms": 0, "source": None, "meta": {},
         }

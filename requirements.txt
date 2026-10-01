@@ -6,3 +6,6 @@ numpy>=1.24
 reportlab>=4.0
 pypdf>=5.0
 pytest>=7.0
+
+# Q3 类型分类器：仅训练脚本需要；推理走 numpy 读 weights/type_clf.json，无需本依赖
+scikit-learn>=1.3

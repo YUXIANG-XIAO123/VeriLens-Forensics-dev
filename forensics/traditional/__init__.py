@@ -174,12 +174,14 @@ def run_traditional(image_path: str) -> dict:
 
     返回：
         {"heatmap", "maps", "score", "regions", "status", "message",
-         "jpeg_history", "excluded_clues", "weights", "threshold"}
+         "jpeg_history", "excluded_clues", "weights", "threshold", "clue_contrib"}
         status ∈ {"ok", "degraded"}；degraded 时 message 说明失败线索。
         - jpeg_history：图内是否检测到 JPEG 量化表
         - excluded_clues：因无 JPEG 量化表而被排除打分的线索（线索图仍在 maps 中输出）
         - weights：本次实际用于聚合的权重（已归一）
         - threshold：本通道的判读门限（score ≥ threshold 视为可疑篡改）
+        - clue_contrib：各线索相对贡献百分比（权重 x 局部异常均值，降序）。
+          **可序列化**，供「篡改手法说明」使用；线索图本身不参与序列化。
     """
     ela = analyze_ela(image_path)  # 基准：ELA 必成功（失败直接抛出，由 provider 兜底）
     h, w = ela.shape
@@ -202,9 +204,20 @@ def run_traditional(image_path: str) -> dict:
     # 段 1 · 归一化（2026-09-17 改为「局部异常」口径）：
     # 每条线索先转成相对其局部背景的鲁棒 z 分数，消除纹理复杂度带来的幅值漂移，
     # 使不同线索可以同刻度加权（旧口径为绝对幅值 ÷255，已弃用）。
+    # 2026-09-28：局部异常图只算一次并缓存，供下方加权与线索贡献摘要共用（避免重复计算）。
+    anom = {k: _local_anomaly(maps_raw[k]) for k in weights}
     raw = np.zeros((h, w), dtype=np.float32)
     for k, wt in weights.items():
-        raw += _local_anomaly(maps_raw[k]) * wt
+        raw += anom[k] * wt
+
+    # 线索相对贡献（权重 x 局部异常均值，归一化为百分比）。
+    # 供「篡改手法说明」（forensics/method_note.py）使用：只出可序列化的百分比，
+    # 不出线索图本身（线索图是 numpy 数组，不进 JSON，也不进缓存）。
+    contrib = {k: float((anom[k] * wt).mean()) for k, wt in weights.items()}
+    total_c = sum(contrib.values())
+    clue_contrib = ({k: round(v / total_c * 100.0, 1)
+                     for k, v in sorted(contrib.items(), key=lambda kv: -kv[1])}
+                    if total_c > 1e-12 else {})
 
     # 旧口径的动态范围压缩（log(1+k·x)）已不需要：异常图本身已在 [0,1] 且刻度可比
     heatmap = np.clip(raw, 0.0, 1.0).astype(np.float32)
@@ -227,4 +240,5 @@ def run_traditional(image_path: str) -> dict:
     return {"heatmap": heatmap, "maps": maps_raw, "score": score, "regions": regions,
             "status": status, "message": message,
             "jpeg_history": jpeg_history, "excluded_clues": list(excluded),
-            "weights": weights, "threshold": TRAD_TAMPER_THRESHOLD}
+            "weights": weights, "threshold": TRAD_TAMPER_THRESHOLD,
+            "clue_contrib": clue_contrib}
