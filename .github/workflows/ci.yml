@@ -19,23 +19,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install opencv-python-headless  # 服务端无 GUI，避免 libGL 系统依赖
-      - name: Upload API tests
-        run: python -m pytest tests/test_upload_api.py tests/test_upload_integration.py -q
-      - name: Kernel tests
-        run: python -m pytest tests/test_kernels.py -q
-      - name: Traditional tests
-        run: python -m pytest tests/test_traditional.py -q
-      - name: Deep kernel adapter tests
-        run: python -m pytest tests/test_open_kernel.py tests/test_result_cache.py -q
-      - name: Case management tests
-        run: python -m pytest tests/test_case_api.py tests/test_case_storage.py -q
-      - name: Fusion decision tests
-        run: python -m pytest tests/test_fusion.py -q
-      - name: Analyze orchestration tests
-        run: python -m pytest tests/test_analyze_api.py -q
-      - name: Cache management tests
-        run: python -m pytest tests/test_cache_api.py -q
-      - name: Report generator tests
-        run: python -m pytest tests/test_report_generator.py -q
-      - name: Frontend page & media tests
-        run: python -m pytest tests/test_media_api.py -q
+      # 2026-10-05：由「逐文件白名单」改为全量运行。
+      #   原实现逐个点名 13 个测试文件，而 tests/ 下实际有 19 个 ——
+      #   缺的 6 个（test_daily_image / test_frontend_js_syntax / test_io_utils_chinese_path /
+      #   test_method_note / test_type_classifier / test_ui_contracts）从未在 CI 中运行，
+      #   其中后两个正是 #127 新增的测试。后果是「CI 绿」并不等于「全部测试通过」。
+      #   白名单的另一问题是：新增测试文件不会自动纳入，只能靠人工记得回来改本文件。
+      #   改为全量后，新增测试自动生效。
+      #   若某个用例依赖权重 / GPU / 特定平台而无法在 CI 运行，
+      #   请在**测试内部**自行跳过（pytest.importorskip / pytest.mark.skipif，
+      #   本仓库已有此做法），不要再依赖 ci.yml 的排除清单。
+      - name: Tests (tests/ 全量)
+        run: python -m pytest tests/ -q
