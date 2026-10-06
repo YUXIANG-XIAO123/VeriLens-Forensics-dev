@@ -117,3 +117,19 @@ def test_issue117_small_touch_targets_at_least_32px():
     src = _read("index.html")
     assert src.count("min-height: 32px") >= 2
     assert "min-height: 32px; display: inline-flex; align-items: center;" in src
+
+
+# ------------------------------------------------------------------ Issue #136（桌面端下拉触控目标）
+def test_issue136_desktop_kernel_select_min_32px():
+    """桌面端「检测模式」下拉基础样式须 ≥32px（fe_audit 口径：select 高 <32 记小目标）。
+
+    手机端 ≤768px 断点此前已是 44px；桌面端裸用浏览器默认高度仅 19px。
+    口径选择「统一 ≥32px」而非「体检规则按视口豁免」——#117 已统一 32px 口径，豁免会留假告警。
+    """
+    src = _read("index.html")
+    i = src.find(".field select {")
+    assert i != -1, "缺少 .field select 基础样式块"
+    j = src.find("}", i)
+    assert "min-height: 32px" in src[i:j], ".field select 基础样式须含 min-height: 32px"
+    k = src.find(".field input, .field select { min-height: 44px; }")
+    assert k != -1, "手机端断点 44px 触控高度不得回退"
