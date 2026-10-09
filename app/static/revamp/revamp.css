@@ -5,6 +5,9 @@
    命名：rv-* = 本候选稿自有布局类；ak-* = ak-ui 组件类（直接复用，不覆盖）
    ========================================================================= */
 
+/* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，收缩根字号即可整体等比缩小，
+   无需逐条改写（16px → 14px，约 -12.5%）。正文再单独降到 13px。 */
+html { font-size: 14px; }
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -14,8 +17,8 @@ body {
     radial-gradient(120% 80% at 78% -10%, rgba(74, 171, 234, .14), transparent 60%),
     var(--ak-surface-canvas);
   font-family: var(--ak-font-sans);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -191,5 +194,17 @@ body {
 .rv-busy::before { content: ""; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--ak-text-primary) 24%, transparent); border-top-color: var(--ak-signal-info); border-radius: 50%; animation: rv-spin .8s linear infinite; }
 @keyframes rv-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rv-busy::before { animation: none; } }
+
+/* 分析阶段提示（估算，非服务端真实进度）—— 首图需加载模型，给用户可预期的推进感 */
+.rv-stages { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin-bottom: var(--ak-space-3); }
+.rv-stage {
+  display: inline-flex; align-items: center; gap: var(--ak-space-1);
+  padding: .25rem .6rem;
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 18%, transparent);
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono); font-size: .6875rem; letter-spacing: .04em;
+}
+.rv-stage.is-done { border-color: color-mix(in srgb, var(--ak-signal-success) 55%, transparent); color: var(--ak-signal-success); }
+.rv-stage.is-now { border-color: var(--ak-signal-action); color: var(--ak-text-inverse); background: var(--ak-signal-action); }
 
 .rv-footer { margin-top: var(--ak-space-5); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; }
