@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriLens · 明鉴 — 检测报告页效果图（ak-ui）</title>
+
+<!--
+  VeriLens 检测报告页 · 前端效果图
+  设计语言：ak-ui（@yunyoujun/ak-ui 1.1.0 · CSS Core）
+    官方演示 https://ak-ui.yyj.moe/   npm https://www.npmjs.com/package/@yunyoujun/ak-ui
+  接入方式：CSS Core（零运行时、框架无关）。本目录 vendor/ak-ui.min.css 为该包 dist 原样拷贝。
+
+  本页数据取自真实一次检测（case default；微信图片…054e0caa.jpg），非编造：
+    综合可疑度 58/100（高档）· 深度 open_vmunet 83.4（命中缓存）· 传统 0 · 结果解释状态 experimental
+  送检原图与掩膜/热力图位置为 SVG 示意占位（真实证据图不入本目录，避免隐私与体积问题）。
+
+  用到的 ak-ui 组件（类名均来自包内 SCSS 源码，非臆测）：
+    ak-button(+--outline/--action)  ak-tag(+--danger/--advanced/--neutral)  ak-tag-group
+    ak-status(+--critical/--warning) ak-gauge  ak-progress-stack/ak-progress  ak-counter(--compact)
+    ak-card(结构与 --title/--description)  ak-tabs  ak-notice(+--warning/--danger/--success)  ak-notice-stack
+    ak-divider  ak-font-serif/ak-font-sans-serif  ak-fx-skew-left  ak-count-up
+  自定义块（.vl-*）按官方 Token 契约书写，只消费 --ak-* 变量，不改 :root。
+
+  分栏（配平）：左 送检原图 / 定位证据图(Q2) / 定位内核明细 / 影响评估(Q4) / 口径与声明
+               右 鉴定结论(Q1) / 篡改手法(Q3)
+-->
+
+<link rel="stylesheet" href="../../../app/static/vendor/ak-ui.min.css">
+
+<style>
+  /* ---------- 页面骨架：只消费 ak-ui Token ---------- */
+  html, body { margin: 0; padding: 0; }
+  body.vl-app {
+    min-height: 100vh;
+    color: var(--ak-text-primary);
+    background:
+      radial-gradient(120% 80% at 78% -10%, rgba(74, 171, 234, 0.14), transparent 60%),
+      var(--ak-surface-canvas);
+    font-family: var(--ak-font-sans);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .vl-wrap { width: min(1440px, 100%); margin: 0 auto; padding: 0 var(--ak-space-5) var(--ak-space-6); }
+
+  /* ---------- 顶栏 ---------- */
+  .vl-topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--ak-space-4);
+    padding: var(--ak-space-3) var(--ak-space-5);
+    border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
+    background: color-mix(in srgb, var(--ak-surface-canvas) 86%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .vl-brand { display: flex; align-items: baseline; gap: var(--ak-space-3); }
+  .vl-brand__mark {
+    font-family: var(--ak-font-serif);
+    font-size: 1.65rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1;
+  }
+  .vl-brand__mark sup { color: var(--ak-signal-action); font-size: 0.7rem; letter-spacing: var(--ak-type-wide); }
+  .vl-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: 0.6875rem; letter-spacing: var(--ak-type-wide); }
+  .vl-topbar__spacer { flex: 1 1 auto; }
+  .vl-topbar .ak-button { width: auto; height: 40px; padding: 0 var(--ak-space-5); font-size: 0.8125rem; }
+
+  /* ---------- 步骤条 ---------- */
+  .vl-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ak-space-2); margin: var(--ak-space-5) 0; }
+  .vl-step {
+    display: inline-flex; align-items: center; gap: var(--ak-space-2);
+    padding: 0.35rem 0.85rem;
+    color: var(--ak-text-secondary);
+    background: color-mix(in srgb, var(--ak-surface-raised) 62%, transparent);
+    font-family: var(--ak-font-mono); font-size: 0.6875rem; letter-spacing: 0.06em;
+    clip-path: polygon(0 0, calc(100% - var(--ak-cut-sm)) 0, 100% var(--ak-cut-sm), 100% 100%, 0 100%);
+  }
+  .vl-step__no { color: var(--ak-color-low); }
+  .vl-step--done .vl-step__no { color: var(--ak-signal-success); }
+  .vl-step--now { color: var(--ak-text-inverse); background: var(--ak-signal-action); }
+  .vl-step--now .vl-step__no { color: var(--ak-text-inverse); }
+
+  /* ---------- 两列栅格 ---------- */
+  .vl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: var(--ak-space-5); align-items: start; }
+  @media (max-width: 1080px) { .vl-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---------- 面板：官方「项目自有组件示例」同款配方 ---------- */
+  .vl-panel {
+    padding: var(--ak-density-panel-padding);
+    border-left: var(--ak-line-strong) solid var(--ak-signal-info);
+    color: var(--ak-text-primary);
+    background: var(--ak-surface-raised);
+    box-shadow: var(--ak-shadow-panel);
+    clip-path: polygon(0 0, calc(100% - var(--ak-cut-md)) 0, 100% var(--ak-cut-md), 100% 100%, 0 100%);
+  }
+  .vl-panel + .vl-panel { margin-top: var(--ak-space-5); }
+  .vl-panel--signal { border-left-color: var(--ak-signal-danger); }
+  .vl-panel--muted { border-left-color: var(--ak-signal-disabled); }
+  .vl-panel--action { border-left-color: var(--ak-signal-action); }
+  .vl-panel .ak-card { display: block; padding: 0; box-shadow: none; }
+  .vl-panel .ak-card__title { font-size: 1.2rem; }
+  .vl-eyebrow {
+    display: block; margin-bottom: var(--ak-space-1);
+    color: var(--ak-signal-info); font-family: var(--ak-font-mono);
+    font-size: 0.625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase;
+  }
+  .vl-panel--signal .vl-eyebrow { color: var(--ak-signal-danger); }
+  .vl-panel--muted .vl-eyebrow { color: var(--ak-signal-disabled); }
+  .vl-panel--action .vl-eyebrow { color: var(--ak-signal-action); }
+
+  /* ---------- 键值行 ---------- */
+  .vl-kv { display: grid; grid-template-columns: 8.25rem minmax(0, 1fr); gap: var(--ak-space-2) var(--ak-space-3); margin: 0; font-size: 0.8125rem; }
+  .vl-kv dt { color: var(--ak-text-secondary); }
+  .vl-kv dd { margin: 0; font-family: var(--ak-font-mono); word-break: break-all; }
+
+  /* ---------- 结论区 ---------- */
+  .vl-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ak-space-5); margin: var(--ak-space-4) 0; }
+  .vl-verdict__text { flex: 1 1 15rem; min-width: 0; }
+  .vl-verdict__conclusion { margin: 0; font-family: var(--ak-font-serif); font-size: 1.15rem; font-weight: 900; line-height: 1.4; }
+  .vl-verdict__note { margin: var(--ak-space-2) 0 0; color: var(--ak-text-secondary); font-size: 0.8125rem; }
+
+  /* ---------- 手法说明：倾向性结论高亮块 ---------- */
+  .vl-headline {
+    margin: 0 0 var(--ak-space-4);
+    padding: var(--ak-space-4);
+    border-left: var(--ak-line-strong) solid var(--ak-signal-action);
+    color: var(--ak-text-primary);
+    background: var(--ak-surface-inverse);
+    font-family: var(--ak-font-serif); font-size: 1.0625rem; font-weight: 900; line-height: 1.5;
+    clip-path: polygon(0 0, calc(100% - var(--ak-cut-md)) 0, 100% var(--ak-cut-md), 100% 100%, 0 100%);
+  }
+  .vl-headline__tag { display: block; margin-bottom: var(--ak-space-2); color: var(--ak-signal-action); font-family: var(--ak-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); }
+  .vl-note { margin: 0 0 var(--ak-space-5); color: var(--ak-text-secondary); font-size: 0.875rem; line-height: 1.75; }
+
+  /* ---------- 证据要点 ---------- */
+  .vl-evidence { display: grid; gap: var(--ak-space-3); margin: 0 0 var(--ak-space-5); padding: 0; list-style: none; }
+  .vl-evidence li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: var(--ak-space-3); font-size: 0.8125rem; line-height: 1.65; }
+  .vl-evidence__no { color: var(--ak-signal-info); font-family: var(--ak-font-mono); font-size: 0.75rem; font-weight: 800; padding-top: 0.15rem; }
+
+  /* ---------- 图幅占位（示意；真实证据图不入库） ---------- */
+  .vl-frame { padding: var(--ak-space-3); background: color-mix(in srgb, var(--ak-surface-inverse) 82%, transparent); border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
+  .vl-frame svg { display: block; width: 100%; height: auto; }
+  .vl-frame__cap { margin: var(--ak-space-3) 0 0; color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: 0.6875rem; letter-spacing: 0.04em; }
+  .vl-fig { margin: 0; }
+  .vl-fig figcaption { margin-top: var(--ak-space-3); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: 0.6875rem; }
+  .vl-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ak-space-4); }
+  @media (max-width: 620px) { .vl-figs { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---------- 指标条 ---------- */
+  .vl-metrics { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin-top: var(--ak-space-3); }
+  .vl-metrics .ak-counter { margin: 0; }
+
+  /* ---------- 内核明细表（ak-ui 无表格组件，用 Token 自建） ---------- */
+  .vl-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+  .vl-table th, .vl-table td { padding: var(--ak-space-3); text-align: left; border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
+  .vl-table th { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: 0.625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase; }
+  .vl-table td.num { font-family: var(--ak-font-mono); text-align: right; }
+  .vl-table tr:last-child td { border-bottom: 0; }
+
+  /* ---------- 暂缺块 ---------- */
+  .vl-pending {
+    padding: var(--ak-space-4);
+    border: var(--ak-line-hairline) dashed color-mix(in srgb, var(--ak-text-primary) 26%, transparent);
+    color: var(--ak-text-secondary); font-size: 0.8125rem;
+  }
+
+  .vl-section-gap { margin-top: var(--ak-space-5); }
+</style>
+</head>
+
+<body class="vl-app">
+<div class="vl-wrap">
+
+  <!-- ============ 顶栏：ak-button / ak-tag ============ -->
+  <header class="vl-topbar">
+    <div class="vl-brand">
+      <span class="vl-brand__mark ak-font-serif">明鉴<sup>VL</sup></span>
+      <span class="vl-brand__sub">VERILENS · FORENSICS</span>
+    </div>
+    <div class="ak-tag-group">
+      <span class="ak-tag ak-tag--neutral">case default</span>
+      <span class="ak-tag">深度融合</span>
+      <span class="ak-tag ak-tag--advanced">证据复核</span>
+    </div>
+    <span class="vl-topbar__spacer"></span>
+    <button class="ak-button ak-button--outline" type="button">返回上传页</button>
+    <button class="ak-button ak-button--action" type="button">下载 PDF 报告</button>
+  </header>
+
+  <!-- ============ 步骤条 ============ -->
+  <nav class="vl-stepper" aria-label="鉴定流程">
+    <span class="vl-step vl-step--done"><span class="vl-step__no">01</span>上传原图</span>
+    <span class="vl-step vl-step--done"><span class="vl-step__no">02</span>域确认</span>
+    <span class="vl-step vl-step--done"><span class="vl-step__no">03</span>分析</span>
+    <span class="vl-step vl-step--now"><span class="vl-step__no">04</span>证据复核</span>
+    <span class="vl-step"><span class="vl-step__no">05</span>归档</span>
+  </nav>
+
+  <div class="vl-grid">
+
+    <!-- ==================== 左列 ==================== -->
+    <div>
+
+      <!-- 送检原图 -->
+      <section class="vl-panel">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">01 / Original</span>
+            <h2 class="ak-card__title ak-font-serif">送检原图</h2>
+            <p class="ak-card__description">微信图片_20260910154817_615_2.jpg · 80.9 KB</p>
+          </div>
+          <div class="ak-card__content">
+            <div class="vl-frame">
+              <!-- 位置为示意占位：竖幅手机截图比例，中下部标出可疑区 -->
+              <svg viewBox="0 0 360 600" role="img" aria-label="送检原图示意占位">
+                <defs>
+                  <linearGradient id="ph" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#39434b"/><stop offset="1" stop-color="#1b1d1f"/>
+                  </linearGradient>
+                  <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+                    <path d="M30 0H0V30" fill="none" stroke="rgba(248,248,245,.06)" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect width="360" height="600" fill="url(#ph)"/>
+                <rect width="360" height="600" fill="url(#grid)"/>
+                <rect x="24" y="26" width="312" height="34" fill="rgba(248,248,245,.10)"/>
+                <rect x="24" y="78" width="196" height="18" fill="rgba(248,248,245,.07)"/>
+                <rect x="24" y="112" width="252" height="18" fill="rgba(248,248,245,.07)"/>
+                <rect x="24" y="180" width="312" height="150" fill="rgba(248,248,245,.06)"/>
+                <rect x="24" y="352" width="312" height="150" fill="rgba(248,248,245,.06)"/>
+                <!-- 可疑区（粗粒度方位：画面中下部） -->
+                <rect x="86" y="392" width="184" height="132" fill="rgba(241,198,68,.16)" stroke="#f1c644" stroke-width="2" stroke-dasharray="8 6"/>
+                <text x="96" y="386" fill="#f1c644" font-family="monospace" font-size="13" font-weight="700">SUSPECT · 中下部</text>
+                <text x="244" y="36" fill="rgba(248,248,245,.38)" font-family="monospace" font-size="12">PLACEHOLDER</text>
+              </svg>
+            </div>
+            <div class="vl-metrics">
+              <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">尺寸</span><span class="ak-counter__content ak-count-up">1080×2340</span></span>
+              <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">像素</span><span class="ak-counter__content ak-count-up">2.53M</span></span>
+              <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">耗时</span><span class="ak-counter__content ak-count-up">3199ms</span></span>
+            </div>
+            <p class="vl-frame__cap">图为示意占位；送检原图与证据图不随效果图入库（隐私与体积考虑）。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 定位证据图（Q2）：ak-tabs 切换三种视角 -->
+      <section class="vl-panel vl-section-gap">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">02 / Evidence</span>
+            <h2 class="ak-card__title ak-font-serif">定位证据图</h2>
+            <p class="ak-card__description">Q2 · 改在哪？</p>
+          </div>
+          <div class="ak-card__content">
+            <div class="ak-tabs">
+              <div class="ak-tabs__list" role="tablist" aria-label="证据图视角">
+                <button class="ak-tabs__tab" role="tab" id="tb-1" aria-controls="tp-1" aria-selected="true" type="button">原图 / ORIGINAL</button>
+                <button class="ak-tabs__tab" role="tab" id="tb-2" aria-controls="tp-2" aria-selected="false" type="button">掩膜 / MASK</button>
+                <button class="ak-tabs__tab" role="tab" id="tb-3" aria-controls="tp-3" aria-selected="false" type="button">热力图 / HEAT</button>
+              </div>
+
+              <div class="ak-tabs__panel" id="tp-1" role="tabpanel" aria-labelledby="tb-1" tabindex="0">
+                <div class="vl-figs">
+                  <figure class="vl-fig">
+                    <div class="vl-frame">
+                      <svg viewBox="0 0 160 300" role="img" aria-label="原图占位">
+                        <rect width="160" height="300" fill="#232a30"/>
+                        <rect x="12" y="14" width="136" height="16" fill="rgba(248,248,245,.10)"/>
+                        <rect x="12" y="44" width="90" height="10" fill="rgba(248,248,245,.07)"/>
+                        <rect x="12" y="84" width="136" height="90" fill="rgba(248,248,245,.06)"/>
+                        <rect x="12" y="188" width="136" height="90" fill="rgba(248,248,245,.06)"/>
+                      </svg>
+                    </div>
+                    <figcaption>送检原图（缩略）</figcaption>
+                  </figure>
+                  <figure class="vl-fig">
+                    <div class="vl-frame">
+                      <svg viewBox="0 0 160 300" role="img" aria-label="叠加定位示意">
+                        <rect width="160" height="300" fill="#232a30"/>
+                        <rect x="12" y="14" width="136" height="16" fill="rgba(248,248,245,.10)"/>
+                        <rect x="12" y="84" width="136" height="90" fill="rgba(248,248,245,.06)"/>
+                        <rect x="12" y="188" width="136" height="90" fill="rgba(248,248,245,.06)"/>
+                        <rect x="40" y="196" width="80" height="62" fill="rgba(241,198,68,.18)" stroke="#f1c644" stroke-width="1.5" stroke-dasharray="6 4"/>
+                      </svg>
+                    </div>
+                    <figcaption>定位叠加（粗粒度方位示意）</figcaption>
+                  </figure>
+                </div>
+              </div>
+
+              <div class="ak-tabs__panel" id="tp-2" role="tabpanel" aria-labelledby="tb-2" tabindex="0" hidden>
+                <div class="vl-frame">
+                  <svg viewBox="0 0 320 180" role="img" aria-label="掩膜示意">
+                    <defs>
+                      <pattern id="grid2" width="30" height="30" patternUnits="userSpaceOnUse">
+                        <path d="M30 0H0V30" fill="none" stroke="rgba(248,248,245,.07)" stroke-width="1"/>
+                      </pattern>
+                    </defs>
+                    <rect width="320" height="180" fill="#171a1d"/>
+                    <rect width="320" height="180" fill="url(#grid2)"/>
+                    <rect x="84" y="46" width="152" height="88" fill="rgba(74,171,234,.30)" stroke="#4aabea" stroke-width="2"/>
+                    <text x="92" y="38" fill="#4aabea" font-family="monospace" font-size="12" font-weight="700">MASK · 1 组独立块</text>
+                  </svg>
+                </div>
+                <div class="ak-tag-group vl-section-gap">
+                  <span class="ak-tag ak-tag--danger">IoU 中位 0.000</span>
+                  <span class="ak-tag ak-tag--neutral">粗粒度掩膜</span>
+                  <span class="ak-tag">未触及图边</span>
+                </div>
+                <div class="ak-notice ak-notice--warning vl-section-gap">
+                  <div class="ak-notice__code">定位<br>精度</div>
+                  <div class="ak-notice__body">
+                    <strong class="ak-notice__title">掩膜仅可指示大致方位，不可用于描述篡改区大小</strong>
+                    <p class="ak-notice__message">实测掩膜与真值篡改区的 IoU 中位 0.000；真值篡改区面积中位仅占图面 0.407%，而掩膜覆盖可达 16%~72%。</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ak-tabs__panel" id="tp-3" role="tabpanel" aria-labelledby="tb-3" tabindex="0" hidden>
+                <div class="vl-frame">
+                  <svg viewBox="0 0 320 180" role="img" aria-label="热力图示意">
+                    <defs>
+                      <radialGradient id="heat" cx="50%" cy="60%" r="42%">
+                        <stop offset="0" stop-color="#e33b3b"/><stop offset=".45" stop-color="#f1c644"/>
+                        <stop offset="1" stop-color="rgba(23,26,29,0)"/>
+                      </radialGradient>
+                    </defs>
+                    <rect width="320" height="180" fill="#171a1d"/>
+                    <rect width="320" height="180" fill="url(#heat)"/>
+                    <text x="12" y="22" fill="rgba(248,248,245,.6)" font-family="monospace" font-size="12">HEATMAP · 示意</text>
+                  </svg>
+                </div>
+                <p class="vl-frame__cap">热力图为概率分布示意；真实产物由内核落盘，本效果图不内嵌。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="ak-divider vl-section-gap"><span>VERILENS · 明鉴</span></div>
+
+      <!-- 口径与声明 -->
+      <section class="vl-panel vl-section-gap">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">Notes</span>
+            <h2 class="ak-card__title ak-font-serif">口径与声明</h2>
+          </div>
+          <div class="ak-card__content">
+            <div class="ak-notice-stack">
+              <div class="ak-notice">
+                <div class="ak-notice__code">口径</div>
+                <div class="ak-notice__body">
+                  <strong class="ak-notice__title">风险分档：契约 §6 五档</strong>
+                  <p class="ak-notice__message">≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / &gt;70 严重。</p>
+                </div>
+              </div>
+              <div class="ak-notice ak-notice--success">
+                <div class="ak-notice__code">存证</div>
+                <div class="ak-notice__body">
+                  <strong class="ak-notice__title">SHA256 已固证</strong>
+                  <p class="ak-notice__message">054e0caa50d2c9ab8d5f1e10541ce87d1d04c597b738867599c0d1aaf1dab313</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== 右列 ==================== -->
+    <div>
+
+      <!-- 鉴定结论 Q1 -->
+      <section class="vl-panel vl-panel--signal">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">01 / Conclusion</span>
+            <h2 class="ak-card__title ak-font-serif">鉴定结论</h2>
+            <p class="ak-card__description">Q1 · 改没改？</p>
+          </div>
+          <div class="ak-card__content">
+
+            <div class="vl-verdict">
+              <!-- ak-gauge：--ak-gauge-value 驱动环形进度 -->
+              <div class="ak-gauge ak-gauge--warning" style="--ak-gauge-value: 58%;">
+                <div class="ak-gauge__content">
+                  <span class="ak-gauge__label">可疑度</span>
+                  <span class="ak-gauge__value ak-count-up">58</span>
+                  <span class="ak-gauge__unit">/ 100</span>
+                </div>
+              </div>
+              <div class="vl-verdict__text">
+                <p class="vl-verdict__conclusion">检测到较明显局部可疑区域，建议复核。</p>
+                <p class="vl-verdict__note">风险档位由融合层按契约 §6 五档给出，原始分数与档位不做任何调整。</p>
+              </div>
+            </div>
+
+            <!-- ak-status：风险等级 / 结果解释状态 -->
+            <div class="ak-status-group vl-section-gap">
+              <div class="ak-status ak-status--critical">
+                <span class="ak-status__signal"></span>
+                <span class="ak-status__label">RISK · 高</span>
+                <span class="ak-status__detail">高风险，建议人工复核</span>
+              </div>
+              <div class="ak-status ak-status--warning">
+                <span class="ak-status__signal"></span>
+                <span class="ak-status__label">INTERPRETATION · 实验性</span>
+                <span class="ak-status__detail">域识别 ui（置信度 54%）· 内核成熟度实验性</span>
+              </div>
+            </div>
+
+            <!-- ak-progress-stack：两路通道分 -->
+            <div class="ak-progress-stack vl-section-gap">
+              <div class="ak-progress" style="--ak-progress-value: 83.4%;">
+                <div class="ak-progress__header"><span>DEPTH · open_vmunet</span><span class="ak-progress__value ak-count-up">83.4</span></div>
+                <div class="ak-progress__track"><span class="ak-progress__fill"></span></div>
+              </div>
+              <div class="ak-progress" style="--ak-progress-value: 0%;">
+                <div class="ak-progress__header"><span>TRADITIONAL · ELA/噪声/ghost/边缘</span><span class="ak-progress__value ak-count-up">0</span></div>
+                <div class="ak-progress__track"><span class="ak-progress__fill"></span></div>
+              </div>
+            </div>
+
+            <dl class="vl-kv vl-section-gap">
+              <dt>判定通道</dt><dd>深度融合（深度主证 + 传统佐证）</dd>
+              <dt>结果来源</dt><dd>cached（命中缓存）</dd>
+              <dt>最可疑类型</dt><dd>无法判定类型（判别式未开放）</dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- 篡改手法 Q3：本页重点 -->
+      <section class="vl-panel vl-panel--action vl-section-gap">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">03 / Attribution</span>
+            <h2 class="ak-card__title ak-font-serif">篡改手法</h2>
+            <p class="ak-card__description">Q3 · 怎么改的？</p>
+          </div>
+          <div class="ak-card__content">
+
+            <p class="vl-headline">
+              <span class="vl-headline__tag">倾向性描述 · 非认定</span>
+              实验性参考：疑似存在局部改动（倾向性）
+            </p>
+
+            <p class="vl-note">深度内核（open_vmunet）报出异常（分数 83.4），提示画面中存在局部改动区域。本次未提供命中块数与连片口径；受定位粒度限制，无法进一步判定具体是替换、粘贴还是修补。异常信号方位约在画面中下部（粗粒度方位）。</p>
+
+            <span class="vl-eyebrow">证据要点</span>
+            <ul class="vl-evidence">
+              <li><span class="vl-evidence__no">01</span><span>综合可疑度 58/100（高档），通道分：深度 83.4／传统 0，判定通道 deep。</span></li>
+              <li><span class="vl-evidence__no">02</span><span>深度内核（open_vmunet）报出异常（分数 83.4）；本次未提供命中块数口径。</span></li>
+              <li><span class="vl-evidence__no">03</span><span>异常信号方位约在画面中下部（粗粒度方位），未触及图边，掩膜呈 1 组独立块。</span></li>
+              <li><span class="vl-evidence__no">04</span><span>传统线索图中未出现面积达标的可疑连通域。</span></li>
+              <li><span class="vl-evidence__no">05</span><span>传统线索相对贡献：噪声一致性 30.9%，ELA 重存误差 25%，JPEG-ghost 23.6%，边缘梯度 20.5%；各线索贡献接近，无单一主导线索。</span></li>
+              <li><span class="vl-evidence__no">06</span><span>图内检测到 JPEG 量化表，压缩类线索（ELA / ghost）的判别力更强。</span></li>
+            </ul>
+
+            <span class="vl-eyebrow">线索贡献</span>
+            <div class="ak-progress-stack vl-section-gap">
+              <div class="ak-progress" style="--ak-progress-value: 30.9%;">
+                <div class="ak-progress__header"><span>噪声一致性</span><span class="ak-progress__value ak-count-up">30.9%</span></div>
+                <div class="ak-progress__track"><span class="ak-progress__fill"></span></div>
+              </div>
+              <div class="ak-progress" style="--ak-progress-value: 25%;">
+                <div class="ak-progress__header"><span>ELA 重存误差</span><span class="ak-progress__value ak-count-up">25.0%</span></div>
+                <div class="ak-progress__track"><span class="ak-progress__fill"></span></div>
+              </div>
+              <div class="ak-progress" style="--ak-progress-value: 23.6%;">
+                <div class="ak-progress__header"><span>JPEG-ghost</span><span class="ak-progress__value ak-count-up">23.6%</span></div>
+                <div class="ak-progress__track"><span class="ak-progress__fill"></span></div>
+              </div>
+              <div class="ak-progress" style="--ak-progress-value: 20.5%;">
+                <div class="ak-progress__header"><span>边缘梯度</span><span class="ak-progress__value ak-count-up">20.5%</span></div>
+                <div class="ak-progress__track"><span class="ak-progress__fill"></span></div>
+              </div>
+            </div>
+
+            <span class="vl-eyebrow vl-section-gap">本次限制</span>
+            <div class="ak-notice-stack">
+              <div class="ak-notice ak-notice--warning">
+                <div class="ak-notice__code">L1<br>粒度</div>
+                <div class="ak-notice__body">
+                  <strong class="ak-notice__title">定位粒度为内核输出的粗粒度掩膜</strong>
+                  <p class="ak-notice__message">实测掩膜与真值篡改区的 IoU 中位 0.000。因此本说明只使用「方位」，不使用掩膜的面积或形状描述篡改区大小。</p>
+                </div>
+              </div>
+              <div class="ak-notice">
+                <div class="ak-notice__code">L2<br>判别</div>
+                <div class="ak-notice__body">
+                  <strong class="ak-notice__title">逐类判别当前不开放</strong>
+                  <p class="ak-notice__message">线上条件下五类判别准确率 0.206（随机基线 0.200），未达门槛，故本说明不下互斥类型标签，也不给出置信度。</p>
+                </div>
+              </div>
+              <div class="ak-notice ak-notice--danger">
+                <div class="ak-notice__code">L3<br>适用</div>
+                <div class="ak-notice__body">
+                  <strong class="ak-notice__title">仅作实验性参考，不可直接作为篡改结论</strong>
+                  <p class="ak-notice__message">本次结果的图像域适用性或内核成熟度不足。以上为基于本次检测证据的倾向性描述，用于辅助人工复核；不代表对具体编辑工具、操作步骤或操作顺序的认定。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ak-card__footer">
+            <button class="ak-button ak-button--action" type="button">导出该段说明</button>
+            <button class="ak-button ak-button--outline" type="button">查看原始证据</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 定位内核明细 -->
+      <section class="vl-panel vl-panel--muted vl-section-gap">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">05 / Kernels</span>
+            <h2 class="ak-card__title ak-font-serif">定位内核明细</h2>
+            <p class="ak-card__description">实际执行的内核与两路通道状态</p>
+          </div>
+          <div class="ak-card__content">
+            <table class="vl-table">
+              <thead>
+                <tr><th>内核 / 通道</th><th>状态</th><th class="num">可疑度分数</th><th>结果来源</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>自然照片（实拍图）· open_vmunet</td>
+                  <td><span class="ak-tag ak-tag--advanced">OK</span></td>
+                  <td class="num ak-count-up">83.4</td>
+                  <td>cached</td>
+                </tr>
+                <tr>
+                  <td>传统（ELA / 噪声 / JPEG-ghost / 边缘）</td>
+                  <td><span class="ak-tag ak-tag--advanced">OK</span></td>
+                  <td class="num ak-count-up">0.0</td>
+                  <td>live</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="ak-tag-group vl-section-gap">
+              <span class="ak-tag ak-tag--neutral">输入 1080×2340</span>
+              <span class="ak-tag ak-tag--neutral">缓存命中</span>
+              <span class="ak-tag ak-tag--danger">域不匹配：ui 域建议使用 ui_unet</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 影响评估 Q4（如实标注暂缺） -->
+      <section class="vl-panel vl-panel--muted vl-section-gap">
+        <div class="ak-card">
+          <div class="ak-card__header">
+            <span class="vl-eyebrow">04 / Impact</span>
+            <h2 class="ak-card__title ak-font-serif">影响评估</h2>
+            <p class="ak-card__description">Q4 · 改了有什么后果？</p>
+          </div>
+          <div class="ak-card__content">
+            <div class="vl-pending">暂缺：影响评估维度当前无数据（如对下游业务的推断）；页面如实标注，不编造内容。</div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <footer class="vl-section-gap" style="color: var(--ak-text-secondary); font-size: .6875rem; font-family: var(--ak-font-mono);">
+    本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。
+  </footer>
+</div>
+
+<script>
+  // 证据图三视角切换：只切 aria-selected / hidden，样式由 ak-ui 的 [aria-selected="true"] 规则驱动
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.ak-tabs__tab'));
+    if (!tabs.length) return;
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        tabs.forEach(function (t) {
+          var panel = document.getElementById(t.getAttribute('aria-controls'));
+          var on = (t === tab);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+          if (panel) panel.hidden = !on;
+        });
+      });
+    });
+  })();
+</script>
+</body>
+</html>
