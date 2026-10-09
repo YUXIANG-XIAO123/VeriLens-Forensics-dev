@@ -103,7 +103,9 @@ body {
 }
 @media (max-width: 768px) { .rv-field select, .rv-field input[type="text"] { min-height: 44px; } }
 
-/* 送检投放区：空态是虚线框；选中后由图片「盖住」整个框（object-fit: cover，按需裁切不留黑边） */
+/* 送检投放区：空态是虚线框；选中后整个框由原图替换 —— **保持原图，不裁切**。
+   做法：width:100% + height:auto 让容器随图自适应（横图不留空、竖图不被压扁）；
+   仅超长竖图用 max-height 设上限，此时以 contain 居中 —— 宁可有留白，也不裁切原图。 */
 .rv-drop {
   position: relative; display: block; overflow: hidden;
   min-height: 360px; padding: 0;
@@ -115,10 +117,14 @@ body {
 .rv-drop__hint { display: grid; gap: var(--ak-space-2); place-items: center; padding: var(--ak-space-6) var(--ak-space-5); }
 .rv-drop strong { color: var(--ak-text-primary); font-family: var(--ak-font-serif); font-size: 1rem; }
 .rv-drop small { font-family: var(--ak-font-mono); font-size: .875rem; }
-.rv-drop__img { display: block; width: 100%; height: 360px; object-fit: cover; }
-.rv-drop.is-filled { border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
+.rv-drop__img { display: block; width: 100%; height: auto; max-height: 480px; object-fit: contain; }
+.rv-drop.is-filled { min-height: 0; border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
 .rv-drop.is-filled .rv-drop__hint { display: none; }
-@media (max-width: 1080px) { .rv-drop, .rv-drop__img { min-height: 280px; } .rv-drop__img { height: 280px; } }
+@media (max-width: 1080px) {
+  .rv-drop { min-height: 280px; }
+  .rv-drop.is-filled { min-height: 0; }
+  .rv-drop__img { max-height: 420px; }
+}
 
 .rv-actions { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin-top: var(--ak-space-4); }
 .rv-actions .ak-button { width: auto; }
