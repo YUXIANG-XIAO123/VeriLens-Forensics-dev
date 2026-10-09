@@ -5,5 +5,4 @@
 #
 # 安装：pip install -r requirements-dev.txt
 
-websocket-client>=1.7      # scripts/fe_audit.py:37 import websocket（CDP 通道）
 requests>=2.31             # scripts/fe_audit.py 内置的分析触发（postForm / postJSON）
