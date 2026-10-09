@@ -153,6 +153,12 @@
             font-size: 14px;
         }
         .field input:focus { border-color: #409eff; outline: none; }
+        .field select {
+            /* Issue #136：桌面端「检测模式」下拉统一触控目标 ≥32px（fe_audit 口径 select 高 <32 记小目标，
+               此前桌面用浏览器默认高度仅 19px）。手机端 ≤768px 断点的 min-height:44px 级联在后，不受影响。 */
+            min-height: 32px;
+            padding: 4px 10px;
+        }
         .result {
             margin-top: 24px;
             padding: 16px;
