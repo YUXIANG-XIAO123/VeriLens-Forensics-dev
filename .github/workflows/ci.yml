@@ -29,5 +29,14 @@ jobs:
       #   若某个用例依赖权重 / GPU / 特定平台而无法在 CI 运行，
       #   请在**测试内部**自行跳过（pytest.importorskip / pytest.mark.skipif，
       #   本仓库已有此做法），不要再依赖 ci.yml 的排除清单。
+      # 2026-10-10：开发工具依赖自检（见 #144）。
+      #   背景：scripts/fe_audit.py:37 依赖 websocket-client，但该包此前【未在任何地方声明】，
+      #   导致任何人按文档装完环境后跑 fe_audit 直接 ModuleNotFoundError。
+      #   这一步保证「依赖声明」与「实际 import」不会再次脱节。
+      - name: Dev tool dependency self-check
+        run: |
+          pip install -r requirements-dev.txt
+          python -c "import websocket"
+          python -m py_compile scripts/fe_audit.py
       - name: Tests (tests/ 全量)
         run: python -m pytest tests/ -q
