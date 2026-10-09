@@ -5,9 +5,10 @@
    命名：rv-* = 本候选稿自有布局类；ak-* = ak-ui 组件类（直接复用，不覆盖）
    ========================================================================= */
 
-/* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，收缩根字号即可整体等比缩小，
-   无需逐条改写（16px → 14px，约 -12.5%）。正文再单独降到 13px。 */
-html { font-size: 14px; }
+/* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，改根字号即整体等比缩放。
+   2026-10-09 两轮调整后的取值：根 15px（较浏览器默认 16px 略收），正文 14px；
+   按钮文字另行单独压小（见 .rv-actions .ak-button），以拉开与正文的层级。 */
+html { font-size: 15px; }
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -17,8 +18,8 @@ body {
     radial-gradient(120% 80% at 78% -10%, rgba(74, 171, 234, .14), transparent 60%),
     var(--ak-surface-canvas);
   font-family: var(--ak-font-sans);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -102,17 +103,22 @@ body {
 }
 @media (max-width: 768px) { .rv-field select, .rv-field input[type="text"] { min-height: 44px; } }
 
+/* 送检投放区：空态是虚线框；选中后由图片「盖住」整个框（object-fit: cover，按需裁切不留黑边） */
 .rv-drop {
-  display: grid; gap: var(--ak-space-2); place-items: center;
-  min-height: 168px; padding: var(--ak-space-5);
+  position: relative; display: block; overflow: hidden;
+  min-height: 360px; padding: 0;
   border: var(--ak-line-hairline) dashed color-mix(in srgb, var(--ak-text-primary) 30%, transparent);
   color: var(--ak-text-secondary); background: color-mix(in srgb, var(--ak-surface-inverse) 70%, transparent);
   cursor: pointer; text-align: center;
 }
 .rv-drop.is-over { border-color: var(--ak-signal-action); color: var(--ak-text-primary); }
+.rv-drop__hint { display: grid; gap: var(--ak-space-2); place-items: center; padding: var(--ak-space-6) var(--ak-space-5); }
 .rv-drop strong { color: var(--ak-text-primary); font-family: var(--ak-font-serif); font-size: 1rem; }
-.rv-drop small { font-family: var(--ak-font-mono); font-size: .6875rem; }
-.rv-preview { max-width: 100%; max-height: 260px; display: block; margin: 0 auto; }
+.rv-drop small { font-family: var(--ak-font-mono); font-size: .875rem; }
+.rv-drop__img { display: block; width: 100%; height: 360px; object-fit: cover; }
+.rv-drop.is-filled { border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
+.rv-drop.is-filled .rv-drop__hint { display: none; }
+@media (max-width: 1080px) { .rv-drop, .rv-drop__img { min-height: 280px; } .rv-drop__img { height: 280px; } }
 
 .rv-actions { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin-top: var(--ak-space-4); }
 .rv-actions .ak-button { width: auto; }
@@ -206,5 +212,33 @@ body {
 }
 .rv-stage.is-done { border-color: color-mix(in srgb, var(--ak-signal-success) 55%, transparent); color: var(--ak-signal-success); }
 .rv-stage.is-now { border-color: var(--ak-signal-action); color: var(--ak-text-inverse); background: var(--ak-signal-action); }
+
+/* ============================================================================
+   字号收口（2026-10-09）
+   诉求：按钮文字压小、其余文字放大，拉开按钮与正文的层级。
+   正文类文字统一在此调档（三档：正文 1rem / 主体 .9375rem / 辅助 .875rem），
+   避免字号散落在各条规则里，后续要再调只改这一块。
+   ========================================================================= */
+.rv-note { font-size: 1rem; }
+
+.rv-panel__head p,
+.rv-verdict__note,
+.rv-kv,
+.rv-table,
+.rv-list li,
+.rv-item,
+.rv-empty { font-size: .9375rem; }
+
+.rv-hint,
+.rv-src,
+.rv-item__m,
+.rv-figs figcaption,
+.rv-frame__cap,
+.rv-metrics .ak-counter__content { font-size: .875rem; }
+
+/* 按钮文字：明显小于正文，形成层级 */
+.rv-actions .ak-button,
+.rv-topbar .ak-button,
+.rv-item .ak-button { font-size: .75rem; }
 
 .rv-footer { margin-top: var(--ak-space-5); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; }

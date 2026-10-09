@@ -49,12 +49,15 @@
           <p>支持 PNG / JPG / JPEG / BMP / WEBP，单文件 ≤ 20MB</p>
         </div>
         <label class="rv-drop" id="drop" for="fileInput" tabindex="0">
-          <strong>点击选择图片，或拖拽到此处</strong>
-          <small>图片将在服务端固证 SHA256 后再分析</small>
+          <span class="rv-drop__hint">
+            <strong>点击选择图片，或拖拽到此处</strong>
+            <small>图片将在服务端固证 SHA256 后再分析</small>
+          </span>
+          <!-- 选中后由此图「盖住」整个送检框（object-fit: cover），不再另起一个预览框 -->
+          <img id="preview" class="rv-drop__img" alt="待检图片预览" hidden>
         </label>
         <input type="file" id="fileInput" class="rv-sr" accept=".png,.jpg,.jpeg,.bmp,.webp">
-        <div id="previewBox" style="margin-top: var(--ak-space-4);" hidden>
-          <div class="rv-frame"><img id="preview" class="rv-preview" alt="待检图片预览"></div>
+        <div id="previewBox" style="margin-top: var(--ak-space-3);" hidden>
           <div class="rv-metrics">
             <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">文件</span><span class="ak-counter__content" id="mName">—</span></span>
             <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">大小</span><span class="ak-counter__content" id="mSize">—</span></span>
@@ -204,8 +207,14 @@
     state.file = file;
     $("mName").textContent = file.name;
     $("mSize").textContent = RV.fmtSize(file.size);
+    var img = $("preview");
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    var objUrl = URL.createObjectURL(file);
+    img.dataset.url = objUrl;
+    img.src = objUrl;
+    img.hidden = false;
+    drop.classList.add("is-filled");
     $("previewBox").hidden = false;
-    $("preview").src = URL.createObjectURL(file);
     $("domainBox").innerHTML = '<div class="rv-busy">正在识别图像域…</div>';
     $("confirmHint").textContent = "识别中…";
     $("confirmBtn").disabled = true;
@@ -341,6 +350,11 @@
     state.file = null;
     state.guess = null;
     fileInput.value = "";
+    var img = $("preview");
+    if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+    img.removeAttribute("src");
+    img.hidden = true;
+    drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
     $("domainBox").innerHTML = '<div class="rv-empty">请先选择图片。</div>';
     $("confirmBtn").disabled = true;
