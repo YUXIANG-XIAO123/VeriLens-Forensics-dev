@@ -701,7 +701,10 @@
                 // 2026-09-26 Owner：重建选项后补一次「自动选择」。
                 //   若用户在 /api/kernels 返回前就选了图，此前的自动切换会因选项尚不存在而静默失效，
                 //   结果是落到「默认（不识别图像类型）」通道 —— 演示时表现为同一张干净图也判中风险。
-                if (lastGuess && lastGuess.confidence >= 0.85 && lastGuess.kernel) {
+                // 2026-10-10（Issue #147）：同 guessDomain —— 补一次「option 是否存在」校验。
+                //   清单晚到时补选，若该内核不可用（不在清单里）同样不能假装选中。
+                if (lastGuess && lastGuess.confidence >= 0.85 && lastGuess.kernel
+                    && Array.from(kernelSelect.options).some((o) => o.value === lastGuess.kernel)) {
                     kernelSelect.dataset.autoSet = "1";
                     kernelSelect.value = lastGuess.kernel;
                 }
@@ -862,7 +865,14 @@
                 };
                 showDomainConfirmation(d.name, d.confidence_text || `${Math.round(conf * 100)}%`);
                 const autoSwitch = conf >= 0.85;          // 仅高置信度才预选
-                if (autoSwitch && kernelSelect && d.kernel) {
+                // 2026-10-10（Issue #147）：预选前必须确认该内核【在下拉里真的存在】。
+                //   内核清单会滤掉不可用内核（见 loadKernels 的 k.available）；若识别到的高置信度域
+                //   其权重缺失，直接赋值会让 select.value 落空 → 实际按 auto 提交，
+                //   而 autoSet / 提示 / 门禁仍显示「已自动选择」，名不副实。
+                const hasKernelOption = !!(kernelSelect && d.kernel
+                    && Array.from(kernelSelect.options).some((o) => o.value === d.kernel));
+                const autoPicked = autoSwitch && hasKernelOption;
+                if (autoPicked) {
                     kernelSelect.dataset.autoSet = "1";
                     kernelSelect.value = d.kernel;
                     updateKernelHint();
@@ -871,9 +881,14 @@
                 const pct = Math.round((d.confidence || 0) * 100);
                 box.innerHTML = "";
                 const s1 = document.createElement("span");
-                if (autoSwitch) {
+                if (autoSwitch && autoPicked) {
                     s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
                         + ` → 已自动选择「${d.kernel}」内核。`;
+                } else if (autoSwitch) {
+                    // 2026-10-10（Issue #147）：识别置信度够，但该内核在本机不可用（权重缺失）
+                    //   → 如实说明，不假装已自动选择。
+                    s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
+                        + ` → 但该内核在本机不可用（缺少权重文件），未自动选择，请手动指定图片类型。`;
                 } else if (conf >= 0.6) {
                     s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
                         + ` → 置信度不足以自动切换，请在上方确认或手动选择内核。`;
