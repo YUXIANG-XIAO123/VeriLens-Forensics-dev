@@ -1,0 +1,38 @@
+{
+  "ui": [
+    "beb945426491cacd337251b180067c12.png",
+    "7744cf6e273852348ae26ff32bccfeb1.png",
+    "cac8b6b1097494cba8d3344a842d1daa.png",
+    "7401f086351482144fe9b566b700cb11.png",
+    "fdac2a7aba92636819cc8f9f8b3e4671.png",
+    "2fa40a04c223fdd44f32d04fc38c3e0d.png",
+    "ebaefa5294612630a7d597ddb3f78972.png"
+  ],
+  "doc": [
+    "train_X51007339112.jpg",
+    "train_X51006414720.jpg",
+    "train_X51006387740.jpg",
+    "train_X51006557178.jpg",
+    "test_X51007846268.jpg",
+    "test_X51005442382.jpg",
+    "train_X51006556650.jpg"
+  ],
+  "photo": [
+    "canonxt_29_sub_04.tif",
+    "canonxt_38_sub_01.tif",
+    "canonxt_17_sub_02.tif",
+    "canong3_02_sub_09.tif",
+    "canonxt_35_sub_01.tif",
+    "canonxt_05_sub_04.tif",
+    "canonxt_17_sub_06.tif"
+  ],
+  "splice": [
+    "nikond70_canonxt_sub_05.tif",
+    "canong3_kodakdcs330_sub_19.tif",
+    "canong3_canonxt_sub_07.tif",
+    "canong3_nikond70_sub_17.tif",
+    "nikond70_kodakdcs330_sub_26.tif",
+    "canong3_canonxt_sub_19.tif",
+    "nikond70_canonxt_sub_10.tif"
+  ]
+}
