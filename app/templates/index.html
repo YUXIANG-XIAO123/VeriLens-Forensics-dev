@@ -898,6 +898,10 @@
             } catch (err) {
                 box.classList.add("show");
                 box.textContent = "图像类型识别请求失败，请手动选择检测模式后确认路径。";
+                // 2026-10-10：识别请求异常时也必须结束「识别中」态 ——
+                //   否则 updateConfirmGate() 会一直因 lastGuess 为空而禁用确认按钮
+                //   （连手动选择也救不回，只能重新选图）。与上面 available=false 分支保持一致。
+                lastGuess = { domain: "", confidence: 0, source: "manual", kernel: "" };
                 showDomainConfirmation("手动选择的图像域", "请求失败");
             }
         }
