@@ -140,6 +140,31 @@ def auc(rows: list[dict], key: str) -> float:
     return (rsum - n1 * (n1 + 1) / 2) / (n1 * n0)
 
 
+def _pctl(sorted_vals: list[float], p: float) -> float:
+    """线性插值分位数（p ∈ [0,1]）。"""
+    if not sorted_vals:
+        return float("nan")
+    k = (len(sorted_vals) - 1) * p
+    lo, hi = int(k), min(int(k) + 1, len(sorted_vals) - 1)
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (k - lo)
+
+
+def _latency_stats(vals: list[float]) -> dict:
+    """单张耗时统计（秒）：first/min/mean/p95/max/total。"""
+    if not vals:
+        return {}
+    sv = sorted(vals)
+    return {
+        "n": len(vals),
+        "first_s": round(vals[0], 2),
+        "min_s": round(sv[0], 2),
+        "mean_s": round(sum(vals) / len(vals), 2),
+        "p95_s": round(_pctl(sv, 0.95), 2),
+        "max_s": round(sv[-1], 2),
+        "total_s": round(sum(vals), 1),
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="日常图片检测能力包 · 三数据集复现评测")
     ap.add_argument("--dataset", required=True, choices=sorted(ADAPTERS))
@@ -168,9 +193,18 @@ def main() -> int:
           f"（正 {n_pos} / 负 {len(picked) - n_pos}）｜内核 {args.kernel}｜阈值 {args.threshold:g}")
     print("-" * 78)
 
-    rows, t0 = [], time.time()
+    # 预热一次（吸收首图冷加载：权重 + 首次推理），后续单张耗时按热态记录
+    # —— 与 scripts/bench_first_load.py 的口径一致（冷启动单测见该脚本）。
+    print("预热（首图冷加载，不计入单张耗时）...", flush=True)
+    _warm0 = time.time()
+    r0 = analysis.run_analysis(picked[0]["path"], kernel=args.kernel)
+    print(f"  首图（冷）{time.time() - _warm0:.2f}s  {r0.get('error') or r0['final'].get('status', '')}")
+
+    rows, t0, per_lat = [], time.time(), []
     for n, t in enumerate(picked, 1):
+        ct0 = time.perf_counter()
         r = analysis.run_analysis(t["path"], kernel=args.kernel)
+        lat = time.perf_counter() - ct0
         if "error" in r:
             print(f"  [{n}] {t['id']} 跳过：{r['error']}")
             continue
@@ -179,6 +213,7 @@ def main() -> int:
                      "final": f.get("score"), "deep": d.get("score"),
                      "trad": tr.get("score"),
                      "conflict": bool(f.get("evidence_conflict"))})
+        per_lat.append(lat)
         if n % 20 == 0:
             print(f"  {n}/{len(picked)}  {time.time() - t0:.0f}s", flush=True)
 
@@ -196,6 +231,12 @@ def main() -> int:
     print(f"\n证据冲突（深度<15 且传统>=40）：{nc} 张"
           f"（其中篡改 {sum(1 for r in rows if r['conflict'] and r['label'] == 1)} / "
           f"真实 {sum(1 for r in rows if r['conflict'] and r['label'] == 0)}）")
+
+    # 单张耗时（热态，已排除首图冷加载）
+    ls = _latency_stats(per_lat)
+    if ls:
+        print(f"\n单张耗时（热态，n={ls['n']}）：mean {ls['mean_s']}s｜p95 {ls['p95_s']}s"
+              f"｜min {ls['min_s']}s｜max {ls['max_s']}s｜合计 {ls['total_s']}s")
 
     print(f"\n阈值扫描（融合结论）：")
     best = None

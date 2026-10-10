@@ -484,7 +484,9 @@
                 <button type="submit" class="btn" id="submitBtn" disabled>确认路径后开始分析</button>
                 <!-- Issue #96：分析中的阶段化提示。
                      ★ 注意：这是按「预计耗时」做的估算时间轴，不是服务端真实进度 ——
-                       /api/analyze 目前是同步请求，前端拿不到真实阶段（实测冷启动约 57 秒）。 -->
+                       /api/analyze 目前是同步请求，前端拿不到真实阶段。
+                       实测（2026-10-10，scripts/bench_first_load.py）：冷启动首图约 2 秒、
+                       预热后约 0.6–1.5 秒、热态约 0.3–0.4 秒（旧口径 57 秒来自更早版本）。 -->
                 <div class="loading" id="loadingBox">
                     <div class="stage-timeline" id="stageTimeline"></div>
                     <div class="stage-tl-foot">以上为预计耗时提示（估算），非服务端真实进度</div>
@@ -729,12 +731,13 @@
         // 2026-09-23 Issue #96：分析中的阶段化提示。
         // ★ 注意：/api/analyze 目前是同步请求，前端拿不到服务端真实阶段 ——
         //   下面的时间轴是按「预计耗时」做的【估算】，不是服务端真实进度。
-        //   依据：实测冷启动（首次加载模型）约 57 秒；命中缓存约 0.01 秒。
+        //   依据：实测冷启动首图约 2 秒（scripts/bench_first_load.py，2026-10-10）；
+        //   命中缓存约 0.01 秒。时间轴按秒级校准（2026-10-10 修正，原按 57 秒量级）。
         const STAGE_ESTIMATES = [
             { at: 0,   text: () => "文件已接收" },
             { at: 1,   text: () => "SHA256 已固定" },
             { at: 2.5, text: () => `正在运行「${selectedKernelLabel()}」内核` },
-            { at: 20,  text: () => "正在整理证据" },
+            { at: 5,   text: () => "正在整理证据" },
         ];
         function selectedKernelLabel() {
             if (!kernelSelect) return "默认";
@@ -760,9 +763,11 @@
                     dot.className = "dot";
                     const span = document.createElement("span");
                     let text = st.text();
-                    // 冷启动提醒：运行内核阶段超过 15 秒时补充说明（仍属估算）
-                    if (i === 2 && activeIdx === 2 && sec > 15) {
-                        text += "（首次运行需加载模型，实测最长约 1 分钟）";
+                    // 冷启动提醒：运行内核阶段超过 8 秒时补充说明（仍属估算）。
+                    // 2026-10-10：app 启动时已后台预热，正常首图 2 秒内出结果；
+                    // 若 >8s 多为冷机首次（系统缓存未命中）或并发争抢，属正常慢、别刷新。
+                    if (i === 2 && activeIdx === 2 && sec > 8) {
+                        text += "（首次运行需加载模型，通常数秒内完成；请等待勿刷新）";
                     }
                     span.textContent = text;
                     item.appendChild(dot);
