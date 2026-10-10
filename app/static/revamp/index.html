@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriLens · 明鉴 — 检测工作台（改版候选稿）</title>
+<!--
+  改版候选稿前端 · 工作台（Issue #140）
+  设计语言：ak-ui 1.1.0 CSS Core（零运行时、框架无关）
+  ★ 只调用既有后端接口，未新增/修改任何接口；现有 app/templates/ 下的主线页面一行未动。
+  入口：/static/revamp/index.html
+  深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
+-->
+<link rel="stylesheet" href="../vendor/ak-ui.min.css">
+<link rel="stylesheet" href="revamp.css">
+</head>
+<body>
+<div class="rv-wrap">
+
+  <header class="rv-topbar">
+    <div class="rv-brand">
+      <span class="rv-brand__mark">明鉴<sup>VL</sup></span>
+      <span class="rv-brand__sub">VERILENS · FORENSICS</span>
+    </div>
+    <div class="ak-tag-group">
+      <span class="ak-tag ak-tag--neutral">改版候选稿</span>
+      <span class="ak-tag">不替换主线</span>
+    </div>
+    <span class="rv-topbar__spacer"></span>
+    <a class="ak-button ak-button--outline" href="/" style="text-decoration:none">返回主线页面</a>
+    <a class="ak-button ak-button--action" id="toReport" href="report.html" style="text-decoration:none">查看报告页</a>
+  </header>
+
+  <nav class="rv-nav" role="tablist" aria-label="功能分区">
+    <button type="button" class="rv-nav__item" role="tab" data-section="upload" aria-selected="true">上传图片</button>
+    <button type="button" class="rv-nav__item" role="tab" data-section="pending" aria-selected="false">待复核<span class="rv-nav__count" id="pendingCount"></span></button>
+    <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
+    <button type="button" class="rv-nav__item" role="tab" data-section="version" aria-selected="false">新版本判定</button>
+  </nav>
+
+  <!-- ============================================================ 上传图片 -->
+  <section class="rv-section" data-panel="upload">
+    <div class="rv-grid">
+      <!-- 送检 -->
+      <section class="rv-panel">
+        <div class="rv-panel__head">
+          <span class="rv-eyebrow">01 / Original</span>
+          <h2>送检图片</h2>
+          <p>支持 PNG / JPG / JPEG / BMP / WEBP，单文件 ≤ 20MB</p>
+        </div>
+        <label class="rv-drop" id="drop" for="fileInput" tabindex="0">
+          <span class="rv-drop__hint">
+            <strong>点击选择图片，或拖拽到此处</strong>
+            <small>图片将在服务端固证 SHA256 后再分析</small>
+          </span>
+          <!-- 选中后由此图「盖住」整个送检框（object-fit: cover），不再另起一个预览框 -->
+          <img id="preview" class="rv-drop__img" alt="待检图片预览" hidden>
+        </label>
+        <input type="file" id="fileInput" class="rv-sr" accept=".png,.jpg,.jpeg,.bmp,.webp">
+        <div id="previewBox" style="margin-top: var(--ak-space-3);" hidden>
+          <div class="rv-metrics">
+            <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">文件</span><span class="ak-counter__content" id="mName">—</span></span>
+            <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">大小</span><span class="ak-counter__content" id="mSize">—</span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 域确认（确认门禁） -->
+      <section class="rv-panel">
+        <div class="rv-panel__head">
+          <span class="rv-eyebrow">02 / Domain</span>
+          <h2>图像域与内核确认</h2>
+          <p>系统只推测、不替你决定；确认后才开始分析</p>
+        </div>
+        <div id="domainBox"><div class="rv-empty">请先选择图片。</div></div>
+        <div class="rv-field" style="margin-top: var(--ak-space-4);">
+          <label for="kernelSelect">检测模式（内核）</label>
+          <select id="kernelSelect"><option value="auto">默认（不识别图像类型）</option></select>
+        </div>
+        <p class="rv-hint" id="scopeNote">—</p>
+        <div class="rv-actions">
+          <button type="button" class="ak-button ak-button--action" id="confirmBtn" disabled>确认并开始分析</button>
+          <button type="button" class="ak-button ak-button--outline" id="resetBtn">重新选择图片</button>
+        </div>
+        <p class="rv-hint" id="confirmHint">识别中…</p>
+      </section>
+    </div>
+
+    <!-- 分析状态与结果：整幅通栏，避免右列过长、左列留空 -->
+    <div class="rv-stack" style="margin-top: var(--ak-space-5);">
+      <section class="rv-panel" id="stagePanel">
+        <div class="rv-panel__head">
+          <span class="rv-eyebrow">03 / Analysis</span>
+          <h2>分析</h2>
+          <p>深度通道 + 传统线索，融合后给出结论</p>
+        </div>
+        <div id="stageBox"><div class="rv-empty">等待确认后开始分析。</div></div>
+      </section>
+      <div id="resultBox"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 待复核 -->
+  <section class="rv-section" data-panel="pending" hidden>
+    <section class="rv-panel">
+      <div class="rv-panel__head">
+        <span class="rv-eyebrow">Pending</span>
+        <h2>待复核</h2>
+        <p>本会话内风险档为「中 / 高 / 严重」的分析记录</p>
+      </div>
+      <p class="rv-src">数据来源：本机会话记录 <code>sessionStorage["verilens:analysis-log"]</code>；
+        存储位置：浏览器会话存储（不落后端）。<b>无数据时如实显示</b>；跨会话持久化需后端新增接口，
+        本单不改后端，列为遗留项。</p>
+      <div class="rv-items" id="pendingList"></div>
+    </section>
+  </section>
+
+  <!-- ============================================================ 历史档案 -->
+  <section class="rv-section" data-panel="archive" hidden>
+    <section class="rv-panel">
+      <div class="rv-panel__head">
+        <span class="rv-eyebrow">Archive</span>
+        <h2>历史档案</h2>
+        <p>按案例查看已存证文件（点击案例展开）</p>
+      </div>
+      <p class="rv-src">数据来源：<code>GET /api/cases</code>（案例列表）与
+        <code>GET /api/cases/&lt;case_id&gt;</code>（案例内文件）；
+        存储位置：<code>uploads/&lt;case_id&gt;/</code> 与其中的 <code>case.json</code>。
+        无数据时如实显示。</p>
+      <div class="rv-items" id="archiveList"></div>
+    </section>
+  </section>
+
+  <!-- ============================================================ 新版本判定 -->
+  <section class="rv-section" data-panel="version" hidden>
+    <section class="rv-panel">
+      <div class="rv-panel__head">
+        <span class="rv-eyebrow">Version</span>
+        <h2>新版本判定</h2>
+        <p>同一原始文件名视为同一序列，按落盘时间取最新为当前版本</p>
+      </div>
+      <p class="rv-src">判定依据：落盘命名约定 <code>{原始名}_{YYYYMMDD}_{HHMMSS}_{sha8}{扩展名}</code>
+        （<code>app/services/storage.py</code> 的 <code>handle_upload</code>，
+        <code>ts = datetime.now().strftime("%Y%m%d_%H%M%S")</code>）。
+        同一「原始名 + 扩展名」归为一组，按时间倒序取最新为当前版本；
+        <code>sha8</code> 全部一致说明内容未变（仅重复提交），出现不同 <code>sha8</code> 才是真正的新版本。
+        数据来源：<code>GET /api/cases/&lt;case_id&gt;</code>，只读、不新增存储。无数据时如实显示。</p>
+      <div class="rv-items" id="versionList"></div>
+    </section>
+  </section>
+
+  <p class="rv-footer">本页为 Issue #140 改版候选稿，评估用；主线五阶段页面与确认门禁未受影响。</p>
+</div>
+
+<script src="revamp.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { file: null, guess: null, kernels: [], last: null };
+
+  /* ---------------------------------------------------------------- 分区切换 */
+  var navItems = Array.prototype.slice.call(document.querySelectorAll(".rv-nav__item"));
+  function showSection(name) {
+    navItems.forEach(function (b) {
+      b.setAttribute("aria-selected", b.dataset.section === name ? "true" : "false");
+    });
+    document.querySelectorAll(".rv-section").forEach(function (p) {
+      p.hidden = (p.dataset.panel !== name);
+    });
+    if (name === "pending") renderPending();
+    if (name === "archive") renderArchive();
+    if (name === "version") renderVersions();
+  }
+  navItems.forEach(function (b) {
+    b.addEventListener("click", function () { showSection(b.dataset.section); });
+  });
+
+  /* ---------------------------------------------------------------- 内核清单 */
+  function fillKernels() {
+    return RV.loadKernels().then(function (list) {
+      state.kernels = list;
+      var sel = $("kernelSelect");
+      sel.innerHTML = "";
+      list.forEach(function (k) {
+        var o = document.createElement("option");
+        o.value = k.provider;
+        o.textContent = k.label + "：" + k.provider + (k.available ? "" : "（未就绪）");
+        o.disabled = !k.available;
+        sel.appendChild(o);
+      });
+      updateScopeNote();
+    });
+  }
+  function updateScopeNote() {
+    var v = $("kernelSelect").value;
+    $("scopeNote").textContent = "适用域声明：" + RV.scopeNote(v);
+  }
+  $("kernelSelect").addEventListener("change", updateScopeNote);
+
+  /* ---------------------------------------------------------------- 选图 + 域识别 */
+  var drop = $("drop"), fileInput = $("fileInput");
+
+  function pickFile(file) {
+    if (!file) return;
+    state.file = file;
+    $("mName").textContent = file.name;
+    $("mSize").textContent = RV.fmtSize(file.size);
+    var img = $("preview");
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    var objUrl = URL.createObjectURL(file);
+    img.dataset.url = objUrl;
+    img.src = objUrl;
+    img.hidden = false;
+    drop.classList.add("is-filled");
+    $("previewBox").hidden = false;
+    $("domainBox").innerHTML = '<div class="rv-busy">正在识别图像域…</div>';
+    $("confirmHint").textContent = "识别中…";
+    $("confirmBtn").disabled = true;
+
+    var form = new FormData();
+    form.append("file", file, file.name);
+    RV.postForm("/api/guess_domain", form).then(function (d) {
+      var g = (d && d.success && d.data) || { available: false, message: (d && d.message) || "识别失败" };
+      state.guess = g;
+      renderDomain(g);
+    }).catch(function () {
+      state.guess = { available: false, message: "识别请求失败" };
+      renderDomain(state.guess);
+    });
+  }
+
+  function renderDomain(g) {
+    var box = $("domainBox");
+    if (!g || !g.available) {
+      box.innerHTML = '<div class="rv-empty">未能识别图像域'
+        + (g && g.message ? "：" + RV.esc(g.message) : "")
+        + '。请手动选择检测模式后确认。</div>';
+      $("confirmHint").textContent = "识别不可用：请手动选择检测模式后再确认。";
+    } else {
+      var conf = Math.round((g.confidence || 0) * 100);
+      box.innerHTML = '<div class="ak-status ' + (g.confidence >= 0.85 ? "" : "ak-status--warning") + '">'
+        + '<span class="ak-status__signal"></span>'
+        + '<span class="ak-status__label">DOMAIN · ' + RV.esc(g.domain) + '</span>'
+        + '<span class="ak-status__detail">' + RV.esc(g.name) + ' · 识别置信度 ' + conf + '%（'
+        + RV.esc(g.confidence_text) + '）</span></div>'
+        + '<p class="rv-hint">识别置信度表示「系统对图像类型的判断把握」，不代表图片被篡改的概率。'
+        + RV.esc(g.note || "") + '</p>';
+      var sel = $("kernelSelect");
+      if (g.kernel && sel.querySelector('option[value="' + g.kernel + '"]')) {
+        sel.value = g.kernel;
+        updateScopeNote();
+      }
+      $("confirmHint").textContent = "已按建议预选内核（可手动更改），确认后开始分析。";
+    }
+    $("confirmBtn").disabled = false;
+  }
+
+  drop.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+  });
+  ["dragenter", "dragover"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("is-over"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("is-over"); });
+  });
+  drop.addEventListener("drop", function (e) {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", function () { pickFile(fileInput.files[0]); });
+
+  /* ---------------------------------------------------------------- 分析 */
+  /* 阶段提示：同步请求下拿不到服务端真实进度，故为「估算」推进。
+     时间口径取自 docs/decisions.md 的 R12（演示运行策略冻结）实测：
+     未预热首图 ≈ 20–25 s（含模型加载），热态 ≈ 3–4 s/图。 */
+  var STAGES = ["文件已接收", "SHA256 已固定", "正在整理证据", "深度推理中", "传统线索分析", "融合结论"];
+  var STAGE_MS = 3200;
+
+  function startStageTimeline() {
+    var i = 0;
+    var box = $("stageBox");
+    function paint() {
+      box.innerHTML = '<div class="rv-stages">' + STAGES.map(function (s, k) {
+        var cls = k < i ? " is-done" : (k === i ? " is-now" : "");
+        return '<span class="rv-stage' + cls + '">' + RV.esc(s) + '</span>';
+      }).join("") + '</div>'
+        + '<p class="rv-hint">阶段提示为估算，不是服务端真实进度（当前为同步请求）。'
+        + '首张图需加载模型，通常 20–25 秒；模型热态约 3–4 秒。</p>';
+    }
+    paint();
+    var timer = setInterval(function () {
+      if (i < STAGES.length - 1) { i += 1; paint(); }
+    }, STAGE_MS);
+    return function stop() { clearInterval(timer); };
+  }
+
+  function runAnalysis(payload) {
+    $("resultBox").innerHTML = "";
+    var stopTimeline = startStageTimeline();
+
+    var call = payload.file
+      ? RV.analyzeFile(payload.file, payload.kernel, state.guess, payload.selectionSource)
+      : RV.analyzeArchived(payload.caseId, payload.filename, payload.kernel);
+
+    call.then(function (res) {
+      stopTimeline();
+      if (!res || !res.success) {
+        var msg = (res && res.message) || "分析失败";
+        $("stageBox").innerHTML = '<div class="rv-empty">' + RV.esc(msg) + '</div>';
+        if (res && res.data) RV.renderResult($("resultBox"), res.data);
+        return;
+      }
+      var data = res.data;
+      $("stageBox").innerHTML = '<div class="ak-status"><span class="ak-status__signal"></span>'
+        + '<span class="ak-status__label">DONE</span>'
+        + '<span class="ak-status__detail">分析完成，结果见下方四问</span></div>';
+      RV.renderResult($("resultBox"), data);
+      RV.storeAnalysis(data);
+      state.last = data;
+
+      var f = data.final || {}, img = data.image || {};
+      RV.pushLog({
+        filename: img.filename, sha256: img.sha256, score: f.score,
+        risk_level: f.risk_level, conclusion: f.conclusion, ts: new Date().toISOString()
+      });
+      refreshPendingCount();
+      $("toReport").href = "report.html?case_id=" + encodeURIComponent(img.case_id || "")
+        + "&filename=" + encodeURIComponent(img.filename || "");
+    }).catch(function (e) {
+      stopTimeline();
+      $("stageBox").innerHTML = '<div class="rv-empty">请求失败：' + RV.esc(e && e.message) + '</div>';
+    });
+  }
+
+  $("confirmBtn").addEventListener("click", function () {
+    if (!state.file) return;
+    $("confirmBtn").disabled = true;
+    $("confirmHint").textContent = "已确认，分析中…";
+    runAnalysis({
+      file: state.file,
+      kernel: $("kernelSelect").value,
+      selectionSource: (state.guess && state.guess.available &&
+        $("kernelSelect").value === state.guess.kernel) ? "auto" : "manual"
+    });
+  });
+
+  function resetUpload() {
+    state.file = null;
+    state.guess = null;
+    fileInput.value = "";
+    var img = $("preview");
+    if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+    img.removeAttribute("src");
+    img.hidden = true;
+    drop.classList.remove("is-filled");
+    $("previewBox").hidden = true;
+    $("domainBox").innerHTML = '<div class="rv-empty">请先选择图片。</div>';
+    $("confirmBtn").disabled = true;
+    $("confirmHint").textContent = "识别中…";
+    $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
+    $("resultBox").innerHTML = "";
+  }
+  $("resetBtn").addEventListener("click", resetUpload);
+
+  /* ---------------------------------------------------------------- 待复核 */
+  function refreshPendingCount() {
+    var n = RV.readLog().filter(function (r) {
+      return r && (r.risk_level === "中" || r.risk_level === "高" || r.risk_level === "严重");
+    }).length;
+    $("pendingCount").textContent = n ? " (" + n + ")" : "";
+  }
+  function renderPending() {
+    var box = $("pendingList");
+    var rows = RV.readLog().filter(function (r) {
+      return r && (r.risk_level === "中" || r.risk_level === "高" || r.risk_level === "严重");
+    });
+    if (!rows.length) {
+      box.innerHTML = '<div class="rv-empty">本会话暂无可复核记录。分析一张图片后，'
+        + '风险档为「中 / 高 / 严重」的记录会出现在这里。</div>';
+      return;
+    }
+    box.innerHTML = rows.map(function (r) {
+      return '<div class="rv-item"><span class="rv-item__t">' + RV.esc(r.filename) + '</span>'
+        + '<span class="ak-tag ak-tag--advanced">' + RV.esc(r.risk_level) + '</span>'
+        + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · ' + RV.esc(r.conclusion || "") + '</span></div>';
+    }).join("");
+  }
+
+  /* ---------------------------------------------------------------- 历史档案 */
+  function renderArchive() {
+    var box = $("archiveList");
+    box.innerHTML = '<div class="rv-busy">加载中…</div>';
+    RV.getJSON("/api/cases").then(function (d) {
+      var cases = (d && d.success && d.data && d.data.cases) || [];
+      var withFiles = cases.filter(function (c) { return c.file_count > 0; });
+      if (!withFiles.length) {
+        box.innerHTML = '<div class="rv-empty">暂无案例（或无已存证文件）。</div>';
+        return;
+      }
+      box.innerHTML = withFiles.map(function (c) {
+        return '<button type="button" class="rv-item rv-item--btn" data-case="' + RV.esc(c.case_id) + '">'
+          + '<span class="rv-item__t">' + RV.esc(c.case_id) + '</span>'
+          + '<span class="ak-tag">' + c.file_count + ' 个文件</span>'
+          + '<span class="rv-item__m">' + RV.esc(c.created_at || "") + '</span></button>';
+      }).join("");
+      box.querySelectorAll("[data-case]").forEach(function (el) {
+        el.addEventListener("click", function () { loadCaseFiles(el.dataset.case); });
+      });
+    }).catch(function () { box.innerHTML = '<div class="rv-empty">加载失败，请稍后重试。</div>'; });
+  }
+
+  function loadCaseFiles(caseId) {
+    var box = $("archiveList");
+    box.innerHTML = '<div class="rv-busy">加载案例 ' + RV.esc(caseId) + ' 的文件…</div>';
+    var back = document.createElement("button");
+    back.type = "button";
+    back.className = "rv-item rv-item--btn";
+    back.textContent = "← 返回案例列表";
+    back.addEventListener("click", renderArchive);
+
+    RV.getJSON("/api/cases/" + encodeURIComponent(caseId)).then(function (d) {
+      var files = (d && d.success && d.data && d.data.files) || [];
+      if (!files.length) {
+        box.innerHTML = '<div class="rv-empty">该案例暂无已存证文件。</div>';
+        box.prepend(back);
+        return;
+      }
+      var html = files.map(function (f) {
+        return '<div class="rv-item"><span class="rv-item__t">' + RV.esc(f.filename) + '</span>'
+          + '<span class="rv-item__m">' + RV.esc(RV.fmtSize(f.size)) + '</span>'
+          + '<button type="button" class="ak-button ak-button--outline" data-analyze="' + RV.esc(f.filename) + '"'
+          + ' data-caseid="' + RV.esc(caseId) + '" style="width:auto;height:32px;font-size:.75rem">分析此文件</button></div>';
+      }).join("");
+      box.innerHTML = html;
+      box.prepend(back);
+      box.querySelectorAll("[data-analyze]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          showSection("upload");
+          runAnalysis({ caseId: el.dataset.caseid, filename: el.dataset.analyze, kernel: "auto" });
+        });
+      });
+    }).catch(function () { box.innerHTML = '<div class="rv-empty">加载失败。</div>'; });
+  }
+
+  /* ---------------------------------------------------------------- 新版本判定 */
+  /* 落盘命名见 app/services/storage.py:164-165
+     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+     saved_name = f"{safe_stem}_{ts}_{digest[:8]}{ext}"
+     → 实际形态：{原始名}_{YYYYMMDD}_{HHMMSS}_{sha8}{扩展名} */
+  function parseSavedName(name) {
+    var m = /^(.*)_(\d{8})_(\d{6})_([0-9a-f]{8})(\.[A-Za-z0-9]+)$/.exec(String(name));
+    if (!m) return { base: name, ts: "", sha8: "—", parsed: false };
+    return { base: m[1] + m[5], ts: m[2] + "_" + m[3], sha8: m[4], parsed: true };
+  }
+
+  function renderVersions() {
+    var box = $("versionList");
+    box.innerHTML = '<div class="rv-busy">加载中…</div>';
+    RV.getJSON("/api/cases").then(function (d) {
+      var cases = (d && d.success && d.data && d.data.cases) || [];
+      var withFiles = cases.filter(function (c) { return c.file_count > 0; });
+      if (!withFiles.length) {
+        box.innerHTML = '<div class="rv-empty">暂无可比对版本（暂无案例或案例内无文件）。</div>';
+        return;
+      }
+      return Promise.all(withFiles.map(function (c) {
+        return RV.getJSON("/api/cases/" + encodeURIComponent(c.case_id)).then(function (dd) {
+          var files = (dd && dd.success && dd.data && dd.data.files) || [];
+          return { caseId: c.case_id, files: files };
+        });
+      })).then(function (all) {
+        var html = "";
+        all.forEach(function (one) {
+          var groups = {};
+          one.files.forEach(function (f) {
+            var p = parseSavedName(f.filename);
+            (groups[p.base] = groups[p.base] || []).push({
+              name: f.filename, ts: p.ts, sha8: p.sha8, parsed: p.parsed
+            });
+          });
+          Object.keys(groups).forEach(function (k) {
+            var list = groups[k].slice().sort(function (a, b) { return a.ts < b.ts ? 1 : -1; });
+            var shas = list.map(function (x) { return x.sha8; });
+            var distinct = shas.filter(function (v, i) { return shas.indexOf(v) === i; });
+            /* 诚实区分三态：命名未识别 / 同内容重复提交（内容未变）/ 真正的新旧版本 */
+            var tag, note;
+            if (!list[0].parsed) {
+              tag = "命名未识别，无法判定";
+              note = "该文件名不符落盘命名约定，未能解析出时间戳与 sha8";
+            } else if (list.length === 1) {
+              tag = "单一版本";
+              note = "sha8 " + distinct[0] + "（" + list[0].ts + "）";
+            } else if (distinct.length === 1) {
+              tag = "同内容重复提交 ×" + list.length;
+              note = "sha8 全部一致（" + distinct[0] + "），内容未变，仅重复提交";
+            } else {
+              tag = distinct.length + " 个不同版本";
+              note = "当前版本 sha8 " + list[0].sha8 + "（" + list[0].ts
+                + "）· 历史 sha8 " + distinct.slice(1).join(" / ");
+            }
+            html += '<div class="rv-item"><span class="rv-item__t">' + RV.esc(k) + '</span>'
+              + '<span class="ak-tag' + (distinct.length > 1 ? " ak-tag--advanced" : "") + '">'
+              + RV.esc(tag) + '</span>'
+              + '<span class="rv-item__m">案例 ' + RV.esc(one.caseId) + ' · ' + RV.esc(note) + '</span></div>';
+          });
+        });
+        box.innerHTML = html || '<div class="rv-empty">暂无可比对版本。</div>';
+      });
+    }).catch(function () { box.innerHTML = '<div class="rv-empty">加载失败。</div>'; });
+  }
+
+  /* ---------------------------------------------------------------- 深链 */
+  var qs = new URLSearchParams(location.search);
+  var deepCase = qs.get("case_id"), deepFile = qs.get("filename");
+  var deepSection = qs.get("section");
+
+  fillKernels().then(function () {
+    refreshPendingCount();
+    if (deepSection) showSection(deepSection);
+    if (deepCase && deepFile) {
+      $("domainBox").innerHTML = '<div class="rv-empty">已指定案例内文件，直接分析：'
+        + RV.esc(deepCase) + " / " + RV.esc(deepFile) + '</div>';
+      $("confirmHint").textContent = "深链模式：跳过选图与域确认。";
+      runAnalysis({ caseId: deepCase, filename: deepFile, kernel: "auto" });
+    }
+  });
+})();
+</script>
+</body>
+</html>

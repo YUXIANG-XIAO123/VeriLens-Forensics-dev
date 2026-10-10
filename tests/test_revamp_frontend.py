@@ -1,0 +1,98 @@
+"""改版候选稿前端契约测试（Issue #140）。
+
+策略与 `test_ui_contracts.py` 一致：前端无构建步骤、源码即产物，直接读文件做关键点断言。
+
+本节锁三件事：
+1. 候选稿是**平行前端**（app/static/revamp/），主线模板不得被它替换或引用；
+2. 样式来自落库的 ak-ui CSS Core（不走 CDN，离线可用）；
+3. 口径纪律：分数/档位/结论取自后端，前端不自算、不建阈值表；Q3 用 method_note。
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REVAMP = ROOT / "app" / "static" / "revamp"
+VENDOR = ROOT / "app" / "static" / "vendor" / "ak-ui.min.css"
+TEMPLATES = ROOT / "app" / "templates"
+
+REVAMP_FILES = ("index.html", "report.html", "revamp.css", "revamp.js")
+
+
+def _read(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+def test_vendored_ak_ui_css_exists():
+    """ak-ui 以 CSS Core 形式落库（判据：文件存在且体积合理，非空壳）。"""
+    assert VENDOR.is_file(), "缺少 app/static/vendor/ak-ui.min.css"
+    assert VENDOR.stat().st_size > 50_000, "ak-ui CSS 体积异常，可能未完整落库"
+    css = _read(VENDOR)
+    assert "--ak-surface-canvas" in css, "ak-ui 语义令牌缺失，疑似不是官方 dist"
+    assert "--ak-gauge-value" in css, "ak-ui 组件变量缺失（ak-gauge）"
+
+
+def test_revamp_files_exist():
+    for name in REVAMP_FILES:
+        assert (REVAMP / name).is_file(), f"缺少候选稿文件 {name}"
+
+
+def test_revamp_links_local_ak_ui_not_cdn():
+    """两个页面都必须引用本地 ak-ui，且不得出现 CDN 域名（离线可用）。"""
+    for name in ("index.html", "report.html"):
+        src = _read(REVAMP / name)
+        assert "../vendor/ak-ui.min.css" in src, f"{name} 未引用本地 ak-ui CSS"
+        assert "cdn.jsdelivr.net" not in src, f"{name} 出现 CDN 引用，破坏离线演示"
+        assert "revamp.css" in src and "revamp.js" in src, f"{name} 未引用候选稿样式/脚本"
+
+
+def test_revamp_index_has_four_sections():
+    """顶部分区四入口：上传图片 / 待复核 / 历史档案 / 新版本判定。"""
+    src = _read(REVAMP / "index.html")
+    for sid in ("upload", "pending", "archive", "version"):
+        assert f'data-section="{sid}"' in src, f"缺少分区入口 {sid}"
+        assert f'data-panel="{sid}"' in src, f"缺少分区容器 {sid}"
+    for text in ("上传图片", "待复核", "历史档案", "新版本判定"):
+        assert text in src, f"缺少分区文案 {text}"
+
+
+def test_revamp_documents_entry_data_sources():
+    """Issue #140 要求：每个新入口说明数据从哪来 / 写在哪 / 无数据时怎么显示。"""
+    src = _read(REVAMP / "index.html")
+    assert "/api/cases" in src, "历史档案未标注数据来源"
+    assert "sessionStorage" in src, "待复核未标注数据来源（会话记录）"
+    assert "handle_upload" in src, "新版本判定未标注命名约定出处"
+    for text in ("无数据时如实显示", "暂无案例", "本会话暂无可复核记录", "暂无可比对版本"):
+        assert text in src, f"缺少无数据兜底文案：{text}"
+
+
+def test_revamp_caliber_backend_values_only():
+    """口径①②：分数/档位/结论取后端；前端不得自算分档、不得建阈值映射表。"""
+    js = _read(REVAMP / "revamp.js")
+    assert "f.conclusion" in js or "final.conclusion" in js, "结论未取后端字段"
+    assert "f.risk_level" in js, "档位未取后端字段"
+    assert "risk_band" not in js, "前端不得实现后端分档函数"
+    assert "<=45" not in js and "<=12" not in js, "前端不得自建阈值映射表"
+    assert "sha256" in js, "未使用后端返回的 SHA256"
+
+
+def test_revamp_uses_kernel_used_and_scope_note():
+    """口径④：显示实际执行内核 kernel_used 与内核自述 scope_note。"""
+    js = _read(REVAMP / "revamp.js")
+    assert "kernel_used" in js
+    assert "scope_note" in js
+    assert "未登记适用范围" in js, "scope_note 缺失时须如实兜底"
+
+
+def test_revamp_q3_uses_method_note_and_q4_stays_pending():
+    """口径③：Q3 用 final.method_note；Q4 维持「暂缺，不编造」。"""
+    js = _read(REVAMP / "revamp.js")
+    assert "method_note" in js
+    assert "暂缺" in js
+    assert "不编造" in js
+
+
+def test_main_templates_untouched_by_revamp():
+    """边界：候选稿不得替换主线 —— 主线模板不引用候选稿资源，也不引用 ak-ui。"""
+    for name in ("index.html", "report.html"):
+        src = _read(TEMPLATES / name)
+        assert "revamp" not in src, f"主线 {name} 引用了候选稿，违反「不替换主线」"
+        assert "ak-ui" not in src, f"主线 {name} 引入了 ak-ui，违反「不替换主线」"

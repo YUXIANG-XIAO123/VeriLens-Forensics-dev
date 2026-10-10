@@ -1,0 +1,192 @@
+{
+  "dataset": "generate",
+  "generator": "scripts/make_cases.py",
+  "deterministic": true,
+  "conventions": {
+    "in_repo": "true 表示图片随仓库入库",
+    "source": "枚举 screenshot/camera/forwarded（底图来源）",
+    "transfer": "枚举 usb/cloud/wechat/qq（底图进入本机的传输方式，声明值）",
+    "recompress_count": "枚举 0/1/2_plus（tampered JPEG 自生成起经历的压缩次数）",
+    "format": "PNG / JPEG",
+    "mask": "GT 掩码 PNG，像素值 ⊆ {0,255}，矩形硬边（本脚本生成后全量自检）",
+    "clean": "干净底图不重复入库，直接引用 tests/fixtures 内既有文件"
+  },
+  "generated_with": {
+    "target_size": [
+      512,
+      384
+    ],
+    "rect": [
+      96,
+      96,
+      128,
+      96
+    ],
+    "copymove_shift": [
+      96,
+      32
+    ],
+    "smear": {
+      "ksize": [
+        31,
+        31
+      ],
+      "sigma": 12.0
+    },
+    "jpeg_quality": 90
+  },
+  "fixtures": [
+    {
+      "id": "a01",
+      "variant": "copy-move",
+      "clean": "../grip/c01_011_original.png",
+      "tampered": "a01_tampered.jpg",
+      "mask": "a01_mask.png",
+      "in_repo": true,
+      "source": "camera",
+      "transfer": "usb",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "同图块搬移：源区(0,64) → 目标区(96,96)，硬边无羽化，两区均标掩码",
+      "sha256_tampered": "969e51ad4d8b8bd1144be44f568c0ff420e6bd6b054b454e2e8d94b188cb88a7",
+      "sha256_mask": "40989b3795f0eaaa15e0cf283c3234d541a30ed0cdacf1b3f313176cf86edcb0",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a02",
+      "variant": "splice",
+      "clean": "../grip/c01_011_original.png",
+      "tampered": "a02_tampered.jpg",
+      "mask": "a02_mask.png",
+      "in_repo": true,
+      "source": "camera",
+      "transfer": "usb",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "跨图拼接：donor 同位置裁块(128x96) 贴入 (96,96)，硬边",
+      "sha256_tampered": "5fa7880fb39549a1aa3ff0de7ac988faeb9347fd2c58a5a6b00ccf1b0c47ca8a",
+      "sha256_mask": "5fb3622af6dbac5095f3dbc88d704470b226ae3fb06a716bf21ac00106c1681a",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a03",
+      "variant": "smear",
+      "clean": "../grip/c01_011_original.png",
+      "tampered": "a03_tampered.jpg",
+      "mask": "a03_mask.png",
+      "in_repo": true,
+      "source": "camera",
+      "transfer": "usb",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "涂抹：目标区高斯模糊 ksize=31 sigma=12.0",
+      "sha256_tampered": "03c87c09bdda29e34d1bcca721384520fd498583e75b1d3b4a2e2963cdca8f11",
+      "sha256_mask": "5fb3622af6dbac5095f3dbc88d704470b226ae3fb06a716bf21ac00106c1681a",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a04",
+      "variant": "copy-move",
+      "clean": "../grip/c02_017_original.png",
+      "tampered": "a04_tampered.jpg",
+      "mask": "a04_mask.png",
+      "in_repo": true,
+      "source": "camera",
+      "transfer": "cloud",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "同图块搬移：源区(0,64) → 目标区(96,96)，硬边无羽化，两区均标掩码",
+      "sha256_tampered": "06061e2dce1f4564a3facafe9bfd979c3f269533236fa3107eb08051947d1830",
+      "sha256_mask": "40989b3795f0eaaa15e0cf283c3234d541a30ed0cdacf1b3f313176cf86edcb0",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a05",
+      "variant": "splice",
+      "clean": "../grip/c02_017_original.png",
+      "tampered": "a05_tampered.jpg",
+      "mask": "a05_mask.png",
+      "in_repo": true,
+      "source": "camera",
+      "transfer": "cloud",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "跨图拼接：donor 同位置裁块(128x96) 贴入 (96,96)，硬边",
+      "sha256_tampered": "23df4cac533899f9f1b81310f7c56fce38b187c0b655fd9e9095745b2aea511b",
+      "sha256_mask": "5fb3622af6dbac5095f3dbc88d704470b226ae3fb06a716bf21ac00106c1681a",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a06",
+      "variant": "smear",
+      "clean": "../grip/c02_017_original.png",
+      "tampered": "a06_tampered.jpg",
+      "mask": "a06_mask.png",
+      "in_repo": true,
+      "source": "camera",
+      "transfer": "cloud",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "涂抹：目标区高斯模糊 ksize=31 sigma=12.0",
+      "sha256_tampered": "e60b4e0fc00510a23dd09ea64dbfea4bc28aa2f92789a58dc387d159a3d576c9",
+      "sha256_mask": "5fb3622af6dbac5095f3dbc88d704470b226ae3fb06a716bf21ac00106c1681a",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a07",
+      "variant": "copy-move",
+      "clean": "../../negative/textpage.png",
+      "tampered": "a07_tampered.jpg",
+      "mask": "a07_mask.png",
+      "in_repo": true,
+      "source": "screenshot",
+      "transfer": "wechat",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "同图块搬移：源区(0,64) → 目标区(96,96)，硬边无羽化，两区均标掩码",
+      "sha256_tampered": "1e251a5ac60838cc2861c0362a4d996bb608b9dcb9d8a79f06c1f1bf7e7817f6",
+      "sha256_mask": "40989b3795f0eaaa15e0cf283c3234d541a30ed0cdacf1b3f313176cf86edcb0",
+      "mask_values": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "a08",
+      "variant": "splice",
+      "clean": "../../negative/textpage.png",
+      "tampered": "a08_tampered.jpg",
+      "mask": "a08_mask.png",
+      "in_repo": true,
+      "source": "screenshot",
+      "transfer": "wechat",
+      "recompress_count": "1",
+      "format": "JPEG",
+      "note": "跨图拼接：donor 同位置裁块(128x96) 贴入 (96,96)，硬边",
+      "sha256_tampered": "ebf38ecfabdb5ac9abd053efd1413cf340b1d4e274d1a7a73aaf16fe74ab8572",
+      "sha256_mask": "5fb3622af6dbac5095f3dbc88d704470b226ae3fb06a716bf21ac00106c1681a",
+      "mask_values": [
+        0,
+        255
+      ]
+    }
+  ]
+}

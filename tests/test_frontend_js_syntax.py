@@ -22,7 +22,15 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATES = ("app/templates/index.html", "app/templates/report.html")
+TEMPLATES = (
+    "app/templates/index.html",
+    "app/templates/report.html",
+    # Issue #140：改版候选稿前端（平行前端，位于 static 下，由 Flask 默认静态路由提供）
+    "app/static/revamp/index.html",
+    "app/static/revamp/report.html",
+)
+# 外链脚本（无内联 <script>，需单独校验）
+SCRIPTS = ("app/static/revamp/revamp.js",)
 # 保底查找路径（本机 Node 可能不在 PATH 上）
 NODE_FALLBACKS = (r"F:\node\node.exe", r"C:\Program Files\nodejs\node.exe", "/usr/bin/node", "/usr/local/bin/node")
 
@@ -69,3 +77,24 @@ def test_inline_js_parses(rel: str) -> None:
                 pass
 
     assert not failures, "内联 JS 语法错误（页面交互会整体失效）：%s" % failures
+
+
+@pytest.mark.parametrize("rel", SCRIPTS)
+def test_external_js_parses(rel: str) -> None:
+    """外链脚本同样用真实解析器校验（候选稿的 revamp.js 无内联 <script> 可查）。"""
+    node = _find_node()
+    if node is None:
+        pytest.skip("未找到 node，跳过外链 JS 语法校验")
+
+    src = (ROOT / rel).read_text(encoding="utf-8")
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(src)
+        tmp = fh.name
+    try:
+        r = subprocess.run([node, "--check", tmp], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, "%s 语法错误：%s" % (rel, "\n".join((r.stderr or "").strip().splitlines()[:6]))
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
