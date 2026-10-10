@@ -148,7 +148,3 @@ def _infer(a) -> dict:
         }
     except Exception as exc:
         return {"available": False, "message": f"域分类失败：{exc}"}
-
-
-def _legacy_guess(image_path: str) -> dict:
-    """旧实现（保留以便对照，不再被接口层调用）。"""

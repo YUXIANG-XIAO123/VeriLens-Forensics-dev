@@ -4,8 +4,11 @@
 + 证据图（定位热力图/掩膜）+ 内核明细 + 报告编号与生成时间 + 免责说明。
 
 设计要点：
-- `build_report_payload()` 是**纯函数**（不碰 reportlab、不落盘）—— 报告要展示的字段与表格行都在这里，
+- `build_report_payload()` 只做**字段与表格行的整理：不渲染、不落盘** ——
   便于单测与契约对齐；`generate_report()` 只负责渲染。
+- ⚠️ 2026-10-10 更正（Issue #147）：本模块与 `app/templates/report_layout.py`
+  **均在顶层 `import reportlab`**，且 `build_report_payload()` 内会调 `register_report_font()`；
+  故原文「不碰 reportlab / 可脱离 reportlab 单测」**不成立** —— 单测须装 reportlab（已在 requirements.txt 内）。
 - 输入即契约 §2 schema 的最终结论 dict（`/api/analyze` 返回的 `data` 或 `data["final"]` 均可），
   故可先用 **mock dict** 开发（Owner 放行说明：不必等 #6/#9）。
 - 产物落 `outputs/reports/`（`.gitignore` 已拦 `outputs/`），报告文件名即 `{report_id}.pdf`。

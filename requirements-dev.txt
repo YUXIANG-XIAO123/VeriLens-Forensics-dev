@@ -1,0 +1,9 @@
+# VeriLens · 明鉴 — 开发 / 审计工具依赖（非 Web 运行服务依赖）
+#
+# 用途：scripts/ 下的本地工具（目前是 fe_audit.py 前端体检）。
+#   这些包【不】放进 requirements.txt —— 那是 Web 运行服务的依赖。
+#
+# 安装：pip install -r requirements-dev.txt
+
+websocket-client>=1.7      # scripts/fe_audit.py:37 import websocket（CDP 通道）
+requests>=2.31             # scripts/fe_audit.py 内置的分析触发（postForm / postJSON）
