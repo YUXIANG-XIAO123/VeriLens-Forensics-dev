@@ -22,10 +22,6 @@
       <span class="rv-brand__mark">明鉴<sup>VL</sup></span>
       <span class="rv-brand__sub">VERILENS · FORENSICS</span>
     </div>
-    <div class="ak-tag-group">
-      <span class="ak-tag ak-tag--neutral">改版候选稿</span>
-      <span class="ak-tag">不替换主线</span>
-    </div>
     <span class="rv-topbar__spacer"></span>
     <a class="ak-button ak-button--outline" href="/" style="text-decoration:none">返回主线页面</a>
     <a class="ak-button ak-button--action" id="toReport" href="report.html" style="text-decoration:none">查看报告页</a>
@@ -79,7 +75,11 @@
         </div>
         <p class="rv-hint" id="scopeNote">—</p>
         <div class="rv-actions">
-          <button type="button" class="ak-button ak-button--action" id="confirmBtn" disabled>确认并开始分析</button>
+          <!-- 2026-10-12：与主线一致，拆回两步 —— 先「确认当前路径」（域与内核），
+               再「确认路径后开始分析」。一步合并会让 #123 的确认门禁只剩一道，
+               且与主线交互语义不等价（转主线门槛清单第 1 条）。 -->
+          <button type="button" class="ak-button ak-button--outline" id="domainConfirmBtn" disabled>确认当前路径</button>
+          <button type="button" class="ak-button ak-button--action" id="submitBtn" disabled>确认路径后开始分析</button>
           <button type="button" class="ak-button ak-button--outline" id="resetBtn">重新选择图片</button>
         </div>
         <p class="rv-hint" id="confirmHint">识别中…</p>
@@ -149,7 +149,7 @@
     </section>
   </section>
 
-  <p class="rv-footer">本页为 Issue #140 改版候选稿，评估用；主线五阶段页面与确认门禁未受影响。</p>
+  <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
 <script src="revamp.js"></script>
@@ -217,7 +217,9 @@
     $("previewBox").hidden = false;
     $("domainBox").innerHTML = '<div class="rv-busy">正在识别图像域…</div>';
     $("confirmHint").textContent = "识别中…";
-    $("confirmBtn").disabled = true;
+    state.confirmed = false;
+    $("domainConfirmBtn").disabled = true;
+    $("submitBtn").disabled = true;
 
     var form = new FormData();
     form.append("file", file, file.name);
@@ -254,7 +256,8 @@
       }
       $("confirmHint").textContent = "已按建议预选内核（可手动更改），确认后开始分析。";
     }
-    $("confirmBtn").disabled = false;
+    // 门禁第一道：识别完成（或识别不可用但可手动选）后，才允许「确认当前路径」。
+    $("domainConfirmBtn").disabled = false;
   }
 
   drop.addEventListener("keydown", function (e) {
@@ -334,9 +337,21 @@
     });
   }
 
-  $("confirmBtn").addEventListener("click", function () {
+  // 第一步：确认当前路径（域与内核）—— 只确认，不触发分析
+  $("domainConfirmBtn").addEventListener("click", function () {
     if (!state.file) return;
-    $("confirmBtn").disabled = true;
+    state.confirmed = true;
+    $("domainConfirmBtn").disabled = true;
+    $("submitBtn").disabled = false;
+    $("confirmHint").textContent = "已确认当前路径（内核："
+      + ($("kernelSelect").value || "auto") + "）。确认无误后点「确认路径后开始分析」。";
+  });
+
+  // 第二步：开始分析
+  $("submitBtn").addEventListener("click", function () {
+    if (!state.file || !state.confirmed) return;
+    $("submitBtn").disabled = true;
+    $("domainConfirmBtn").disabled = true;
     $("confirmHint").textContent = "已确认，分析中…";
     runAnalysis({
       file: state.file,
@@ -357,11 +372,23 @@
     drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
     $("domainBox").innerHTML = '<div class="rv-empty">请先选择图片。</div>';
-    $("confirmBtn").disabled = true;
+    state.confirmed = false;
+    $("domainConfirmBtn").disabled = true;
+    $("submitBtn").disabled = true;
     $("confirmHint").textContent = "识别中…";
     $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
     $("resultBox").innerHTML = "";
   }
+  // 2026-10-12：手动改内核后须重新确认 —— 避免「确认时是 A、提交时是 B」
+  $("kernelSelect").addEventListener("change", function () {
+    if (state.confirmed) {
+      state.confirmed = false;
+      $("domainConfirmBtn").disabled = false;
+      $("submitBtn").disabled = true;
+      $("confirmHint").textContent = "内核已更改，请重新「确认当前路径」。";
+    }
+  });
+
   $("resetBtn").addEventListener("click", resetUpload);
 
   /* ---------------------------------------------------------------- 待复核 */

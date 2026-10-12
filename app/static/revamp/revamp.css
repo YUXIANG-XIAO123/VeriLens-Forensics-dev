@@ -118,6 +118,9 @@ body {
 .rv-drop strong { color: var(--ak-text-primary); font-family: var(--ak-font-serif); font-size: 1rem; }
 .rv-drop small { font-family: var(--ak-font-mono); font-size: .875rem; }
 .rv-drop__img { display: block; width: 100%; height: auto; max-height: 480px; object-fit: contain; }
+/* 2026-10-12：修首屏破图 —— .rv-drop__img 的 display:block 会覆盖 HTML 的 [hidden]，
+   导致未选图时无 src 的预览 img 一直显示成破图。补显式规则（与 .rv-section[hidden] 同构）。 */
+.rv-drop__img[hidden] { display: none; }
 .rv-drop.is-filled { min-height: 0; border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
 .rv-drop.is-filled .rv-drop__hint { display: none; }
 @media (max-width: 1080px) {
