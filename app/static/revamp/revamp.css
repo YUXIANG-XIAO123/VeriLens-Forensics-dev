@@ -1,8 +1,8 @@
 /* ============================================================================
-   VeriLens · 明鉴 — 改版候选稿前端（Issue #140）
+   VeriLens · 明鉴 — 鉴定工作台 / 报告页（Issue #140）
    设计语言：ak-ui 1.1.0 CSS Core（vendor/ak-ui.min.css，零运行时）
    本文件只消费 --ak-* 语义令牌，不重定义公开 token，不改 :root 语义角色。
-   命名：rv-* = 本候选稿自有布局类；ak-* = ak-ui 组件类（直接复用，不覆盖）
+   命名：rv-* = 自有布局类；ak-* = ak-ui 组件类（直接复用，不覆盖）
    ========================================================================= */
 
 /* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，改根字号即整体等比缩放。
@@ -118,6 +118,12 @@ body {
 .rv-drop strong { color: var(--ak-text-primary); font-family: var(--ak-font-serif); font-size: 1rem; }
 .rv-drop small { font-family: var(--ak-font-mono); font-size: .875rem; }
 .rv-drop__img { display: block; width: 100%; height: auto; max-height: 480px; object-fit: contain; }
+/* 2026-10-12：修首屏破图 —— .rv-drop__img 的 display:block 会覆盖 HTML 的 [hidden]，
+   导致未选图时无 src 的预览 img 一直显示成破图。补显式规则（与 .rv-section[hidden] 同构）。 */
+.rv-drop__img[hidden] { display: none; }
+/* 2026-10-12：兜底 —— 没有有效 src 的图片不应显示成破图图标。
+   覆盖两处：.rv-drop__img（工作台预览，未选图时）与报告页 #origImg（未取到原图地址时）。 */
+img:not([src]), img[src=""] { display: none; }
 .rv-drop.is-filled { min-height: 0; border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
 .rv-drop.is-filled .rv-drop__hint { display: none; }
 @media (max-width: 1080px) {

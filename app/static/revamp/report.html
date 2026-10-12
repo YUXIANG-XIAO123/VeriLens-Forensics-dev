@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VeriLens · 明鉴 — 鉴定报告（改版候选稿）</title>
+<title>VeriLens · 明鉴 — 鉴定报告</title>
 <!--
-  改版候选稿前端 · 报告页（Issue #140）
+  VeriLens · 明鉴 — 鉴定报告页（Issue #140）
   ★ 只调用既有后端接口：GET/POST /api/analyze、POST /api/report/generate、GET /api/report/download/<id>
-  数据优先取会话内已存分析结果（sessionStorage），未命中时按 ?case_id=&filename= 复算。
+  数据优先取「本会话内上次分析结果」（sessionStorage 缓存，仅用于结果页间传递），
+  未命中时按 ?case_id=&filename= 复算。待复核队列不走这里，见 /api/review/queue。
   口径：分数/档位/结论/报告编号/SHA256 一律取后端返回值。
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">

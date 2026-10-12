@@ -9,6 +9,9 @@
       GET  /api/cache     结果缓存现状；POST /api/cache/clear 清除缓存
       POST /api/report/generate     分析结果 → PDF 鉴定报告
       GET  /api/report/download/<id> 下载报告
+      GET  /api/review/queue        待复核队列（列出，按更新时间倒序）
+      POST /api/review/queue        待复核队列（加入一条；仅风险档 中/高/严重 收录）
+      DELETE /api/review/queue/<id> 待复核队列（标记已复核）
       GET  /media/uploads/<case>/<file>      送检原图
       GET  /media/artifacts/<kind>/<file>    分析产物图（masks / heatmaps）
 健康：GET /api/health    服务状态（JSON）
@@ -20,6 +23,7 @@ from flask import Flask, jsonify, render_template
 from .routes.analyze import analyze_bp
 from .routes.media import media_bp
 from .routes.report import report_bp
+from .routes.review import review_bp
 from .routes.upload import upload_bp
 
 
@@ -30,6 +34,7 @@ def create_app() -> Flask:
     app.register_blueprint(analyze_bp)
     app.register_blueprint(report_bp)
     app.register_blueprint(media_bp)
+    app.register_blueprint(review_bp)
 
     @app.route("/")
     def index():
@@ -51,6 +56,9 @@ def create_app() -> Flask:
                 "POST /api/cache/clear (JSON: case_id? 缺省清全部)",
                 "POST /api/report/generate (JSON: 分析结果 data 或 final)",
                 "GET  /api/report/download/<report_id>",
+                "GET  /api/review/queue",
+                "POST /api/review/queue (JSON: case_id, filename, risk_level, score?, conclusion?, sha256?)",
+                "DELETE /api/review/queue/<item_id>",
                 "GET  /media/uploads/<case_id>/<filename>",
                 "GET  /media/artifacts/<kind>/<filename>",
                 "GET  /report (报告页面)",

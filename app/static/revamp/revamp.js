@@ -1,13 +1,14 @@
 /* ============================================================================
-   VeriLens · 明鉴 — 改版候选稿前端（Issue #140）· 共享逻辑
-   只消费既有后端接口，不新增/不修改任何接口，不自算任何分数与档位。
+   VeriLens · 明鉴 — 鉴定工作台前端（Issue #140）· 共享逻辑
+   调用后端接口；不自算任何分数与档位（分数 / 档位 / 结论一律取后端返回值）。
+   2026-10-12：待复核改走后端队列（/api/review/queue），不再用浏览器会话存储。
    全局命名空间：window.RV
    ========================================================================= */
 (function (global) {
   "use strict";
 
-  var LAST_KEY = "verilens:last-analysis";
-  var LOG_KEY = "verilens:analysis-log";
+  var LAST_KEY = "verilens:last-analysis";   // 会话内「上次分析结果」——供报告页读取，保留
+  /* 2026-10-12：原 LOG_KEY（sessionStorage 会话记录）已废弃 —— 待复核改走后端队列接口 */
   var KERNEL_INDEX = {};
 
   /* ------------------------------------------------------------------ 基础 */
@@ -89,15 +90,21 @@
   function readAnalysis() {
     try { return JSON.parse(sessionStorage.getItem(LAST_KEY) || "null"); } catch (e) { return null; }
   }
-  function pushLog(entry) {
-    try {
-      var log = JSON.parse(sessionStorage.getItem(LOG_KEY) || "[]") || [];
-      log.unshift(entry);
-      sessionStorage.setItem(LOG_KEY, JSON.stringify(log.slice(0, 50)));
-    } catch (e) { /* 记录失败不影响主流程 */ }
+  /* 2026-10-12：待复核改走后端队列（Issue #140 遗留项）—— 服务端持久化，
+     跨会话 / 跨设备可见；收录口径（风险档 中/高/严重）与 (case_id, filename) 去重
+     均由服务端校验，前端不做过滤。 */
+  function addReview(entry) {
+    // 失败不阻塞主流程：分析已成功，仅队列记录缺失
+    return postJSON("/api/review/queue", entry).catch(function () { return null; });
   }
-  function readLog() {
-    try { return JSON.parse(sessionStorage.getItem(LOG_KEY) || "[]") || []; } catch (e) { return []; }
+  function listReview() {
+    return getJSON("/api/review/queue").then(function (d) {
+      return (d && d.success && d.data && d.data.items) || [];
+    }).catch(function () { return []; });
+  }
+  function removeReview(itemId) {
+    return fetch("/api/review/queue/" + encodeURIComponent(itemId), { method: "DELETE" })
+      .then(function (r) { return r.json().catch(function () { return { success: false }; }); });
   }
 
   /* ------------------------------------------------------------------ 内核清单 */
@@ -348,7 +355,7 @@
     mediaUrl: mediaUrl, origUrl: origUrl,
     riskModifier: riskModifier, typeText: typeText,
     storeAnalysis: storeAnalysis, readAnalysis: readAnalysis,
-    pushLog: pushLog, readLog: readLog, LOG_KEY: LOG_KEY, LAST_KEY: LAST_KEY,
+    addReview: addReview, listReview: listReview, removeReview: removeReview, LAST_KEY: LAST_KEY,
     loadKernels: loadKernels, kernelLabel: kernelLabel, scopeNote: scopeNote,
     renderResult: renderResult, renderMethodNote: renderMethodNote,
     noteBlock: noteBlock,

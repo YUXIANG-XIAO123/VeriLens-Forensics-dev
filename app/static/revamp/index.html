@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VeriLens · 明鉴 — 检测工作台（改版候选稿）</title>
+<title>VeriLens · 明鉴 — 检测工作台</title>
 <!--
-  改版候选稿前端 · 工作台（Issue #140）
+  VeriLens · 明鉴 — 检测工作台（Issue #140）
   设计语言：ak-ui 1.1.0 CSS Core（零运行时、框架无关）
-  ★ 只调用既有后端接口，未新增/修改任何接口；现有 app/templates/ 下的主线页面一行未动。
+  ★ 2026-10-12：待复核改走后端队列 —— 新增 /api/review/queue（GET / POST / DELETE）
+    与 uploads/_review_queue.json 存储；其余接口均为既有接口。
+    app/templates/ 下的主线页面未动。
   入口：/static/revamp/index.html
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
@@ -21,10 +23,6 @@
     <div class="rv-brand">
       <span class="rv-brand__mark">明鉴<sup>VL</sup></span>
       <span class="rv-brand__sub">VERILENS · FORENSICS</span>
-    </div>
-    <div class="ak-tag-group">
-      <span class="ak-tag ak-tag--neutral">改版候选稿</span>
-      <span class="ak-tag">不替换主线</span>
     </div>
     <span class="rv-topbar__spacer"></span>
     <a class="ak-button ak-button--outline" href="/" style="text-decoration:none">返回主线页面</a>
@@ -79,7 +77,11 @@
         </div>
         <p class="rv-hint" id="scopeNote">—</p>
         <div class="rv-actions">
-          <button type="button" class="ak-button ak-button--action" id="confirmBtn" disabled>确认并开始分析</button>
+          <!-- 2026-10-12：与主线一致，拆回两步 —— 先「确认当前路径」（域与内核），
+               再「确认路径后开始分析」。一步合并会让 #123 的确认门禁只剩一道，
+               且与主线交互语义不等价（转主线门槛清单第 1 条）。 -->
+          <button type="button" class="ak-button ak-button--outline" id="domainConfirmBtn" disabled>确认当前路径</button>
+          <button type="button" class="ak-button ak-button--action" id="submitBtn" disabled>确认路径后开始分析</button>
           <button type="button" class="ak-button ak-button--outline" id="resetBtn">重新选择图片</button>
         </div>
         <p class="rv-hint" id="confirmHint">识别中…</p>
@@ -106,11 +108,12 @@
       <div class="rv-panel__head">
         <span class="rv-eyebrow">Pending</span>
         <h2>待复核</h2>
-        <p>本会话内风险档为「中 / 高 / 严重」的分析记录</p>
+        <p>风险档为「中 / 高 / 严重」的分析记录（服务端保存）</p>
       </div>
-      <p class="rv-src">数据来源：本机会话记录 <code>sessionStorage["verilens:analysis-log"]</code>；
-        存储位置：浏览器会话存储（不落后端）。<b>无数据时如实显示</b>；跨会话持久化需后端新增接口，
-        本单不改后端，列为遗留项。</p>
+      <p class="rv-src">数据来源：<code>GET /api/review/queue</code>；存储位置：服务端
+        <code>uploads/_review_queue.json</code>（<b>不依赖浏览器会话</b>，换浏览器 / 重启后仍在）。
+        收录口径由服务端校验：仅风险档「中 / 高 / 严重」；(case_id, filename) 相同则更新而不新增。
+        点「标记已复核」调用 <code>DELETE /api/review/queue/&lt;id&gt;</code> 移出队列。</p>
       <div class="rv-items" id="pendingList"></div>
     </section>
   </section>
@@ -149,7 +152,7 @@
     </section>
   </section>
 
-  <p class="rv-footer">本页为 Issue #140 改版候选稿，评估用；主线五阶段页面与确认门禁未受影响。</p>
+  <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
 <script src="revamp.js"></script>
@@ -217,7 +220,9 @@
     $("previewBox").hidden = false;
     $("domainBox").innerHTML = '<div class="rv-busy">正在识别图像域…</div>';
     $("confirmHint").textContent = "识别中…";
-    $("confirmBtn").disabled = true;
+    state.confirmed = false;
+    $("domainConfirmBtn").disabled = true;
+    $("submitBtn").disabled = true;
 
     var form = new FormData();
     form.append("file", file, file.name);
@@ -254,7 +259,8 @@
       }
       $("confirmHint").textContent = "已按建议预选内核（可手动更改），确认后开始分析。";
     }
-    $("confirmBtn").disabled = false;
+    // 门禁第一道：识别完成（或识别不可用但可手动选）后，才允许「确认当前路径」。
+    $("domainConfirmBtn").disabled = false;
   }
 
   drop.addEventListener("keydown", function (e) {
@@ -321,11 +327,11 @@
       state.last = data;
 
       var f = data.final || {}, img = data.image || {};
-      RV.pushLog({
-        filename: img.filename, sha256: img.sha256, score: f.score,
-        risk_level: f.risk_level, conclusion: f.conclusion, ts: new Date().toISOString()
-      });
-      refreshPendingCount();
+      // 2026-10-12：改走后端队列 —— 服务端按风险档（中/高/严重）校验后收录
+      RV.addReview({
+        case_id: img.case_id, filename: img.filename, original_name: img.original_name,
+        sha256: img.sha256, score: f.score, risk_level: f.risk_level, conclusion: f.conclusion
+      }).then(refreshPendingCount);
       $("toReport").href = "report.html?case_id=" + encodeURIComponent(img.case_id || "")
         + "&filename=" + encodeURIComponent(img.filename || "");
     }).catch(function (e) {
@@ -334,9 +340,21 @@
     });
   }
 
-  $("confirmBtn").addEventListener("click", function () {
+  // 第一步：确认当前路径（域与内核）—— 只确认，不触发分析
+  $("domainConfirmBtn").addEventListener("click", function () {
     if (!state.file) return;
-    $("confirmBtn").disabled = true;
+    state.confirmed = true;
+    $("domainConfirmBtn").disabled = true;
+    $("submitBtn").disabled = false;
+    $("confirmHint").textContent = "已确认当前路径（内核："
+      + ($("kernelSelect").value || "auto") + "）。确认无误后点「确认路径后开始分析」。";
+  });
+
+  // 第二步：开始分析
+  $("submitBtn").addEventListener("click", function () {
+    if (!state.file || !state.confirmed) return;
+    $("submitBtn").disabled = true;
+    $("domainConfirmBtn").disabled = true;
     $("confirmHint").textContent = "已确认，分析中…";
     runAnalysis({
       file: state.file,
@@ -357,35 +375,56 @@
     drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
     $("domainBox").innerHTML = '<div class="rv-empty">请先选择图片。</div>';
-    $("confirmBtn").disabled = true;
+    state.confirmed = false;
+    $("domainConfirmBtn").disabled = true;
+    $("submitBtn").disabled = true;
     $("confirmHint").textContent = "识别中…";
     $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
     $("resultBox").innerHTML = "";
   }
+  // 2026-10-12：手动改内核后须重新确认 —— 避免「确认时是 A、提交时是 B」
+  $("kernelSelect").addEventListener("change", function () {
+    if (state.confirmed) {
+      state.confirmed = false;
+      $("domainConfirmBtn").disabled = false;
+      $("submitBtn").disabled = true;
+      $("confirmHint").textContent = "内核已更改，请重新「确认当前路径」。";
+    }
+  });
+
   $("resetBtn").addEventListener("click", resetUpload);
 
   /* ---------------------------------------------------------------- 待复核 */
   function refreshPendingCount() {
-    var n = RV.readLog().filter(function (r) {
-      return r && (r.risk_level === "中" || r.risk_level === "高" || r.risk_level === "严重");
-    }).length;
-    $("pendingCount").textContent = n ? " (" + n + ")" : "";
+    RV.listReview().then(function (rows) {
+      $("pendingCount").textContent = rows.length ? " (" + rows.length + ")" : "";
+    });
   }
   function renderPending() {
     var box = $("pendingList");
-    var rows = RV.readLog().filter(function (r) {
-      return r && (r.risk_level === "中" || r.risk_level === "高" || r.risk_level === "严重");
+    box.innerHTML = '<div class="rv-busy">加载中…</div>';
+    RV.listReview().then(function (rows) {
+      if (!rows.length) {
+        box.innerHTML = '<div class="rv-empty">暂无待复核记录。分析一张图片后，'
+          + '风险档为「中 / 高 / 严重」的记录会出现在这里（记录在服务端，换浏览器也在）。</div>';
+        return;
+      }
+      box.innerHTML = rows.map(function (r) {
+        return '<div class="rv-item"><span class="rv-item__t">' + RV.esc(r.filename) + '</span>'
+          + '<span class="ak-tag ak-tag--advanced">' + RV.esc(r.risk_level) + '</span>'
+          + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · ' + RV.esc(r.conclusion || "")
+          + ' · ' + RV.esc(r.updated_at || "") + '</span>'
+          + '<button type="button" class="ak-button ak-button--outline" data-done="'
+          + RV.esc(r.id) + '">标记已复核</button></div>';
+      }).join("");
+      box.querySelectorAll("[data-done]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          RV.removeReview(el.dataset.done).then(function () {
+            renderPending(); refreshPendingCount();
+          });
+        });
+      });
     });
-    if (!rows.length) {
-      box.innerHTML = '<div class="rv-empty">本会话暂无可复核记录。分析一张图片后，'
-        + '风险档为「中 / 高 / 严重」的记录会出现在这里。</div>';
-      return;
-    }
-    box.innerHTML = rows.map(function (r) {
-      return '<div class="rv-item"><span class="rv-item__t">' + RV.esc(r.filename) + '</span>'
-        + '<span class="ak-tag ak-tag--advanced">' + RV.esc(r.risk_level) + '</span>'
-        + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · ' + RV.esc(r.conclusion || "") + '</span></div>';
-    }).join("");
   }
 
   /* ---------------------------------------------------------------- 历史档案 */
