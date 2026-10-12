@@ -55,12 +55,17 @@ def test_revamp_index_has_four_sections():
 
 
 def test_revamp_documents_entry_data_sources():
-    """Issue #140 要求：每个新入口说明数据从哪来 / 写在哪 / 无数据时怎么显示。"""
+    """Issue #140 要求：每个新入口说明数据从哪来 / 写在哪 / 无数据时怎么显示。
+
+    2026-10-12 更新：待复核已从浏览器 sessionStorage 改为**后端队列接口**
+    （`/api/review/queue` + `uploads/_review_queue.json`）—— 原断言 sessionStorage 已不适用。
+    """
     src = _read(REVAMP / "index.html")
     assert "/api/cases" in src, "历史档案未标注数据来源"
-    assert "sessionStorage" in src, "待复核未标注数据来源（会话记录）"
+    assert "/api/review/queue" in src, "待复核未标注数据来源（后端队列接口）"
+    assert "sessionStorage" not in src, "待复核不应再依赖浏览器会话存储"
     assert "handle_upload" in src, "新版本判定未标注命名约定出处"
-    for text in ("无数据时如实显示", "暂无案例", "本会话暂无可复核记录", "暂无可比对版本"):
+    for text in ("无数据时如实显示", "暂无案例", "暂无待复核记录", "暂无可比对版本"):
         assert text in src, f"缺少无数据兜底文案：{text}"
 
 
