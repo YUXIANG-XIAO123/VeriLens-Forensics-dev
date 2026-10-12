@@ -78,7 +78,7 @@
 | 融合决策 | 自研融合层（深度主证 + 传统佐证 + 冲突规则） |
 | 域识别 | 自训练图像域分类器（4 类） |
 | 后端 | Flask（Python 3.12） |
-| 前端 | Jinja2 模板 · 原生 JS · CSS 变量 · Canvas 证据叠加 |
+| 前端 | **工作台**（`app/static/revamp/`，当前版本）· 经典视图（`app/templates/`）· 原生 JS · CSS 变量 · ak-ui CSS Core |
 | 报告 | ReportLab（PDF 鉴定文书） |
 | 存证 | SHA256 + 案例归档 |
 | 测试 / CI | pytest · GitHub Actions |
@@ -89,8 +89,27 @@
 pip install -r requirements.txt            # 基础环境（CPU 可跑）
 pip install -r requirements-gpu.txt        # GPU 深度内核（可选，Windows + Python 3.12）
 
-python -m app.app                          # 启动，打开 http://127.0.0.1:5000
+python -m app.app                          # 启动
 （Windows 也可双击 scripts/ 下的启动脚本）
+```
+
+启动后有两个入口：
+
+```
+工作台（当前版本）  http://127.0.0.1:5000/static/revamp/index.html
+                    顶部四分区：上传图片 / 待复核 / 历史档案 / 新版本判定
+
+经典视图            http://127.0.0.1:5000/
+                    五阶段步骤条：上传原图 → 域确认 → 分析 → 证据复核 → 归档
+```
+
+两者调用**同一批接口与同一套权重**，分数与结论一致，差别只在界面。
+
+```
+权重        见 Releases（tag weights-20260926），不入库
+演示样本    examples/demo/（4 组配对图 + 说明）
+运行说明    docs/运行与演示指南_20260918.md
+演示脚本    docs/演示脚本.md
 ```
 
 环境搭建细节与排错见 `docs/运行与演示指南_20260918.md`；开发流程见 `docs/development-handbook.md`。
