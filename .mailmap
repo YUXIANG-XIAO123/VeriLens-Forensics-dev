@@ -1,0 +1,14 @@
+# .mailmap —— 规范提交署名的【显示】（不改写历史，只影响 git log / shortlog / blame 的显示）
+#
+# 背景：本机全局 git 配置曾为
+#     user.name  = 陈展鸿
+#     user.email = 335561621+gasterfly@users.noreply.github.com
+#   导致 2026-10-10 的两条提交署名显示为他人：
+#     cd76789  "修复问题"（主线识别失败分支的修复）
+#     004bc8a  fix(frontend): 自动预选补内核可用性校验 + 清理两处代码卫生问题（#147）
+#   该全局配置已于 2026-10-12 修正为本人；本文件用于让这两条历史提交显示正确。
+#
+# 说明：这两条均产生于本机，故归入本人。若将来 gasterfly 本人参与本项目提交，
+#       需删除本文件对应行（或改为其真实身份）。
+
+肖宇翔 <217529035+YUXIANG-XIAO123@users.noreply.github.com> 陈展鸿 <335561621+gasterfly@users.noreply.github.com>
