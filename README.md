@@ -1,5 +1,7 @@
 # VeriLens · 明鉴
 
+[![CI](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml)
+
 > **面向不同图像域的篡改证据筛查与鉴定归档系统**
 > （Domain-Aware Multi-Kernel Evidence Screening & Forensics Archiving Platform）
 > 2027"挑战杯"·科技发明制作类参赛项目（开发中 · Gear 1 demo 主线）
