@@ -241,7 +241,12 @@ def run_analysis(image_path: str, kernel: str = "auto",
     else:
         pname = None if kernel == "auto" else kernel
         deep = run_deep(image_path, timeout=deep_timeout, provider_name=pname)
-    final = fuse(deep, trad)
+    # 2026-10-18（#138 / D13 方案 A）：按域门控 —— 显式选定深度内核时，
+    #   由该域主模型主导 final（传统降为辅助证据，不再同权参与，见 forensics/fusion.py）。
+    #   auto / traditional 模式不走门控：auto 的语义是「编排层拼两条通道」，
+    #   traditional 模式本就没有深度通道。
+    domain_gate = kernel not in ("auto", "traditional")
+    final = fuse(deep, trad, domain_gate=domain_gate)
     # 2026-09-19 Owner：显式给出「实际执行的内核」，供结果页/报告页展示。
     #   kernel 是【用户选择的模式】（auto 等），kernel_used 是【真正跑了的深度内核】。
     #   二者在 auto 下不同（auto → 默认深度内核），此前页面只能硬编码猜测。

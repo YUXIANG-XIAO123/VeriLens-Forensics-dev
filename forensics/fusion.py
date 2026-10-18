@@ -9,9 +9,13 @@
 融合层只消费两路**已聚合好的 0-100 分数**，按 §6 做加权与冲突裁决，
 **禁止在此另立聚合公式**（§12.1 原则：归一化段各 provider 自由，聚合段全系统唯一）。
 
-## 规则（契约 §6）
+## 规则（契约 §6 + D13 域门控）
 1. `kernel.status == "ok"` 且 `score` 非 None：
-   - `final = round(0.7 · kernel.score + 0.3 · trad.score)`
+   - **默认（`domain_gate=False`）**：`final = round(0.7 · kernel.score + 0.3 · trad.score)`
+   - **按域门控（`domain_gate=True`，D13 方案 A）**：`final = round(0.7 · kernel.score)`
+     —— 显式选定内核时由该域主模型主导；传统通道降为辅助证据，
+     不再同权参与 `final`，但仍参与①冲突检测与提示 ②detail 展示 ③类型对齐。
+     ★ 0.7 尺度不变、判据线（≤15 / 单张≤25 / ≥45）与分档线（12/25/45/70）不变。
    - 同向性检查：`kernel.score < 15` 而 `trad.score >= 40` → `final = trad.score`，
      并置 `evidence_conflict=True`（"深度未见异常但传统线索强烈，需人工复核"）
 2. 否则（degraded / failed）：`final = trad.score`，`mode="traditional_fallback"`
@@ -42,6 +46,8 @@ from __future__ import annotations
 from typing import Any, Optional
 
 # 融合权重（契约 §6；未标定起点，见 §11.1）
+# 【D13 域门控】启用时传统权重不参与 final，仅深度取 W_DEEP ——
+#   两者共用同一 0.7 尺度，故不改判据线与分档线（#138 硬约束①）。
 # 2026-09-17：一度改为 1.0 / 0.0（传统权重归零，用于单独考察深度通道），
 # 现已**恢复契约原值 0.7 / 0.3**。恢复依据：传统引擎完成「局部异常」口径改造后
 # （见 forensics/traditional/__init__.py 方案 D），其分档已具备可用判别力，可重新承担佐证角色。
@@ -157,12 +163,18 @@ def _type_segment(kernel: dict, trad: dict, notes: list) -> dict:
     return {"type": "unknown", "confidence": None, "sources": []}
 
 
-def fuse(kernel: dict, trad: dict) -> dict:
-    """融合深度内核结果与传统线索结果，输出最终结论（契约 §6）。
+def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
+    """融合深度内核结果与传统线索结果，输出最终结论（契约 §6 + D13）。
 
     参数：
         kernel: 契约 §2 统一 schema dict（provider analyze 的返回）
         trad:   契约 §5 traditional 结果 dict（run_traditional 的返回；亦兼容 §2 schema）
+        domain_gate: D13 方案 A「按域门控」开关（默认 False = 契约 §6 原行为）
+            True  → 显式选定内核时，由该域主模型主导 final：
+                    `final = round(0.7 · kernel.score)`，传统不参与加权；
+                    传统仍用于冲突提示 / detail 展示 / 类型对齐。
+            False → `final = round(0.7 · kernel.score + 0.3 · trad.score)`（不变）
+            ★ 两条路径共用同一 0.7 尺度 —— 判据线、分档线、演示口径 70 分均不变。
 
     返回：
         {
@@ -193,12 +205,26 @@ def fuse(kernel: dict, trad: dict) -> dict:
         status = "ok"
         source = _deep_source(k, notes)
         evidence_conflict = k_score < CONFLICT_DEEP_MAX and t_score >= CONFLICT_TRAD_MIN
-        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT:
+        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT and not domain_gate:
             final = t_score
             notes.append(
                 f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
                 f">= {CONFLICT_TRAD_MIN:g}，按契约 §6 以传统为准"
             )
+        elif domain_gate:
+            # D13 方案 A：主模型主导 —— 只取深度分 × 0.7（尺度不变）
+            final = round(W_DEEP * k_score)
+            notes.append(
+                "域门控（D13 方案 A）：显式选定内核，final 由该域主模型主导 "
+                f"= round({W_DEEP:g} × {k_score:g}) = {final}；传统分 {t_score:g} 作为辅助证据，"
+                "不参与加权（判据线与分档线不变）"
+            )
+            if evidence_conflict:
+                notes.append(
+                    f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
+                    f">= {CONFLICT_TRAD_MIN:g}；域门控下不覆盖 final，"
+                    "但按 D13 展示层要求标「证据冲突 + 建议人工复核」"
+                )
         else:
             final = round(W_DEEP * k_score + W_TRAD * t_score)
             if evidence_conflict:
@@ -270,6 +296,12 @@ def fuse(kernel: dict, trad: dict) -> dict:
                 "message": t.get("message"),
             },
             "weights": {"deep": W_DEEP, "traditional": W_TRAD},
+            "domain_gate": {
+                "enabled": bool(domain_gate),
+                "scheme": "D13 方案 A（按域门控）" if domain_gate else "契约 §6（双通道加权）",
+                "note": ("final = 0.7 × 深度分；传统不参与加权，仅作辅助证据"
+                         if domain_gate else "final = 0.7 × 深度分 + 0.3 × 传统分"),
+            },
             "band_scheme": "契约 §6（<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重）",
             "notes": notes,
         },

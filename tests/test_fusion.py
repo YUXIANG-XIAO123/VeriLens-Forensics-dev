@@ -319,3 +319,62 @@ def test_type_confidence_takes_max_when_both_agree():
     t["type_confidence"] = 0.74
     out = fuse(k, t)
     assert out["type"]["confidence"] == 0.74
+
+
+# ---------------------------------------------------------------- D13 域门控（#138）
+def test_domain_gate_main_model_dominates():
+    """门控开：final = round(0.7 × 深度分)，传统不参与加权（0.7 尺度不变）。"""
+    r = fuse(_kernel(score=100.0), _trad(score=0.0), domain_gate=True)
+    assert r["score"] == 70
+    assert r["risk_level"] == "高"          # 硬约束①：>70 才是「严重」，70 仍是「高」
+    assert r["detail"]["domain_gate"]["enabled"] is True
+    assert "D13" in r["detail"]["domain_gate"]["scheme"]
+
+
+def test_domain_gate_ignores_high_traditional():
+    """门控开：传统分再高也不抬分 —— 这正是自然照片域的收益点（D12 传统假阳性）。"""
+    high_trad = _trad(score=80.0)
+    gated = fuse(_kernel(score=20.0), high_trad, domain_gate=True)
+    ungated = fuse(_kernel(score=20.0), high_trad)
+    assert gated["score"] == 14                                    # 0.7 × 20
+    assert ungated["score"] == round(W_DEEP * 20 + W_TRAD * 80)    # 38
+    assert gated["score"] < ungated["score"]
+
+
+def test_domain_gate_keeps_conflict_flag_but_does_not_override():
+    """门控开：深度<15 且传统>=40 → 标 conflict 并给人工复核提示，但【不】用传统覆盖分。"""
+    r = fuse(_kernel(score=10.0), _trad(score=50.0), domain_gate=True)
+    assert r["evidence_conflict"] is True
+    assert r["score"] == 7                          # 0.7 × 10，未被 50 覆盖
+    assert r["conclusion"] == CONFLICT_CONCLUSION
+
+
+def test_domain_gate_off_is_contract_behavior():
+    """默认（不传 domain_gate）= 契约 §6 原行为，保证向后兼容。"""
+    r = fuse(_kernel(score=80.0), _trad(score=60.0))
+    assert r["score"] == round(W_DEEP * 80 + W_TRAD * 60)
+    assert r["detail"]["domain_gate"]["enabled"] is False
+    assert "契约 §6" in r["detail"]["domain_gate"]["scheme"]
+
+
+def test_domain_gate_does_not_move_band_lines():
+    """硬约束①：分档线 12/25/45/70 不变 —— 门控只改「谁参与计算」，不改刻度。"""
+    cases = [
+        (17.0, "低"),      # 0.7×17.0 = 11.9 → 12 → 低
+        (18.0, "轻度"),    # 0.7×18.0 = 12.6 → 13 → 轻度
+        (40.0, "中"),      # 0.7×40.0 = 28.0 → 中
+        (70.0, "高"),      # 0.7×70.0 = 49.0 → 高
+        (100.0, "高"),     # 0.7×100  = 70.0 → 高（含端点）
+        (101.0, "严重"),   # 0.7×101  = 70.7 → 71 → 严重
+    ]
+    for k_score, expected in cases:
+        got = fuse(_kernel(score=k_score), _trad(score=0.0), domain_gate=True)
+        assert got["risk_level"] == expected, (k_score, got["score"], got["risk_level"])
+
+
+def test_domain_gate_falls_back_when_deep_unavailable():
+    """门控开但深度不可用：仍走 §6 规则 2 回退传统（门控不改变降级路径）。"""
+    r = fuse(_kernel(score=None, status="failed", source=None), _trad(score=77.0), domain_gate=True)
+    assert r["mode"] == "traditional_fallback"
+    assert r["score"] == 77
+    assert r["source"] == "fallback"
