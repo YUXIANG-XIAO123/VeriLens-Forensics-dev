@@ -1,0 +1,809 @@
+{
+  "dataset": "grip",
+  "generated_by": "scripts/attr_daily_image_drift.py",
+  "sampling": "sample_balanced(per_class=50)，等距、无随机种子",
+  "n": 100,
+  "n_positive": 50,
+  "files": [
+    {
+      "id": "C01_001",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_001_copy.png",
+      "bytes": 926003,
+      "sha256": "40821097404011ff4c0c0f286016c6741d0037c97969570d7c724c30d1966313"
+    },
+    {
+      "id": "C01_003",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_003_copy.png",
+      "bytes": 1589781,
+      "sha256": "fe2789738acbdafb3c9888b05c2e2bff65bd927fa8fd59ff739cd4c230b1ab93"
+    },
+    {
+      "id": "C01_005",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_005_copy.png",
+      "bytes": 1086092,
+      "sha256": "aa087923ee57863ec59651e659d3b1cc49ecfab7ff1955501385313f5065be01"
+    },
+    {
+      "id": "C01_007",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_007_copy.png",
+      "bytes": 1611758,
+      "sha256": "7209720fd09b9e9a2d8dceb59030521d37e1fe616652c70e8c2f64cf3780131d"
+    },
+    {
+      "id": "C01_008",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_008_copy.png",
+      "bytes": 1019114,
+      "sha256": "20beb156aa58fdef3fe46e807ad87c09db55bc1ff8360d220102acad9c881e91"
+    },
+    {
+      "id": "C01_010",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_010_copy.png",
+      "bytes": 1175697,
+      "sha256": "0a3aa38f14ca096d5eb2d0e2767a5f9a45cc16bf39230b47f4ce76eb7c7410cb"
+    },
+    {
+      "id": "C01_012",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_012_copy.png",
+      "bytes": 814364,
+      "sha256": "8907c61b6da3d8e4eda8af24f8bb3b03713f2a7ea69efae17bf472025138f9e7"
+    },
+    {
+      "id": "C01_013",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_013_copy.png",
+      "bytes": 774077,
+      "sha256": "0821c945d7e157ac24fd5a806160309b8d54cf3a5b84f23a6e237c29473e3f7d"
+    },
+    {
+      "id": "C01_015",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_015_copy.png",
+      "bytes": 1692818,
+      "sha256": "d8d4147acdfa01b62f144b57b86cc4eb95f3635b865475f5496163efc5084b94"
+    },
+    {
+      "id": "C01_018",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_018_copy.png",
+      "bytes": 998214,
+      "sha256": "5351c7e0e18063c124f0ff9dbf83d40e1ae2c0e4df9478e24739b22eaff21457"
+    },
+    {
+      "id": "C01_019",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_019_copy.png",
+      "bytes": 681225,
+      "sha256": "61391b64be2c9f80adfe841b245d4a178c54db217343da0dc1cc618108d7425b"
+    },
+    {
+      "id": "C01_023",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_023_copy.png",
+      "bytes": 881492,
+      "sha256": "b5e99a11a946a5aebc8c7c089a6499bd6ba28d31d785abd9c5dc4dfc545d85dd"
+    },
+    {
+      "id": "C01_024",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_024_copy.png",
+      "bytes": 1047382,
+      "sha256": "7429bbd1817d13515dd78a71d00bacd08e0023486f98adc32dd4a9ebf9ea5899"
+    },
+    {
+      "id": "C01_026",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_026_copy.png",
+      "bytes": 1053706,
+      "sha256": "fc9ceae1a726b6c2f991e2675ec9f6bc689ba4632106a51282ba47436d28c5fb"
+    },
+    {
+      "id": "C01_030",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_030_copy.png",
+      "bytes": 1123275,
+      "sha256": "58d7a48df63b26abcbe66673d9d9f3e4180b3a49a1e9054282d4f132d8b41e8c"
+    },
+    {
+      "id": "C01_031",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_031_copy.png",
+      "bytes": 922148,
+      "sha256": "f3286dc2e1e8f19866c95edd7941eca79f585f60a5599cf515c323370c046f67"
+    },
+    {
+      "id": "C01_033",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_033_copy.png",
+      "bytes": 1079187,
+      "sha256": "3fa0153c7b0bfe127f7dce12090c6f60c33059a0444e8e6ec913424ee65c17fc"
+    },
+    {
+      "id": "C01_035",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_035_copy.png",
+      "bytes": 1136441,
+      "sha256": "78a33893831091a2533774c4dda7d6f148775e755c4c7eceddf8fb20c64fac15"
+    },
+    {
+      "id": "C01_037",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_037_copy.png",
+      "bytes": 1092737,
+      "sha256": "ebaa3cb6f9f73a33e0390503e2c302969b9f0ccc4ede60f8fbddf6bb01554d30"
+    },
+    {
+      "id": "C01_041",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_041_copy.png",
+      "bytes": 1163890,
+      "sha256": "bee14ff7d9188c719d3cc8802c11f1c317bff6d0f0ecb697f9e205a30ae1e91d"
+    },
+    {
+      "id": "C01_042",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_042_copy.png",
+      "bytes": 1356714,
+      "sha256": "8635aa3baf9ccd88934f08b29f945870138dd5ab89fc2cc4c375173728679d40"
+    },
+    {
+      "id": "C01_045",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_045_copy.png",
+      "bytes": 1059298,
+      "sha256": "86ec8963597b5a67cfe39c0447d3425fb2347009822f23ed90d41fdede9bcd55"
+    },
+    {
+      "id": "C01_046",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_046_copy.png",
+      "bytes": 1086318,
+      "sha256": "ed8c0a074dbc49a372f48e6537dcb94da15f95b091478ef63280f314d2231b9d"
+    },
+    {
+      "id": "C01_048",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_048_copy.png",
+      "bytes": 1021364,
+      "sha256": "6ed65519713ba242c5bb21a1f5afc71d00c5ab68f2bae053744fe5f0d0554db5"
+    },
+    {
+      "id": "C01_050",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C01_050_copy.png",
+      "bytes": 1447550,
+      "sha256": "4a7838f4526f73a694de4c26f32f482db8f64587c96fc72607c7bc4f3d3a132f"
+    },
+    {
+      "id": "C02_001",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_001_copy.png",
+      "bytes": 622810,
+      "sha256": "4e622f214f7003d6e0ca07deaf5be1210289934fa24da8a69c172404dbdf3c00"
+    },
+    {
+      "id": "C02_003",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_003_copy.png",
+      "bytes": 1128406,
+      "sha256": "ac2d06bc3fe501bdb65f32da34ec275799ae47690ce5583d14b13e574391e589"
+    },
+    {
+      "id": "C02_005",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_005_copy.png",
+      "bytes": 1203763,
+      "sha256": "3258131cedc5cfecba7565412af975f5b4ede9832d526be120f7275f673708de"
+    },
+    {
+      "id": "C02_006",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_006_copy.png",
+      "bytes": 805034,
+      "sha256": "5c1ca30f98be21df64b190ab6b77fa4c93af78c8a08018789a4f91c1f712acec"
+    },
+    {
+      "id": "C02_010",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_010_copy.png",
+      "bytes": 1010125,
+      "sha256": "1305c871c40516f26249b4a5ed207ff7ba6444fe5091304ccfe13c25e1cbb33d"
+    },
+    {
+      "id": "C02_011",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_011_copy.png",
+      "bytes": 1286617,
+      "sha256": "d7e05ddccd036d3a12629bff731c8afa795909a63ea877b5e64141cec70f2479"
+    },
+    {
+      "id": "C02_013",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_013_copy.png",
+      "bytes": 1087093,
+      "sha256": "990b9b844ee28f7762f9c3cd25db3908f992c205eb1ac701467915d6cb8922b1"
+    },
+    {
+      "id": "C02_015",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_015_copy.png",
+      "bytes": 1193247,
+      "sha256": "d73ed8fe30c4dc61893a1aac9f0e788f81c3f751b2dcf8e28e582a117ae82a0f"
+    },
+    {
+      "id": "C02_016",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_016_copy.png",
+      "bytes": 979734,
+      "sha256": "1ec38b81ba748f2bd50cb99a81ec8f93b13f90402f1e75b07ce333fd71c4ab6a"
+    },
+    {
+      "id": "C02_018",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_018_copy.png",
+      "bytes": 1188874,
+      "sha256": "991a6ceb5fdbceb4ebd65a21c1a011df4d3faeb5924cdc47fabeeb2953d0ef28"
+    },
+    {
+      "id": "C02_019",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_019_copy.png",
+      "bytes": 888815,
+      "sha256": "24db23503acab7f232b60b7f9412ab20b97e71ddb3885bdc4daf954365d453d4"
+    },
+    {
+      "id": "C02_021",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_021_copy.png",
+      "bytes": 757083,
+      "sha256": "26803c5f628e3408441f70184f2bcf7ab48da68d70a6426aa1856b875818bb9b"
+    },
+    {
+      "id": "C02_024",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_024_copy.png",
+      "bytes": 803829,
+      "sha256": "c870a7c520d804dc26c95bc03e9a70b5ea979847eaf79eb9acedeb2d09239c6d"
+    },
+    {
+      "id": "C02_025",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_025_copy.png",
+      "bytes": 1156197,
+      "sha256": "ba208a3607c9e6e2bc4421432d55416d68c2aace1753afd155e382fedf91334f"
+    },
+    {
+      "id": "C02_029",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_029_copy.png",
+      "bytes": 1046014,
+      "sha256": "5cd5e221958cea5a2d5c9a2c97737d4278a27bc9f50766e574e2e5fc87afd018"
+    },
+    {
+      "id": "C02_031",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_031_copy.png",
+      "bytes": 997818,
+      "sha256": "6cf872d2de4ca3cabd1914e790a2cba73347b84bf8d250f2842000e1675d7b9a"
+    },
+    {
+      "id": "C02_035",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_035_copy.png",
+      "bytes": 939309,
+      "sha256": "492fae48aa78de0462472262d4b4f6051ec975daf4a2c57bce43519537ce6a63"
+    },
+    {
+      "id": "C02_038",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_038_copy.png",
+      "bytes": 902946,
+      "sha256": "f319dc037a41eb63923714b26747550d9b565b85f9058132fab300461cc4c61b"
+    },
+    {
+      "id": "C02_039",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_039_copy.png",
+      "bytes": 1026057,
+      "sha256": "16afcf8bfe5ad5796f10643ff27e6328462c9ed2caf1a683d709080a3f1e77fb"
+    },
+    {
+      "id": "C02_042",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_042_copy.png",
+      "bytes": 755042,
+      "sha256": "27af149407478fa6d200c666cd2c40df15bbd240df418619103c18e1e8bef6bf"
+    },
+    {
+      "id": "C02_044",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_044_copy.png",
+      "bytes": 916120,
+      "sha256": "51b1de5eb0492aaffc352e9188a669ec404c78f63d05dfd9b6f0def378457ba8"
+    },
+    {
+      "id": "C02_045",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_045_copy.png",
+      "bytes": 952964,
+      "sha256": "8badcf280e22c7e2767f74e3e85bb5f0208b3f26394fa22709c319f6788f4ede"
+    },
+    {
+      "id": "C02_047",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_047_copy.png",
+      "bytes": 1367263,
+      "sha256": "bc5921587d6c44f27ea5a2f26b3f3e9547b2290966535d338a2af035b7f53a77"
+    },
+    {
+      "id": "C02_048",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_048_copy.png",
+      "bytes": 1387837,
+      "sha256": "3be1c7f9b93daaeb5c479035e58ffeb9ed15b9e2e7c2cd4fcbf9d4b6ff612bb0"
+    },
+    {
+      "id": "C02_050",
+      "group": "forged",
+      "label": 1,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/forged_images/TP_C02_050_copy.png",
+      "bytes": 1183743,
+      "sha256": "dc83cf29cf623ad7ee3a3b845cfda362c6f2e2d9e2f5f7ae796dc1739a95cc51"
+    },
+    {
+      "id": "C01_001",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_001.png",
+      "bytes": 832752,
+      "sha256": "7aa20f7795df070ffe7b7e307eb9738aba8665578b6950669424f72dd05d5c6b"
+    },
+    {
+      "id": "C01_003",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_003.png",
+      "bytes": 1375305,
+      "sha256": "ca765acf2dbc25db8f6eb06f680aa86c2ddb8a034e02b25871588bd87bffbb08"
+    },
+    {
+      "id": "C01_005",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_005.png",
+      "bytes": 947381,
+      "sha256": "30364c5edad61d0220dedfb196cd91a48225d8e2193ede3d2f3718b9613af4a6"
+    },
+    {
+      "id": "C01_007",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_007.png",
+      "bytes": 1501345,
+      "sha256": "ffc5b5a06813e87c4b8a3d2d212a11b262fbda48f2c414f4d72b73722f081c67"
+    },
+    {
+      "id": "C01_008",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_008.png",
+      "bytes": 870829,
+      "sha256": "36694c19efc6e217f070ad38e174c9cf2736ec38a4f78fd6c070c470fd78f91a"
+    },
+    {
+      "id": "C01_010",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_010.png",
+      "bytes": 1040796,
+      "sha256": "aeb26c55d4dbce29b63030c92d6b1059222b30b48489efd6697bed1173a7a85b"
+    },
+    {
+      "id": "C01_012",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_012.png",
+      "bytes": 805245,
+      "sha256": "148a3a39e471e496a335a36cc5fc2c91b7769337d7835182d127db66b8607463"
+    },
+    {
+      "id": "C01_013",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_013.png",
+      "bytes": 772106,
+      "sha256": "b2e404eb8145e436d32524c2dbd25eb845d807329c4393181520eb140d8d0408"
+    },
+    {
+      "id": "C01_015",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_015.png",
+      "bytes": 1441278,
+      "sha256": "91ea976932e851793e0f9ab7cc506d31836621789284fb26abd50b6bac00df8d"
+    },
+    {
+      "id": "C01_018",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_018.png",
+      "bytes": 901182,
+      "sha256": "0be17d4c0f0af1b64f2206b4590373446f68666c7fd4aa089e22e74ee17bd4b6"
+    },
+    {
+      "id": "C01_019",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_019.png",
+      "bytes": 686815,
+      "sha256": "6e5363f9f886833015b08b9b6adba69b8f54a0540125843651830951ebd8ab0b"
+    },
+    {
+      "id": "C01_023",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_023.png",
+      "bytes": 807669,
+      "sha256": "5ca0f0eec77b77360128a4e16504cd822560eb0865dd5f83d4ff4ec96ace7dad"
+    },
+    {
+      "id": "C01_024",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_024.png",
+      "bytes": 952112,
+      "sha256": "7c801dc5eb07bc7c027770bcfa22287bbde007f184af197bdf3de2d3b8240a2f"
+    },
+    {
+      "id": "C01_026",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_026.png",
+      "bytes": 901185,
+      "sha256": "5b9e771a8e8de349f4e522c8c50e96662649c0fa428bf75a62c67e5f59ec2114"
+    },
+    {
+      "id": "C01_030",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_030.png",
+      "bytes": 1019738,
+      "sha256": "54ebfd5425a8b8c73ea94a651eeeece673624ee0bb12dbaef7e2888525f8eada"
+    },
+    {
+      "id": "C01_031",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_031.png",
+      "bytes": 870357,
+      "sha256": "d3aa6ed039796350b2a8828c67df5d5b4006b3cddc2826921570c7aaef0c9eba"
+    },
+    {
+      "id": "C01_033",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_033.png",
+      "bytes": 1007818,
+      "sha256": "0c0aa480abf932352a01c3b238c7ae65b7c06566dcea4540de3ed95833e3dd6a"
+    },
+    {
+      "id": "C01_035",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_035.png",
+      "bytes": 1000876,
+      "sha256": "1497944c8b66c2880263d52f646b89275425918e310be6eca5111e53e05d56e8"
+    },
+    {
+      "id": "C01_037",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_037.png",
+      "bytes": 1083709,
+      "sha256": "9f12060cb2ab9daaccad14262b46f39908dbee868b24ec0cea65a83582697f5e"
+    },
+    {
+      "id": "C01_041",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_041.png",
+      "bytes": 1007515,
+      "sha256": "7718713218a0c356a630ca60b5aa836f30202e42e4616aee19e8bb81888ea3ed"
+    },
+    {
+      "id": "C01_042",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_042.png",
+      "bytes": 1097875,
+      "sha256": "fd48c700cd54d0a7d9b71cfa16424cfe7c58c9f9321cd3fff57649f1deeec6ed"
+    },
+    {
+      "id": "C01_045",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_045.png",
+      "bytes": 989765,
+      "sha256": "242a79499b069a288629b3b2b912811e40a833812cfe4f89c6e7ecec13a57782"
+    },
+    {
+      "id": "C01_046",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_046.png",
+      "bytes": 1010079,
+      "sha256": "142c76c9fe346391b0d94a065c0226b299daf27fbed959aa8d62aefe23e6e4b9"
+    },
+    {
+      "id": "C01_048",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_048.png",
+      "bytes": 916066,
+      "sha256": "61b514e35f44ffd65783fb4f53bd30d6514066b635937341e886c21f3345b85b"
+    },
+    {
+      "id": "C01_050",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C01_050.png",
+      "bytes": 1244778,
+      "sha256": "46798224020fbebb4a61f0df265fa6aac9653d7f27c81c2947729ce2c1264c30"
+    },
+    {
+      "id": "C02_001",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_001.png",
+      "bytes": 451823,
+      "sha256": "c73f16c8f1cad2f09e1ee7285ff484357ec6c0cc298d27fe8b933c479ce5fa1b"
+    },
+    {
+      "id": "C02_003",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_003.png",
+      "bytes": 963497,
+      "sha256": "672f1dcf42a48cc2dd2739962f4cfb1f68bfeb895dca616c9f9f705f13f8ecbc"
+    },
+    {
+      "id": "C02_005",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_005.png",
+      "bytes": 971472,
+      "sha256": "3048419eb61350886abc27a064145538d37bd0db06d43423a246d71cda54a5fd"
+    },
+    {
+      "id": "C02_006",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_006.png",
+      "bytes": 677652,
+      "sha256": "7a4e4dc083e1755701ce8220c057a305bbeea673471bb3ee747e86e243555a1b"
+    },
+    {
+      "id": "C02_010",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_010.png",
+      "bytes": 828762,
+      "sha256": "ed5232cc51b351166ce86a88466f327d56ea5ee54ab5057e2c514da2bb40a298"
+    },
+    {
+      "id": "C02_011",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_011.png",
+      "bytes": 881494,
+      "sha256": "0405bd39fe476d0f9b8ac43d03e80867d95da0c9debb0017e95d1c07a32b762e"
+    },
+    {
+      "id": "C02_013",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_013.png",
+      "bytes": 883218,
+      "sha256": "57e0e667bfb3d0504c75b848466eacc5bb0c95d845f430487b430dd29ed592c3"
+    },
+    {
+      "id": "C02_015",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_015.png",
+      "bytes": 884991,
+      "sha256": "e7dda0f5f84e067c7fd9d31180a4c6cb40b2dab96ff25d8171e79daf108b0a07"
+    },
+    {
+      "id": "C02_016",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_016.png",
+      "bytes": 826605,
+      "sha256": "f9f2f51fd64d100ef6d129ee536df27c5cf5229184e827bb447acbd5e18b3c2c"
+    },
+    {
+      "id": "C02_018",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_018.png",
+      "bytes": 984719,
+      "sha256": "c05f5f14623aae1441d98bcbea2ea891d6792d544206ddabd22ef1b726d33293"
+    },
+    {
+      "id": "C02_019",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_019.png",
+      "bytes": 755760,
+      "sha256": "b5bc1e18888c8a235c35058ab9754d5adde8037044d39387fce55f34ac63997a"
+    },
+    {
+      "id": "C02_021",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_021.png",
+      "bytes": 628887,
+      "sha256": "fb5abcdc9860358e3f56afb99a63d597a13f36739650fec6ae1bcc8e80d82c41"
+    },
+    {
+      "id": "C02_024",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_024.png",
+      "bytes": 723557,
+      "sha256": "d29062be5173594e4fed9a84bfc5c980fafe88dbfd0b2a84b54bf32d553c72bd"
+    },
+    {
+      "id": "C02_025",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_025.png",
+      "bytes": 1010670,
+      "sha256": "5f204f68b677765804187369d736389a5768335df210ab48efce0bbaba144f2f"
+    },
+    {
+      "id": "C02_029",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_029.png",
+      "bytes": 932116,
+      "sha256": "0f09d7aa404d1b2eefd69a5dba87c7ad368a10caea6ff3703b67dd4f01e03769"
+    },
+    {
+      "id": "C02_031",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_031.png",
+      "bytes": 907993,
+      "sha256": "31e08c7532a293c8b6126af7d79b1bc3c39fa2c103643258b973b9410efdd7c1"
+    },
+    {
+      "id": "C02_035",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_035.png",
+      "bytes": 784855,
+      "sha256": "f009b4b7a350688bb9477f5c16f4fb056514279f731420481ebe66409ae1602a"
+    },
+    {
+      "id": "C02_038",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_038.png",
+      "bytes": 718692,
+      "sha256": "d5bf4cb4718772e2a77006409187e6929f43cead9b7ffa8af243aad181e3f980"
+    },
+    {
+      "id": "C02_039",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_039.png",
+      "bytes": 795062,
+      "sha256": "b26fabab560edab5d5cef72cad1020d22c4d2076aea8f86a57d4665b61c8bf8a"
+    },
+    {
+      "id": "C02_042",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_042.png",
+      "bytes": 638427,
+      "sha256": "4aeed73eec68d1d95bfbb81f9101b0f5ef77ce67056bb285fca0d8fdbaad3cc4"
+    },
+    {
+      "id": "C02_044",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_044.png",
+      "bytes": 730127,
+      "sha256": "2b580f18d3581430c8d8cd77254e95f24654d8e00d2cdeadd95828fe8adb5163"
+    },
+    {
+      "id": "C02_045",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_045.png",
+      "bytes": 816428,
+      "sha256": "a620913374f45b08b5718382997d73585a30e784a15914731064b3a1bd160c6c"
+    },
+    {
+      "id": "C02_047",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_047.png",
+      "bytes": 1212860,
+      "sha256": "6b6cc76957c05402812f4010905a182ade5bca30ff56a320658557a2e8df622d"
+    },
+    {
+      "id": "C02_048",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_048.png",
+      "bytes": 1187281,
+      "sha256": "021c8127e828f30aac9d478bd78ff1cee1926b9af315bf7093d9293e11fc0e39"
+    },
+    {
+      "id": "C02_050",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/GRIP_CMFD/extracted/CMFDdb_grip/images/IMG_C02_050.png",
+      "bytes": 1055813,
+      "sha256": "f15bc6e0970d5bb7a3b51b9e3cdece37a49ddffd72000328f272e31886f27eae"
+    }
+  ]
+}
