@@ -1,0 +1,809 @@
+{
+  "dataset": "columbia",
+  "generated_by": "scripts/attr_daily_image_drift.py",
+  "sampling": "sample_balanced(per_class=50)，等距、无随机种子",
+  "n": 100,
+  "n_positive": 50,
+  "files": [
+    {
+      "id": "canong3_canonxt_sub_01",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_01.png",
+      "bytes": 574583,
+      "sha256": "4b3667fb5e5f92e9055d87f3dc6e0f64518d71a397213c85b41e2fc6fb729dc3"
+    },
+    {
+      "id": "canong3_canonxt_sub_05",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_05.png",
+      "bytes": 544436,
+      "sha256": "fab1895a1230d5b5514022dd6c7d7ea2807b1f7d66094fb212a5bfd0a62c0a6a"
+    },
+    {
+      "id": "canong3_canonxt_sub_08",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_08.png",
+      "bytes": 512030,
+      "sha256": "86e819afc39e4cb796cd7b1a07bf000cab77f7fef027661415d5bc779bcc78ac"
+    },
+    {
+      "id": "canong3_canonxt_sub_12",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_12.png",
+      "bytes": 503042,
+      "sha256": "bde15ac116342f8da5278ae41e6a71f5f16ccc3295724836c107302616b5f211"
+    },
+    {
+      "id": "canong3_canonxt_sub_16",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_16.png",
+      "bytes": 551976,
+      "sha256": "a2f74e62ce609ed9d72a84b7b74e9bc43f9c1d102a1e2a21f9021b39d093ed45"
+    },
+    {
+      "id": "canong3_canonxt_sub_19",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_19.png",
+      "bytes": 567902,
+      "sha256": "8c9dd6cc624e7a0946b26d51615fe9e20cf975db2f958b46ff27fd38d5e2adee"
+    },
+    {
+      "id": "canong3_canonxt_sub_23",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_23.png",
+      "bytes": 550462,
+      "sha256": "45edfe778daac445ab4b2ffff5897effed52855ee1cc363dc0f426ec01557e4e"
+    },
+    {
+      "id": "canong3_canonxt_sub_27",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_27.png",
+      "bytes": 522580,
+      "sha256": "8a8198099247047c105ffa4972a11d93eea0bc1228957fac26a377c4834457c7"
+    },
+    {
+      "id": "canong3_canonxt_sub_30",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_canonxt_sub_30.png",
+      "bytes": 477946,
+      "sha256": "7a1b7a47bbc89c15cc3540a3648ab556475ac1efe9a12556afbcff90697933f1"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_04",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_04.png",
+      "bytes": 590200,
+      "sha256": "f54d1873ce63661c246080dd09d734383f97197a5168507acfee68e00dfcd445"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_08",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_08.png",
+      "bytes": 571572,
+      "sha256": "9fbd8d5a40d78f19e10035353d3dc07b22ac9903c6e26d444d484b8886b6ec82"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_11",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_11.png",
+      "bytes": 562850,
+      "sha256": "5aa8e5039b600cf4ef2078947a19195cf8aa0981d189d9a65d2f2bbec3631eb5"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_15",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_15.png",
+      "bytes": 558913,
+      "sha256": "0bdfaedd5b1af65b7ce466f3ae85e55567c2141cefaaa7caea2cf99d53e9c1bd"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_18",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_18.png",
+      "bytes": 584348,
+      "sha256": "894576aa143075c2615d787614446b0dfd37575c71e0aaa2d5a03390f4879476"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_22",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_22.png",
+      "bytes": 624769,
+      "sha256": "ec7ab76e680891aa953de70dd2fde7384b44a96fd8b67ebb47bd290ebc74e603"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_26",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_26.png",
+      "bytes": 638969,
+      "sha256": "8bf134ab2d64c93ef7ec93b995ab4a31b6a2276be5934629d3652e6df6defcee"
+    },
+    {
+      "id": "canong3_kodakdcs330_sub_29",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_kodakdcs330_sub_29.png",
+      "bytes": 599322,
+      "sha256": "cc15517c15d2742180141a53bc745aaa690195189e32ec36602cba6f1d520829"
+    },
+    {
+      "id": "canong3_nikond70_sub_03",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_03.png",
+      "bytes": 638335,
+      "sha256": "2e0a04080c5cb48cffe77e3b62f8a33f751c04964101a57cb652d94aea7676ca"
+    },
+    {
+      "id": "canong3_nikond70_sub_07",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_07.png",
+      "bytes": 602729,
+      "sha256": "eae123c1d7d3e8994137ccf8994cf8868344e3958e665b8a92affca8fb367c7a"
+    },
+    {
+      "id": "canong3_nikond70_sub_10",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_10.png",
+      "bytes": 556922,
+      "sha256": "f6173060bd62a66249a4138e4747d1b762c825795f324f15671c8b0ea2ce04a4"
+    },
+    {
+      "id": "canong3_nikond70_sub_14",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_14.png",
+      "bytes": 508815,
+      "sha256": "68c73c5e71593bdfa8b99b8970614ff0a0847165b9e016ccd2cf45d1aeca2a4e"
+    },
+    {
+      "id": "canong3_nikond70_sub_18",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_18.png",
+      "bytes": 519486,
+      "sha256": "fb16e3474741f1d275e7664377f090c56bb79780068ca01e669b2d6d65dccd00"
+    },
+    {
+      "id": "canong3_nikond70_sub_21",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_21.png",
+      "bytes": 525332,
+      "sha256": "5f881ead07623e0f24008153187fd2829eaf85222f4e66fccdbf4615aa1998ef"
+    },
+    {
+      "id": "canong3_nikond70_sub_25",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_25.png",
+      "bytes": 564244,
+      "sha256": "c364b083f1d8eef80f56b716cac0aa25a41dd4a94574cf105048414bb5b5c9bd"
+    },
+    {
+      "id": "canong3_nikond70_sub_29",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canong3_nikond70_sub_29.png",
+      "bytes": 626115,
+      "sha256": "a6ec211b79d0f349ffc758d9decaa81cf1e4bc27e26596bad649d3d9e38330b3"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_02",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_02.png",
+      "bytes": 1026237,
+      "sha256": "81a21cd86069edd5a8d390414273f9563644c995dbe7d84d85133a9070899e72"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_06",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_06.png",
+      "bytes": 1108347,
+      "sha256": "2a94f3f0d14b8eb40e4d66f636565e175935dee4f718c5f74ef9f789a8eac870"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_10",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_10.png",
+      "bytes": 1048335,
+      "sha256": "e55b538b5466cdb76f6764ae0e83cb66bfb8827cc1df39cc5d4acc8816e4231b"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_13",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_13.png",
+      "bytes": 1038412,
+      "sha256": "5c729f5959ef5c35b699bb63c39250034180dc5c752ce55d2891693523e1b6d8"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_17",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_17.png",
+      "bytes": 1079389,
+      "sha256": "49745eecc571602032c7b22a068cb49743e011a9a9214f9368fefb3706dd4138"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_21",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_21.png",
+      "bytes": 1093405,
+      "sha256": "1cc6724466168f8953fb3d7ab0e5ca5df975e4e480ec9f1bcfa1f7aa62ce3e61"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_24",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_24.png",
+      "bytes": 1185709,
+      "sha256": "3a1de2fd20c557d5fd707ed8a8175a0d9c367d7bc86caee578147fdb71d4d179"
+    },
+    {
+      "id": "canonxt_kodakdcs330_sub_28",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/canonxt_kodakdcs330_sub_28.png",
+      "bytes": 1137129,
+      "sha256": "c682990384717829a798d472b146bbd648885ff982bfc46a809acc15dc43a866"
+    },
+    {
+      "id": "nikond70_canonxt_sub_02",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_02.png",
+      "bytes": 877759,
+      "sha256": "ae71061d20a524e0693bab3f86a2dac031488511eb08790065ef8ffd192c1a77"
+    },
+    {
+      "id": "nikond70_canonxt_sub_05",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_05.png",
+      "bytes": 909559,
+      "sha256": "86d191be3938cd9b40ae4dedded9fcdd800c652769eae2637d3ac95893efcba8"
+    },
+    {
+      "id": "nikond70_canonxt_sub_09",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_09.png",
+      "bytes": 777952,
+      "sha256": "4d9685207403c1c8a472aa493f1fb0cc0d023d6540111a2d753106bb35c7006a"
+    },
+    {
+      "id": "nikond70_canonxt_sub_13",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_13.png",
+      "bytes": 814410,
+      "sha256": "2b696a2e88e96338a6432669228f8ad1f9becc54c078669d72222d8f0221af78"
+    },
+    {
+      "id": "nikond70_canonxt_sub_16",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_16.png",
+      "bytes": 817131,
+      "sha256": "7188d65b10fa7a0fa1036fd0c0659805b6d0e92bda72e6ff0de4ffd57a35bb76"
+    },
+    {
+      "id": "nikond70_canonxt_sub_20",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_20.png",
+      "bytes": 742469,
+      "sha256": "2c159fd884607d6a1527c58e47e05feac8c2743ce134720ea9a707bf06833302"
+    },
+    {
+      "id": "nikond70_canonxt_sub_23",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_23.png",
+      "bytes": 816265,
+      "sha256": "e136732c71bb6ccbf0360a81f5f1b1cd6240393db57f9a3920ab03750dd13880"
+    },
+    {
+      "id": "nikond70_canonxt_sub_27",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_canonxt_sub_27.png",
+      "bytes": 869985,
+      "sha256": "6e1939760ece69b1ad6b4d165b8c9744c07e0c87bbc8cbcfffae21586352872d"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_01",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_01.png",
+      "bytes": 818291,
+      "sha256": "75a17eed43c72c382e2342becd0a906342973d6c46cba5bbb0a5940e32b428aa"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_04",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_04.png",
+      "bytes": 857313,
+      "sha256": "b6ce8918bbeadfae3010e7d463fef7365366ec2204576677d6a5565fb0bc5a3a"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_08",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_08.png",
+      "bytes": 821692,
+      "sha256": "a47ebee85e15a17db1709db5fe00d57d1d067130be0a9b271ea1463c8c3c36a4"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_12",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_12.png",
+      "bytes": 867840,
+      "sha256": "909e6d4451e5562d4659a210da19add34bf60510572ccfc6a3e72ab59a791b00"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_15",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_15.png",
+      "bytes": 814310,
+      "sha256": "680f079d8746b5868459eefdaf3439bb0c17505858262483e8498ce84d931d68"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_19",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_19.png",
+      "bytes": 967360,
+      "sha256": "5538f37ce5431c828648da3bab5af8e3f6f2651ea104e05d2bbab32385572c06"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_23",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_23.png",
+      "bytes": 834134,
+      "sha256": "24ef9dbbeb44361e71eaa5bd0698067dbbcd6bb67d7fed04b00b0f47d55eeac7"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_26",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_26.png",
+      "bytes": 881692,
+      "sha256": "8577e0e558193cd96505482e7bda48a134e2b631982a92d389f4bd16519f71be"
+    },
+    {
+      "id": "nikond70_kodakdcs330_sub_30",
+      "group": "spliced",
+      "label": 1,
+      "path": "data/Columbia/png/splc/nikond70_kodakdcs330_sub_30.png",
+      "bytes": 844409,
+      "sha256": "568eef559f3c869501a9bc021dd81b4f33bcc6a6c111f7f657390a93d14bd3ec"
+    },
+    {
+      "id": "canong3_02_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_02_sub_01.png",
+      "bytes": 526549,
+      "sha256": "212d7fc3c43400f95d20804fec615ba23b84957531bf41be98564aaa0bc90b34"
+    },
+    {
+      "id": "canong3_02_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_02_sub_05.png",
+      "bytes": 586781,
+      "sha256": "8fc170240307d047ab995dfed38ca63893b4b1e2fa07ad79a5492bfac921769e"
+    },
+    {
+      "id": "canong3_02_sub_08",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_02_sub_08.png",
+      "bytes": 712685,
+      "sha256": "db54d4e2727c29302f18fb1941ae2dec6eda8da983413b33ef721f99b0ab17a5"
+    },
+    {
+      "id": "canong3_05_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_05_sub_03.png",
+      "bytes": 568397,
+      "sha256": "987b709433e03981155179c887051d89ba3fa7defac72e075fc446797399e8b9"
+    },
+    {
+      "id": "canong3_05_sub_07",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_05_sub_07.png",
+      "bytes": 464711,
+      "sha256": "383f15aece0e89f78e0da9306230acd8db13643da02dea6237ad254264428f43"
+    },
+    {
+      "id": "canong3_08_sub_02",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_08_sub_02.png",
+      "bytes": 519976,
+      "sha256": "8a3e4b97e2a18bb8c616723c36b200c65f324566fe36ce1a3eef0935bb09fe05"
+    },
+    {
+      "id": "canong3_08_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_08_sub_05.png",
+      "bytes": 515607,
+      "sha256": "6e80356344762ac2858bd28de567b9d5ad650b1a357cc68dced8cd9f5752b5d8"
+    },
+    {
+      "id": "canong3_08_sub_09",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canong3_08_sub_09.png",
+      "bytes": 520462,
+      "sha256": "ec3f3f837970d1dd4cd258c6a7797505bd4116bcebc9ee1d5bab8bc4fe61df7a"
+    },
+    {
+      "id": "canonxt_02_sub_04",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_02_sub_04.png",
+      "bytes": 933927,
+      "sha256": "78012a8a729f66291a5ebabf2bbab960fe627e1322da25f12920c2cec84e1579"
+    },
+    {
+      "id": "canonxt_02_sub_07",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_02_sub_07.png",
+      "bytes": 1049343,
+      "sha256": "d12ec531fd74f77a7a96ca993d69aa178be8382f370c4ecbd648173cfa2b8a27"
+    },
+    {
+      "id": "canonxt_05_sub_02",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_05_sub_02.png",
+      "bytes": 1155735,
+      "sha256": "00b51e811430d37f664327c08b23f25f54153436d51a08c3854125437437a09c"
+    },
+    {
+      "id": "canonxt_05_sub_06",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_05_sub_06.png",
+      "bytes": 961070,
+      "sha256": "e142fd17a1e8077846ff917cf870317829b10aaa20b5fa863645942900bad44c"
+    },
+    {
+      "id": "canonxt_08_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_08_sub_01.png",
+      "bytes": 785198,
+      "sha256": "b9a028247e85c55728c062a967955cc586f7315b91954750b9221bbcbe05f822"
+    },
+    {
+      "id": "canonxt_08_sub_04",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_08_sub_04.png",
+      "bytes": 1060559,
+      "sha256": "2f9e4661cadf0874ebb7ac6ff37682bb496b707ba783fa9ad509a4f7784b3f9a"
+    },
+    {
+      "id": "canonxt_08_sub_08",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_08_sub_08.png",
+      "bytes": 1026821,
+      "sha256": "216f5300c96f88118f96e769538060b7524f91f4f4db7a306a157f7f6cac8f1c"
+    },
+    {
+      "id": "canonxt_11_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_11_sub_03.png",
+      "bytes": 957596,
+      "sha256": "ced59dfad862dda0fe620156eaab0c9558cbfbbb5e13b089c5475cc1c32ae717"
+    },
+    {
+      "id": "canonxt_11_sub_06",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_11_sub_06.png",
+      "bytes": 925951,
+      "sha256": "273d25586e2b00f0f5689c704bdf2f788bd0281c7f98b63cda20bb3901d56c5a"
+    },
+    {
+      "id": "canonxt_14_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_14_sub_01.png",
+      "bytes": 819989,
+      "sha256": "45e8f4d4c730af43c015c206afe583ff99cb95a3608b9fe5d05328f716926df0"
+    },
+    {
+      "id": "canonxt_14_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_14_sub_05.png",
+      "bytes": 1013435,
+      "sha256": "9e70a35f000037b0e48562ffe89cbfcafff7afe24a14f5119ca5aa28d7034c63"
+    },
+    {
+      "id": "canonxt_14_sub_09",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_14_sub_09.png",
+      "bytes": 980039,
+      "sha256": "87dcb35359f28fa2908f854aae371812b1826358cb5b2495208a339b52336f5e"
+    },
+    {
+      "id": "canonxt_17_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_17_sub_03.png",
+      "bytes": 913988,
+      "sha256": "9ec74d262f3f18391084f578538ec38ac715cb6b2f4d3da56b533421c92361a9"
+    },
+    {
+      "id": "canonxt_17_sub_07",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_17_sub_07.png",
+      "bytes": 1128605,
+      "sha256": "e9c06656e0ef30e3bfa5def578a106b15d4afa3278a7d7b586d72a0a52b70264"
+    },
+    {
+      "id": "canonxt_20_sub_02",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_20_sub_02.png",
+      "bytes": 907233,
+      "sha256": "d74debfb2e835788935a787889969eaff2d4236438cef5de8bfafc5fff02314a"
+    },
+    {
+      "id": "canonxt_20_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_20_sub_05.png",
+      "bytes": 885883,
+      "sha256": "7a1e1e35e71b3d33cf02e73c181507cbef23613fafbabadd6f1153039dd36e1e"
+    },
+    {
+      "id": "canonxt_20_sub_09",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_20_sub_09.png",
+      "bytes": 1037618,
+      "sha256": "b0d9ca315e1717009358774885389d8e79f5e9272d53300338bb72a1f4bc33dd"
+    },
+    {
+      "id": "canonxt_23_sub_04",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_23_sub_04.png",
+      "bytes": 1154034,
+      "sha256": "d99eabb5ce30bae449f2d6edb29026190b826e172c98a4a49db6d6de1c3785de"
+    },
+    {
+      "id": "canonxt_23_sub_08",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_23_sub_08.png",
+      "bytes": 1077950,
+      "sha256": "ee9dafc83517e46e8114483a834f74d6d63163e3497d9e3510d149ea00f6c9bb"
+    },
+    {
+      "id": "canonxt_26_sub_02",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_26_sub_02.png",
+      "bytes": 910247,
+      "sha256": "3b2e3f2cd69b52b6865bc12008c2c05b4f717157988aab3f0521e1a6cae46b7e"
+    },
+    {
+      "id": "canonxt_26_sub_06",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_26_sub_06.png",
+      "bytes": 940739,
+      "sha256": "b19f7094c9173f4777333ebe81bdc2646a45844e2b5d1afba53f7a0a3bf94ed6"
+    },
+    {
+      "id": "canonxt_29_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_29_sub_01.png",
+      "bytes": 934582,
+      "sha256": "02276f65c31f7e063b39a684ca28b70d3e71810d04c8eb4017275f8bd7abecef"
+    },
+    {
+      "id": "canonxt_29_sub_04",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_29_sub_04.png",
+      "bytes": 979071,
+      "sha256": "8b757b35fb7455227ee08635c88633d98342173b131afddaf61fcc5d9003170b"
+    },
+    {
+      "id": "canonxt_29_sub_08",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_29_sub_08.png",
+      "bytes": 939733,
+      "sha256": "ca8e84dd24d9843a0445598958da17c75fe491220a4807afaa4e04ec574a68a1"
+    },
+    {
+      "id": "canonxt_32_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_32_sub_03.png",
+      "bytes": 1072469,
+      "sha256": "9495a43bc59ca0c180bc86319616a1a6fd63e8c813df6be0f6987d2cfb7e728a"
+    },
+    {
+      "id": "canonxt_32_sub_07",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_32_sub_07.png",
+      "bytes": 1182051,
+      "sha256": "b1ad326a9cf4fc89342d89d6be09337048ef1adfad916647e8ddd4fbec2ee685"
+    },
+    {
+      "id": "canonxt_35_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_35_sub_01.png",
+      "bytes": 915636,
+      "sha256": "1e6a5936275023e746347f70178937d54e256d96277fbb15f0550efac5ae72fc"
+    },
+    {
+      "id": "canonxt_35_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_35_sub_05.png",
+      "bytes": 1104203,
+      "sha256": "0bc6ad101d132595d8ecb8e3b9729f23277ea3c3ab9f52aab5affc38a9147806"
+    },
+    {
+      "id": "canonxt_35_sub_09",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_35_sub_09.png",
+      "bytes": 976354,
+      "sha256": "43489c7461baa3475b801bff343f5957de4bbdf530b05c9afb850e1f20535723"
+    },
+    {
+      "id": "canonxt_38_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_38_sub_03.png",
+      "bytes": 885805,
+      "sha256": "38af5afbceb9e2efbb6b12186f9fb4de171a378d8fc40f7fe9ec838c26909c8e"
+    },
+    {
+      "id": "canonxt_38_sub_07",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/canonxt_38_sub_07.png",
+      "bytes": 891750,
+      "sha256": "7cdc12b2477b50a158276e337d8e178f9b8a8fa2ed7d274a83577d1d6560932a"
+    },
+    {
+      "id": "kodakdcs330_02_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/kodakdcs330_02_sub_01.png",
+      "bytes": 1049419,
+      "sha256": "86b6f159bd84fd3d6949a71d6bad63eab2e76eb2d21f8cbc69185a63bfa4a0f2"
+    },
+    {
+      "id": "nikond70_02_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_02_sub_03.png",
+      "bytes": 759648,
+      "sha256": "50b590ff8e2be2f488bca1a2799a9cda5a0d58f63132fddc366e2ed873f98ba4"
+    },
+    {
+      "id": "nikond70_02_sub_06",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_02_sub_06.png",
+      "bytes": 699924,
+      "sha256": "792191a3efd94cd5e9826c2f27e57137ca1ed16867e792e5ad66a09b753c691f"
+    },
+    {
+      "id": "nikond70_05_sub_01",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_05_sub_01.png",
+      "bytes": 673631,
+      "sha256": "4c65fcbe8bcee9f4592789794485a6d7dd1d0a9b5d1415195b4c2455471da05e"
+    },
+    {
+      "id": "nikond70_05_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_05_sub_05.png",
+      "bytes": 844719,
+      "sha256": "10d9c5ddd08eed66d8fe34918fdd17023b5ed7a618ab3bdef5220e34d9304906"
+    },
+    {
+      "id": "nikond70_05_sub_08",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_05_sub_08.png",
+      "bytes": 950458,
+      "sha256": "a7e7e9d68371b8f298f866f608eba91592f3a55032fbd51c5e6a211ca0ba62a4"
+    },
+    {
+      "id": "nikond70_08_sub_03",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_08_sub_03.png",
+      "bytes": 759672,
+      "sha256": "2869fe41d1d3e0f81d0babee0c2eb77627fb005863a57405a7df7fbb346619cc"
+    },
+    {
+      "id": "nikond70_08_sub_07",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_08_sub_07.png",
+      "bytes": 718537,
+      "sha256": "29d929ee6b7a7eb506b6aec3a13a30bd48637e87eb8c42e5a94af8da83f72063"
+    },
+    {
+      "id": "nikond70_11_sub_02",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_11_sub_02.png",
+      "bytes": 734432,
+      "sha256": "1499baa7db9092b5e069617929c2f52331bd65c053107360fa22f930b183c434"
+    },
+    {
+      "id": "nikond70_11_sub_05",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_11_sub_05.png",
+      "bytes": 748419,
+      "sha256": "e3fe11318d088b836390fa0efe258986684732ebd1fda2e26bc0d63eb75e95e8"
+    },
+    {
+      "id": "nikond70_11_sub_09",
+      "group": "authentic",
+      "label": 0,
+      "path": "data/Columbia/png/auth/nikond70_11_sub_09.png",
+      "bytes": 750590,
+      "sha256": "2cf6ca3dd062eb338e14fc77e36a88d1f072435d43b374e6f918ef75fb763f34"
+    }
+  ]
+}

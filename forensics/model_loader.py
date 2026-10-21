@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -120,6 +121,8 @@ def is_ready() -> bool:
 
 # 进程级模型缓存（R12 模型预加载，Issue #23）：load_model 首次加载后复用
 _model_cache: dict = {"model": None, "load_info": None}
+# 加载锁（Issue #107）：预热线程与首请求并发时串行化，避免双重 torch.load
+_model_load_lock = threading.Lock()
 
 
 def _load_model_fresh(weight_path: str | None = None):
@@ -170,13 +173,20 @@ def load_model(weight_path: str | None = None):
     返回 (model, load_info)。load_info 记录 key 匹配情况：
     {missing_count, unexpected_count, missing_keys(样本), unexpected_keys(样本), matched_ratio}
     matched_ratio = 命中键数 / 模型键数；低于 MIN_KEY_MATCH_RATIO 时上层应降级 degraded。
+
+    并发安全（Issue #107）：预热线程与首请求同时触发时由 _model_load_lock 串行化，
+    仅一方实际 torch.load，另一方阻塞后命中缓存。
     """
     if _model_cache["model"] is not None:
         return _model_cache["model"], _model_cache["load_info"]
-    model, load_info = _load_model_fresh(weight_path)
-    _model_cache["model"] = model
-    _model_cache["load_info"] = load_info
-    return model, load_info
+    with _model_load_lock:
+        # 双重检查：持锁后若已有结果（预热线程刚完成），直接复用
+        if _model_cache["model"] is not None:
+            return _model_cache["model"], _model_cache["load_info"]
+        model, load_info = _load_model_fresh(weight_path)
+        _model_cache["model"] = model
+        _model_cache["load_info"] = load_info
+        return model, load_info
 
 
 def warmup() -> dict:

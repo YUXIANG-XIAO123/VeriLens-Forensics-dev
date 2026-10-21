@@ -18,6 +18,9 @@
 """
 from __future__ import annotations
 
+import logging
+import threading
+
 from flask import Flask, jsonify, render_template
 
 from .routes.analyze import analyze_bp
@@ -25,6 +28,32 @@ from .routes.media import media_bp
 from .routes.report import report_bp
 from .routes.review import review_bp
 from .routes.upload import upload_bp
+
+log = logging.getLogger(__name__)
+
+
+def _start_warmup() -> threading.Thread:
+    """后台预热（Issue #107 任务 1③，承接 R12 / Issue #23 的预加载落地）。
+
+    把「首张分析承担权重加载」的等待挪到启动阶段：app 起来后派一个 daemon
+    线程加载 cls_domain + ui_unet 权重（缺权重/缺 torch 时安静跳过）。
+    与首请求并发安全：各内核 load_model 已加锁 + 双重检查，二者只会加载一次，
+    另一方阻塞等待后命中缓存（不会双重 torch.load）。
+    不预热 open_vmunet（171MB 深度权重，daily_image 首图冷加载属预期）。
+    """
+    from .services import warmup as _warmup
+
+    def _run() -> None:
+        try:
+            results = _warmup.warmup_all(include_open=False)
+            for r in results:
+                log.info("[warmup] %s -> %s (%s)", r.get("kernel"), r.get("status"), r.get("message", ""))
+        except Exception as exc:  # noqa: BLE001 预热是优化项，任何失败都不应影响服务
+            log.warning("[warmup] 预加载失败（不影响服务）：%s", exc)
+
+    t = threading.Thread(target=_run, name="verilens-warmup", daemon=True)
+    t.start()
+    return t
 
 
 def create_app() -> Flask:
@@ -77,4 +106,6 @@ if __name__ == "__main__":
     import os as _os
     _host = _os.environ.get("VERILENS_HOST", "127.0.0.1")
     _port = int(_os.environ.get("VERILENS_PORT", "5000"))
+    # Issue #107：启动阶段后台预热（daemon 线程，不阻塞 serve；失败不影响服务）
+    _start_warmup()
     app.run(host=_host, port=_port, debug=False)

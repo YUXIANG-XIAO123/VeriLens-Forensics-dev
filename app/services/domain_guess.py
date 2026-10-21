@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 CLASSES = ["ui", "doc", "photo", "splice"]
@@ -30,6 +31,8 @@ DOMAIN_NAME = {
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT = _PROJECT_ROOT / "weights" / "cls_domain.pt"
 _CACHE: dict = {}
+# 加载锁（Issue #107）：预热线程与首请求并发时串行化，避免双重 torch.load
+_LOAD_LOCK = threading.Lock()
 
 
 def weight_path() -> Path:
@@ -54,25 +57,34 @@ def _load():
     key = f"{wp.name}-{wp.stat().st_size}-{int(wp.stat().st_mtime)}"
     if _CACHE.get("model") is not None and _CACHE.get("key") == key:
         return _CACHE["model"], _CACHE.get("device", "cpu")
+    with _LOAD_LOCK:
+        # 双重检查：预热线程与首请求并发时，仅一方实际加载
+        if _CACHE.get("model") is not None and _CACHE.get("key") == key:
+            return _CACHE["model"], _CACHE.get("device", "cpu")
 
-    ck = torch.load(str(wp), map_location="cpu")
-    classes = ck.get("classes", CLASSES)
-    size = ck.get("size", SIZE)
+        ck = torch.load(str(wp), map_location="cpu")
+        classes = ck.get("classes", CLASSES)
+        size = ck.get("size", SIZE)
 
-    import torch.nn as nn
-    try:
-        from torchvision.models import mobilenet_v3_small
-        m = mobilenet_v3_small(weights=None)
-        m.classifier[3] = nn.Linear(m.classifier[3].in_features, len(classes))
-    except Exception:
-        m = None
-    if m is None:
-        raise RuntimeError("torchvision 不可用")
-    m.load_state_dict(ck["state_dict"])
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    m.to(dev).eval()
-    _CACHE.update({"model": m, "device": dev, "key": key, "classes": classes, "size": size})
-    return m, dev
+        import torch.nn as nn
+        try:
+            from torchvision.models import mobilenet_v3_small
+            m = mobilenet_v3_small(weights=None)
+            m.classifier[3] = nn.Linear(m.classifier[3].in_features, len(classes))
+        except Exception:
+            m = None
+        if m is None:
+            raise RuntimeError("torchvision 不可用")
+        # 2026-10-10 Issue #107：训练脚本（train_cls_domain.py）以 "model" 键存
+        # state_dict；旧口径 "state_dict" 作兼容保留，裸 state_dict 直接加载。
+        sd = ck.get("model") or ck.get("state_dict") or (ck if "features" in ck else None)
+        if sd is None:
+            raise RuntimeError(f"权重格式不识别（缺 model/state_dict 键）：{wp.name}")
+        m.load_state_dict(sd)
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        m.to(dev).eval()
+        _CACHE.update({"model": m, "device": dev, "key": key, "classes": classes, "size": size})
+        return m, dev
 
 
 def guess(image_path: str) -> dict:

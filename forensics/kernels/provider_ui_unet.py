@@ -49,6 +49,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -71,6 +72,8 @@ K_CONNECT = 2          # 要求连通块数（同上；K=2 覆盖更多跨 2 块
 INFERENCE_CONFIG_VERSION = "v1"
 
 _MODEL_CACHE: dict = {}
+# 加载锁（Issue #107）：预热线程与首请求并发时串行化，避免双重 torch.load
+_LOAD_LOCK = threading.Lock()
 
 
 def get_weight_path() -> str:
@@ -141,13 +144,17 @@ def load_model():
     fp = f"{wp.name}-{st.st_size}-{int(st.st_mtime)}"
     if _MODEL_CACHE.get("model") is not None and _MODEL_CACHE.get("fp") == fp:
         return _MODEL_CACHE["model"]
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    model = _build_model()
-    model.load_state_dict(torch.load(str(wp), map_location=dev))
-    model.eval()
-    model.to(dev)
-    _MODEL_CACHE.update({"model": model, "fp": fp, "device": dev})
-    return model
+    with _LOAD_LOCK:
+        # 双重检查：预热线程与首请求并发时，仅一方实际加载
+        if _MODEL_CACHE.get("model") is not None and _MODEL_CACHE.get("fp") == fp:
+            return _MODEL_CACHE["model"]
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        model = _build_model()
+        model.load_state_dict(torch.load(str(wp), map_location=dev))
+        model.eval()
+        model.to(dev)
+        _MODEL_CACHE.update({"model": model, "fp": fp, "device": dev})
+        return model
 
 
 def _tile_boxes(w: int, h: int):
