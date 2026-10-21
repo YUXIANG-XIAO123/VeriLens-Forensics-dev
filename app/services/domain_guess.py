@@ -75,8 +75,11 @@ def _load():
             m = None
         if m is None:
             raise RuntimeError("torchvision 不可用")
-        # 2026-10-10 Issue #107：训练脚本（train_cls_domain.py）以 "model" 键存
-        # state_dict；旧口径 "state_dict" 作兼容保留，裸 state_dict 直接加载。
+        # 2026-10-10 Issue #107：两种权重键都支持，二者均正确，无「旧口径」之分。
+        #   · train_cls_domain.py（#106）产出的权重用 "model" 键；
+        #   · 既有 / 演示权重 cls_domain.pt 用 "state_dict" 键
+        #     （实测 keys = ['state_dict', 'classes', 'size']）。
+        # 另：裸 state_dict（含 features.* 键）也直接加载。
         sd = ck.get("model") or ck.get("state_dict") or (ck if "features" in ck else None)
         if sd is None:
             raise RuntimeError(f"权重格式不识别（缺 model/state_dict 键）：{wp.name}")
