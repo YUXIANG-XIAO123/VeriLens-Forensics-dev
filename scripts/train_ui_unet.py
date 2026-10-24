@@ -12,13 +12,18 @@ r"""UI 截图域内核（ui_unet）训练脚本（Issue #106 任务 2①）。
   该数据不在本仓库；本脚本用仓库可用的 STFD 配对数据复现"流程"，
   指标与原文档 94% 不直接可比（数据分布不同），差异须如实记录。
 
-产出：weights/ui_unet.pt —— 注意 provider 用 load_state_dict(torch.load(...)) 直接加载，
+产出：weights/ui_unet_stfd.pt —— 注意 provider 用 load_state_dict(torch.load(...)) 直接加载，
 因此保存的是【裸 state_dict】，不是带 model/classes 键的 dict。
+
+★ 默认输出名带 stfd 后缀，且目标文件已存在时拒绝写入（防止误跑覆盖生产权重
+  weights/ui_unet.pt，该事故见 Issue #106 补充八 / #118 收口记录）。
+  确需覆盖请显式加 --force，并用 --out 指到想写的文件。
 
 用法（.venv-gpu12）：
     .venv-gpu12\Scripts\python.exe scripts\train_ui_unet.py
     # 可选：--epochs 12 --bs 8 --lr 1e-3 --per-type 60
-    #       --data data/STFD/extracted/STFD_ICASSP2023 --out weights/ui_unet.pt
+    #       --data data/STFD/extracted/STFD_ICASSP2023 --out weights/ui_unet_stfd.pt
+    # 覆盖已存在的输出：追加 --force
 """
 from __future__ import annotations
 
@@ -147,8 +152,16 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--bs", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--out", default="weights/ui_unet.pt")
+    ap.add_argument("--out", default="weights/ui_unet_stfd.pt",
+                    help="输出权重路径（默认带 stfd 后缀，避免覆盖生产权重 ui_unet.pt）")
+    ap.add_argument("--force", action="store_true", help="允许覆盖已存在的输出文件")
     args = ap.parse_args()
+
+    out_path = _ROOT / args.out
+    if out_path.exists() and not args.force:
+        print(f"[ERROR] 输出已存在，拒绝覆盖：{out_path}")
+        print("        训练会覆盖同名权重。确认要覆盖请加 --force，或换一个 --out。")
+        sys.exit(2)
 
     base = _ROOT / args.data
     pairs: list[tuple[Path, Path]] = []
@@ -196,7 +209,6 @@ def main() -> None:
             n += len(yb)
         print(f"epoch {ep:02d}  loss={tot / n:.4f}  elapsed={time.time() - t0:.0f}s")
 
-    out_path = _ROOT / args.out
     out_path.parent.mkdir(parents=True, exist_ok=True)
     # provider 直接 load_state_dict(torch.load(...))，必须存裸 state_dict
     torch.save(model.state_dict(), out_path)
