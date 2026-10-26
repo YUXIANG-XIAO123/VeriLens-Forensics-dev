@@ -69,7 +69,8 @@ GRID = 4
 OVERLAP = 0.2
 T_THRESH = 0.95        # 块尾分门限（2026-09-19 网格搜索：T=0.95/K=2 最优）
 K_CONNECT = 2          # 要求连通块数（同上；K=2 覆盖更多跨 2 块的真篡改）
-INFERENCE_CONFIG_VERSION = "v1"
+MASK_THRESH = 0.5      # 像素级掩膜二值化阈值（#129；与 type_classifier.PROB_THRESH 同源同值）
+INFERENCE_CONFIG_VERSION = "v2"   # v2（#129）：mask_path 语义 块级并集 → 像素级（prob_map≥0.5）
 
 _MODEL_CACHE: dict = {}
 # 加载锁（Issue #107）：预热线程与首请求并发时串行化，避免双重 torch.load
@@ -188,6 +189,28 @@ def _connected_count(cells: set) -> int:
     return best
 
 
+def binarize_prob_map(prob_map: np.ndarray, thresh: float = MASK_THRESH) -> np.ndarray:
+    """prob_map → 像素级二值掩膜（0/255 uint8，与原图同尺寸对齐）。
+
+    纯函数（#129）：`prob_map ≥ thresh` 二值化，供 CI 单测。
+    """
+    return np.where(prob_map >= thresh, 255, 0).astype(np.uint8)
+
+
+def block_union_mask(tiles: list, hits: list, h: int, w: int) -> np.ndarray:
+    """过线块矩形并集 → 块级掩膜（0/255 uint8）。
+
+    纯函数（#129）：原 L253-262 逻辑抽出，供 CI 单测与块级对照档复用。
+    `tiles` 为 [((x0,y0,x1,y1), (i,j)), ...]；`hits` 为逐块布尔。
+    """
+    mask = np.zeros((h, w), np.uint8)
+    for (b, _), hh in zip(tiles, hits):
+        if hh:
+            x0, y0, x1, y1 = b
+            mask[y0:y1, x0:x1] = 255
+    return mask
+
+
 def _save_u8(arr_u8: np.ndarray, dest: Path) -> None:
     from PIL import Image
     Image.fromarray(arr_u8).save(dest)
@@ -250,16 +273,13 @@ class UIUnet(KernelAdapter):
 
             stem = Path(image_path).stem
 
-            # 产物一：块级掩码（"过线块"的并集）。保持既有口径不变，供 Q2 展示沿用。
-            mask = np.zeros((h, w), np.uint8)
-            for (b, g), hh in zip(tg, hit):
-                if hh:
-                    x0, y0, x1, y1 = b
-                    mask[y0:y1, x0:x1] = 255
+            # 产物一：块级掩码（"过线块"的并集）→ 对照档（#129 降级）。
+            #   mask_path 主路已切像素级（见下）；块级并集另存，供 Q2 展示口径沿用。
+            mask_block = block_union_mask(tg, hit, h, w)
             out_dir = _PROJECT_ROOT / "outputs" / "masks"
             out_dir.mkdir(parents=True, exist_ok=True)
-            mp = out_dir / f"{stem}_uiunet_mask.png"
-            _save_u8(mask, mp)
+            mp_block = out_dir / f"{stem}_uiunet_mask_block.png"
+            _save_u8(mask_block, mp_block)
 
             # 产物二：逐像素概率图（2026-09-28 新增）。
             #   模型对每块输出 256x256 的逐像素概率，此前只取 0.99 分位数做检测、
@@ -281,6 +301,12 @@ class UIUnet(KernelAdapter):
             hm_dir.mkdir(parents=True, exist_ok=True)
             hp = hm_dir / f"{stem}_uiunet_heat.png"
             _save_u8((np.clip(prob_map, 0.0, 1.0) * 255.0).astype(np.uint8), hp)
+
+            # 产物三：像素级掩膜（prob_map ≥ 0.5）→ mask_path 主路（#129）。
+            #   score 仍来自 tail99 + 连通判定（上方 L244-249），与掩膜产物解耦，分数逐张不变。
+            mask = binarize_prob_map(prob_map, MASK_THRESH)
+            mp = out_dir / f"{stem}_uiunet_mask.png"
+            _save_u8(mask, mp)
 
             # Q3（2026-09-28）：类型判别挂在内核分闸门之后；未达门槛或模型缺失一律 unknown。
             #   特征取自逐像素概率图（阈值 0.5 二值化），不再用块级掩码。
@@ -308,6 +334,9 @@ class UIUnet(KernelAdapter):
                     "image_size": f"{w}x{h}",
                     "inference_config_version": INFERENCE_CONFIG_VERSION,
                     "aggregation": "tile_connectivity",
+                    "mask_semantics": "pixel",   # #129：mask_path 主路 = 像素级（prob_map≥0.5）
+                    "mask_thresh": MASK_THRESH,
+                    "mask_block_path": str(mp_block),
                     "trained_domain": "screen_ui",
                     "measured": {"recall_in_distribution": "94%",
                                  "recall_cross_app": "67%",
