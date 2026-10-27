@@ -4,6 +4,8 @@
     GET  /report                         报告页面（含送检原图、证据图、结论；页面自行调 /api/analyze）
     POST /api/report/generate            JSON：分析结果（`/api/analyze` 的 data 或裸 final dict）
                                          → 生成 PDF 到 outputs/reports/，返回报告编号与下载地址
+                                         缺 image 时仍生成，但编号后缀为 noimg（无图标记）且报告内
+                                         显式标注降级（Issue #135：不静默产出缺证据的报告）
     GET  /api/report/download/<id>       下载报告（附件）
     GET  /api/report/download?report_id= 同上（查询参数写法，便于前端拼链接）
 

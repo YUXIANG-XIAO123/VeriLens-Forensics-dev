@@ -12,6 +12,14 @@
 - 输入即契约 §2 schema 的最终结论 dict（`/api/analyze` 返回的 `data` 或 `data["final"]` 均可），
   故可先用 **mock dict** 开发（Owner 放行说明：不必等 #6/#9）。
 - 产物落 `outputs/reports/`（`.gitignore` 已拦 `outputs/`），报告文件名即 `{report_id}.pdf`。
+
+报告编号语义（Issue #135）：
+    `VL-{生成时间}-{后缀}`，后缀有两种含义，不得混用——
+    - **图指纹前缀**：入参含 `image.sha256` 时取 sha256 前 8 位（如 `VL-20260917-013327-3efd03b4`），
+      该报告含「送检原图 + SHA256」与「证据图」两块，可支撑证据链归档追溯；
+    - **无图标记 `noimg`**：入参缺 `image`（拿到裸 final dict）时使用（如 `VL-20261005-181223-noimg`），
+      该报告**不含**图指纹与证据图，属**显式降级**——编号本身即说明这一点，
+      同时在报告「口径与声明」区追加降级说明，不再静默产出「看起来像成功」的报告。
 """
 from __future__ import annotations
 
@@ -30,6 +38,10 @@ from ..templates import report_layout as layout
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REPORT_DIR = PROJECT_ROOT / "outputs" / "reports"
 REPORT_ID_RE = re.compile(r"^[A-Za-z0-9\-]{4,64}$")
+
+# 无图标记（Issue #135）：缺 image 时报告编号的后缀，语义是「本报告无图指纹」。
+# 不得改用形似哈希的前缀（原为字面量 "nohash"），否则会让调用方误以为编号内嵌图指纹。
+NO_IMAGE_STEM = "noimg"
 
 _MODE_TEXT = {"deep": "深度融合（深度主证 + 传统佐证）", "traditional_fallback": "传统回退通道", "none": "无可用通道"}
 _SOURCE_TEXT = {"live": "live（本次实跑）", "cached": "cached（命中缓存）", "fallback": "fallback（传统回退）", "None": "—"}
@@ -162,6 +174,9 @@ def build_report_payload(analysis: dict, image: dict | None = None,
           "evidence_images": [{"path","caption"}],
           "notes": [str, ...],                     # 口径说明 / 降级透明 / 免责
         }
+
+    `report_id` 的后缀语义见模块 docstring：有 `image.sha256` 时取前 8 位（图指纹前缀），
+    缺 `image` 时用无图标记 `noimg`（显式降级），并在 `notes` 首条追加降级说明（Issue #135）。
     """
     final, img, deep, trad = _normalize(analysis)
     if image:
@@ -169,7 +184,9 @@ def build_report_payload(analysis: dict, image: dict | None = None,
     generated_at = generated_at or datetime.now()
 
     sha256 = _txt(img.get("sha256"))
-    stem = sha256[:8] if sha256 != "—" else "nohash"
+    # 编号后缀：有图指纹 → sha256 前 8 位；缺图 → 无图标记 noimg（显式降级，见模块 docstring #135）
+    has_fingerprint = sha256 != "—"
+    stem = sha256[:8] if has_fingerprint else NO_IMAGE_STEM
     report_id = f"VL-{generated_at.strftime('%Y%m%d-%H%M%S')}-{stem}"
 
     score = final.get("score")
@@ -237,7 +254,12 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "caveat": _txt(_mn.get("caveat"), ""),
     }
 
-    notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"]
+    notes = []
+    if not has_fingerprint:
+        # 显式降级（Issue #135）：让「报告缺图指纹/证据图」这件事在正文里可见，不靠调用方猜编号含义
+        notes.append("本次未提供送检图片信息（入参缺 image）：本报告不含图指纹与证据图，"
+                     f"编号后缀 {NO_IMAGE_STEM} 为无图标记（非图指纹前缀），不可用于证据链归档追溯。")
+    notes.append("风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。")
     if str(final.get("source")) == "fallback":
         notes.append("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。")
     if final.get("status") == "degraded":
@@ -349,6 +371,8 @@ def generate_report(analysis: dict, image: dict | None = None, out_dir=None,
         analysis: 契约 §2 schema 结论（`/api/analyze` 的 data 或裸 final dict）
         image:    送检图片信息（filename/sha256/size/case_id/uploaded_at），缺省时取 analysis["image"]
         out_dir:  输出目录（测试可注入 tmp_path；默认 outputs/reports/）
+
+    缺 `image` 时仍生成报告，但编号后缀为无图标记 `noimg`，报告内追加降级说明（Issue #135）。
 
     返回（成功）：
         {"success": True, "data": {report_id, path, filename, size, sha256, generated_at}}
