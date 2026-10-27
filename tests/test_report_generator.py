@@ -306,3 +306,51 @@ def test_type_text_shows_undeterminable_when_unknown():
     assert "无法判定" in payload["type_text"]
     for name in ("同图复制", "拼接", "修补填充", "插入", "替换"):
         assert name not in payload["type_text"]
+
+
+# --------------------------------------------- #135 缺 image 的显式降级（非静默）
+def _bare_final() -> dict:
+    """裸 final dict（无 image/deep/traditional）——缺图入参的最小形态。"""
+    return {"score": 0, "risk_level": "低", "risk_text": "低风险",
+            "conclusion": "未发现明显篡改痕迹。", "mode": "deep",
+            "source": "cached", "status": "ok"}
+
+
+def test_no_image_report_id_uses_explicit_marker():
+    """缺 image：编号后缀为说明性标记 noimg，不再是形似哈希的 nohash。"""
+    payload = rg.build_report_payload(_bare_final(), generated_at=datetime(2026, 10, 5, 18, 12, 23))
+    assert payload["report_id"] == "VL-20261005-181223-noimg"
+    assert "nohash" not in payload["report_id"]
+
+
+def test_no_image_adds_degrade_note():
+    """缺 image：口径区首条显式标注降级（不含图指纹与证据图）。"""
+    payload = rg.build_report_payload(_bare_final())
+    first = payload["notes"][0]
+    assert "不含图指纹与证据图" in first
+    assert rg.NO_IMAGE_STEM in first
+
+
+def test_with_image_keeps_fingerprint_stem_and_no_degrade_note(tmp_path):
+    """完整入参回归：编号仍取 sha256 前 8 位，且不出现降级说明。"""
+    payload = rg.build_report_payload(_mock_analysis(tmp_path),
+                                      generated_at=datetime(2026, 9, 15, 22, 33, 1))
+    assert payload["report_id"] == "VL-20260915-223301-ab12cd34"
+    assert not any("不含图指纹与证据图" in n for n in payload["notes"])
+
+
+def test_report_pdf_without_image_shows_degrade_note(tmp_path):
+    """缺 image 的 PDF 里能看到降级说明（内容可追溯到报告正文，不靠编号猜）。"""
+    r = rg.generate_report(_bare_final(), out_dir=tmp_path / "reports")
+    assert r["success"] is True
+    assert r["data"]["report_id"].endswith(f"-{rg.NO_IMAGE_STEM}")
+    text = _pdf_text(r["data"]["path"])
+    assert "noimg" in text and "不含图指纹与证据图" in text
+
+
+def test_api_generate_without_image_marks_degraded(client):
+    """接口层：缺 image 仍 201，但编号带 noimg —— 降级语义对调用方可见。"""
+    r = client.post("/api/report/generate", json=_bare_final())
+    assert r.status_code == 201
+    assert r.get_json()["data"]["report_id"].endswith("-noimg")
+
