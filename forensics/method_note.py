@@ -109,9 +109,14 @@ def _zone_name(cx: float, cy: float, w: float, h: float) -> str:
 
 
 def _spatial_of_mask(mask_path: Any) -> dict | None:
-    """从块掩膜读取「异常方位」与「是否贴图边」。
+    """从【块级掩膜】读取「异常方位」「是否贴图边」「独立块组数」。
 
     只取方位与贴边，**不取面积/形状**（见模块 docstring R2）。
+
+    ⚠️ 必须传块级掩膜（过线块矩形并集），不能传像素级掩膜：
+    `groups` 的语义是「连成片的块组数」，其实现依赖「掩膜由网格块并集构成」这一前提
+    （见下方 connectedComponents 处注释）。#129 起 `mask_path` 已成为像素级，
+    调用方应传 `meta["mask_block_path"]`；v1 旧结果的 `mask_path` 本身即块级，可直接用。
     """
     if not isinstance(mask_path, str) or not mask_path:
         return None
@@ -129,7 +134,9 @@ def _spatial_of_mask(mask_path: Any) -> dict | None:
         cx = float(xs.mean())
         cy = float(ys.mean())
         border = bool(ys.min() == 0 or xs.min() == 0 or ys.max() == h - 1 or xs.max() == w - 1)
-        # 掩膜由网格块并集构成：连通域个数 = 连成片的块组数
+        # 前提：传入的是【块级掩膜】（网格块并集）——连通域个数 = 连成片的块组数。
+        # 若误传像素级掩膜（#129 后的 mask_path），这里会算成像素连通域数（可能几十），
+        # 报告就会写出「掩膜呈 47 组独立块」这种明显不对的句子。
         import cv2
 
         n_lab = cv2.connectedComponentsWithStats(fg.astype(np.uint8), connectivity=8)[0]
@@ -261,7 +268,11 @@ def _describe(d: dict, t: dict, f: dict, interpretation: dict | None = None) -> 
     excluded = _trad_get(t, "excluded_clues")
     excluded = excluded if isinstance(excluded, list) else []
 
-    spatial = _spatial_of_mask(d.get("mask_path"))
+    # 空间描述必须基于【块级掩膜】（#129）：`groups` 的语义是"连成片的块组数"，
+    # 依赖"掩膜由网格块并集构成"这一前提；像素级掩膜会让它退化成像素连通域数。
+    # v2 结果把块级并集放在 meta.mask_block_path；v1 旧结果的 mask_path 本身即块级，退回即可。
+    _blk = (meta or {}).get("mask_block_path")
+    spatial = _spatial_of_mask(_blk or d.get("mask_path"))
     clues = _clue_breakdown(t)
 
     # 「深度是否报出」只依据内核自身的分数与状态。
