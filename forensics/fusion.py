@@ -18,6 +18,10 @@
      ★ 0.7 尺度不变、判据线（≤15 / 单张≤25 / ≥45）与分档线（12/25/45/70）不变。
    - 同向性检查：`kernel.score < 15` 而 `trad.score >= 40` → `final = trad.score`，
      并置 `evidence_conflict=True`（"深度未见异常但传统线索强烈，需人工复核"）
+     ★ 2026-10-28（Issue #159 裁定）：域门控下**仍保留**同向性覆盖，但只对
+       `CONFLICT_OVERRIDE_KERNELS`（当前仅 `ui_unet`）生效；其他内核维持
+       「门控下不覆盖」。依据：ui_unet 对小于一个网格块的真实小改动零响应，
+       若同时禁用同向性保护，该域真实改图检出恒为 0。
 2. 否则（degraded / failed）：`final = trad.score`，`mode="traditional_fallback"`
    —— 深度 `status="degraded"` 亦走本规则（§6 仅 `ok` 参与加权）；
       传统 `status="degraded"`（部分线索失败）仍视为可用（§5）。
@@ -57,6 +61,17 @@ W_TRAD = 0.3
 # 「证据冲突」时传统是否覆盖深度结论（契约 §6 原有行为）。
 # TRUE = 恢复契约行为：深度 <15 而传统 >=40 → 以传统分为最终分，并置 evidence_conflict。
 TRAD_OVERRIDE_ON_CONFLICT = True
+
+# D13 域门控下仍允许「同向性覆盖」的内核白名单（Issue #159 实测裁定，2026-10-28）。
+# 背景：域门控原本用 `not domain_gate` 把 §6 的同向性保护整条禁用，导致
+#   ui_unet 深度分恒为 0（真实小改动 1.84% < 一个网格块 6.25%）时，
+#   传统通道 45~53 的明确响应被丢弃，final 恒 0 —— #159 实测 12 对真实 PS 改价样本为 0/12。
+# 实测数据（判据 45）：
+#   仅放宽 ui_unet：真实改图 1/12 → 12/12；STFD 120 检出 22/120 → 81/120；
+#   #109 负样本 60 张假阳性不变（4/60，均为深度自身误报）；
+#   对照组「只重压缩不改像素」最高 39.8，未过线 —— 证明传统响应来自改动而非重压缩。
+# 其他内核（open_vmunet / doc_unet 等）行为不变，避免动到自然照片域（D12 教训）。
+CONFLICT_OVERRIDE_KERNELS = frozenset({"ui_unet"})
 
 # 同向性（证据冲突）判据（契约 §6）
 CONFLICT_DEEP_MAX = 15.0   # 深度分低于此值 = 「深度未见异常」
@@ -205,11 +220,14 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         status = "ok"
         source = _deep_source(k, notes)
         evidence_conflict = k_score < CONFLICT_DEEP_MAX and t_score >= CONFLICT_TRAD_MIN
-        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT and not domain_gate:
+        override_allowed = (not domain_gate) or (k.get("provider") in CONFLICT_OVERRIDE_KERNELS)
+        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT and override_allowed:
             final = t_score
             notes.append(
                 f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
                 f">= {CONFLICT_TRAD_MIN:g}，按契约 §6 以传统为准"
+                + ("（域门控下仍保留同向性保护，见 §6 / #159 裁定）"
+                   if domain_gate else "")
             )
         elif domain_gate:
             # D13 方案 A：主模型主导 —— 只取深度分 × 0.7（尺度不变）
@@ -222,7 +240,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
             if evidence_conflict:
                 notes.append(
                     f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
-                    f">= {CONFLICT_TRAD_MIN:g}；域门控下不覆盖 final，"
+                    f">= {CONFLICT_TRAD_MIN:g}；该内核不在同向性覆盖白名单内，域门控下不覆盖 final，"
                     "但按 D13 展示层要求标「证据冲突 + 建议人工复核」"
                 )
         else:

@@ -342,11 +342,32 @@ def test_domain_gate_ignores_high_traditional():
 
 
 def test_domain_gate_keeps_conflict_flag_but_does_not_override():
-    """门控开：深度<15 且传统>=40 → 标 conflict 并给人工复核提示，但【不】用传统覆盖分。"""
+    """门控开 + 非白名单内核：标 conflict 并给复核提示，但【不】用传统覆盖分。"""
     r = fuse(_kernel(score=10.0), _trad(score=50.0), domain_gate=True)
     assert r["evidence_conflict"] is True
     assert r["score"] == 7                          # 0.7 × 10，未被 50 覆盖
     assert r["conclusion"] == CONFLICT_CONCLUSION
+
+
+def test_domain_gate_ui_unet_allows_conflict_override():
+    """门控开 + ui_unet：保留 §6 同向性覆盖（#159 裁定）。
+
+    依据：ui_unet 对小于一个网格块的真实小改动零响应（#159 实测 Δdeep 恒 0），
+    若门控同时禁用同向性保护，UI 截图域真实改图检出恒为 0。
+    其他内核不受影响（见上一条测试）。
+    """
+    r = fuse(_kernel(score=0.0, provider="ui_unet"), _trad(score=50.0), domain_gate=True)
+    assert r["evidence_conflict"] is True
+    assert r["score"] == 50                          # 被传统分覆盖
+    assert r["risk_level"] == "高"                    # 50 落在 §6 的 45~70 档
+    assert any("同向性保护" in n for n in r["detail"]["notes"])
+
+
+def test_domain_gate_ui_unet_does_not_override_when_deep_is_fine():
+    """门控开 + ui_unet：深度分正常（≥15）时不覆盖，仍按 0.7 × 深度。"""
+    r = fuse(_kernel(score=40.0, provider="ui_unet"), _trad(score=60.0), domain_gate=True)
+    assert r["evidence_conflict"] is False
+    assert r["score"] == 28                          # round(0.7 × 40)
 
 
 def test_domain_gate_off_is_contract_behavior():
