@@ -71,8 +71,18 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=24)
     ap.add_argument("--bs", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--out", default="weights/cls_domain.pt")
+    ap.add_argument("--out", default="weights/cls_domain_split.pt",
+                    help="输出权重路径（默认带 split 后缀，避免覆盖生产权重 cls_domain.pt）")
+    ap.add_argument("--force", action="store_true", help="允许覆盖已存在的输出文件")
     args = ap.parse_args()
+
+    # 防覆盖（#106 补充 / #164 同款）：一次误跑即覆盖生产权重 cls_domain.pt，
+    # 会直接影响域识别全链路（domain_guess 4 类）。
+    out_path = _ROOT / args.out
+    if out_path.exists() and not args.force:
+        print(f"[ERROR] 输出已存在，拒绝覆盖：{out_path}")
+        print("        训练会覆盖同名权重。确认要覆盖请加 --force，或换一个 --out。")
+        sys.exit(2)
 
     ck_split = json.loads((_ROOT / args.split).read_text(encoding="utf-8"))
     train_items: list[tuple[Path, int]] = []
