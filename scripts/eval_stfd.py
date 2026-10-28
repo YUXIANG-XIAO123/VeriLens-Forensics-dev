@@ -5,7 +5,9 @@
   - 跑**现网链路** `app.services.analysis.run_analysis(kernel="ui_unet")`
     → 生产口径 `final = 0.7 × deep`（D13 域门控）
   - 检出判定：`final >= 45`（不放宽判据线）
-  - 掩膜指标：IoU / GT 覆盖率 / 块级区域命中
+  - 掩膜指标：IoU / GT 覆盖率 / 区域命中，双口径（#129）：
+      iou / gt_cover / region_hit        ← mask_path（像素级，prob_map≥0.5，主路）
+      iou_block / gt_cover_block / region_hit_block ← meta.mask_block_path（块级并集，对照档）
     GT 取值一律用 `> 0` 读取（STFD 掩膜是 1-bit，0/1；**不得**用 `>127`）
 
 用法：
@@ -77,6 +79,23 @@ def _bin(path: Path) -> np.ndarray:
         return np.asarray(im.convert("L")) > 0
 
 
+def _mask_metrics(pred_path: str, gt: np.ndarray) -> tuple[float, float] | tuple[None, None]:
+    """单张掩膜 vs GT：(IoU, GT覆盖率)。GT 已按需对齐到 pred 尺寸。"""
+    if not pred_path:
+        return None, None
+    pred = _bin(Path(pred_path))
+    g = gt
+    if pred.shape != gt.shape:
+        g = np.asarray(Image.fromarray(gt.astype(np.uint8) * 255).resize(
+            (pred.shape[1], pred.shape[0]))) > 0
+    inter = np.logical_and(pred, g).sum()
+    union = np.logical_or(pred, g).sum()
+    gt_n = g.sum()
+    iou = float(inter / union) if union else 0.0
+    cover = float(inter / gt_n) if gt_n else 0.0
+    return iou, cover
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="STFD 120 张固定测试集 · ui_unet 基线评测")
     ap.add_argument("--data", default=DEFAULT_DATA)
@@ -96,6 +115,30 @@ def main() -> int:
     print(f"STFD 固定测试集：{len(tasks)} 张（5 类 × {PER_TYPE}，等距抽样）")
 
     from app.services import analysis
+    from forensics.kernels import provider_ui_unet as pui
+
+    # 配置快照（#166 四件套之一）：权重哈希 + 口径参数，随报告落盘
+    weight_path = Path(pui.get_weight_path())
+    weight_sha256 = _sha256(weight_path) if weight_path.is_file() else None
+    config_snapshot = {
+        "kernel": "ui_unet",
+        "inference_config_version": pui.INFERENCE_CONFIG_VERSION,
+        "weight_sha256": weight_sha256,
+        "weight_path": str(weight_path),
+        "mask_thresh": pui.MASK_THRESH,
+        "t_thresh": pui.T_THRESH,
+        "k_connect": pui.K_CONNECT,
+        "grid": pui.GRID, "overlap": pui.OVERLAP,
+        "dataset": "STFD_120（5 类 × 24 等距抽样，确定性）",
+        "threshold": THRESHOLD,
+        "pipeline": "analysis.run_analysis(kernel='ui_unet') → final = 0.7 × deep（D13）",
+        "mask_semantics": {
+            "pixel": "mask_path = prob_map ≥ 0.5（#129 主路）",
+            "block": "meta.mask_block_path = 过线块矩形并集（对照档）",
+        },
+    }
+    print(f"配置快照：config={pui.INFERENCE_CONFIG_VERSION} "
+          f"weight_sha256={weight_sha256[:12] if weight_sha256 else 'N/A'}…")
 
     rows: list[dict] = []
     t0 = time.time()
@@ -107,28 +150,24 @@ def main() -> int:
         final = r["final"].get("score")
         deep = (r.get("deep") or {}).get("score")
         trad = (r.get("traditional") or {}).get("score")
+        deep_meta = (r.get("deep") or {}).get("meta") or {}
         mask_path = (r.get("deep") or {}).get("mask_path")
-        iou = cover = None
+        mask_block_path = deep_meta.get("mask_block_path")
+        iou = cover = iou_block = cover_block = None
         if mask_path:
-            pred = _bin(Path(mask_path))
             gt = _bin(t["mask"])
-            if pred.shape != gt.shape:
-                gt = np.asarray(Image.fromarray(gt.astype(np.uint8) * 255).resize(
-                    (pred.shape[1], pred.shape[0]))) > 0
-            inter = np.logical_and(pred, gt).sum()
-            union = np.logical_or(pred, gt).sum()
-            gt_n = gt.sum()
-            iou = float(inter / union) if union else 0.0
-            cover = float(inter / gt_n) if gt_n else 0.0
+            iou, cover = _mask_metrics(mask_path, gt)
+            iou_block, cover_block = _mask_metrics(mask_block_path, gt)
         rows.append({"type": t["type"], "name": t["image"].name,
                      "final": final, "deep": deep, "trad": trad,
-                     "iou": iou, "gt_cover": cover})
+                     "iou": iou, "gt_cover": cover,
+                     "iou_block": iou_block, "gt_cover_block": cover_block})
         if i % 20 == 0:
             print(f"  {i}/{len(tasks)}  {time.time() - t0:.0f}s", flush=True)
 
     print("-" * 84)
     print(f"{'类别':<16}{'n':>3}{'均分':>8}{'>=45':>7}{'>=45 比例':>11}"
-          f"{'IoU':>8}{'GT覆盖':>9}{'块级命中':>9}")
+          f"{'IoU':>8}{'GT覆盖':>9}{'命中':>6}{'IoU块':>8}{'覆盖块':>8}")
     per_type: dict[str, dict] = {}
     for t in TYPES:
         sub = [r for r in rows if r["type"] == t]
@@ -139,18 +178,23 @@ def main() -> int:
         ious = [r["iou"] for r in sub if r["iou"] is not None]
         covs = [r["gt_cover"] for r in sub if r["gt_cover"] is not None]
         hits = sum(1 for c in covs if c > 0)
+        ious_b = [r["iou_block"] for r in sub if r["iou_block"] is not None]
+        covs_b = [r["gt_cover_block"] for r in sub if r["gt_cover_block"] is not None]
         per_type[t] = {
             "n": len(sub), "mean_final": round(float(np.mean(vals)), 1),
             "detected": det,
             "detected_ratio": round(det / len(sub), 3),
             "iou_mean": round(float(np.mean(ious)), 4) if ious else None,
             "gt_cover_mean": round(float(np.mean(covs)), 3) if covs else None,
-            "block_hits": hits,
+            "region_hits": hits,
+            "iou_block_mean": round(float(np.mean(ious_b)), 4) if ious_b else None,
+            "gt_cover_block_mean": round(float(np.mean(covs_b)), 3) if covs_b else None,
         }
         v = per_type[t]
         print(f"{t:<16}{v['n']:>3}{v['mean_final']:>8.1f}{v['detected']:>7}"
               f"{v['detected_ratio'] * 100:>10.0f}%{v['iou_mean'] or 0:>8.3f}"
-              f"{v['gt_cover_mean'] or 0:>9.3f}{v['block_hits']:>7}/{v['n']}")
+              f"{v['gt_cover_mean'] or 0:>9.3f}{v['region_hits']:>4}/{v['n']}"
+              f"{v['iou_block_mean'] or 0:>8.3f}{v['gt_cover_block_mean'] or 0:>8.3f}")
 
     all_vals = [float(r["final"] or 0) for r in rows]
     det_all = sum(1 for v in all_vals if v >= THRESHOLD)
@@ -159,6 +203,7 @@ def main() -> int:
         "dataset": "STFD_120",
         "kernel": "ui_unet",
         "pipeline": "analysis.run_analysis(kernel='ui_unet') → final = 0.7 × deep",
+        "config_snapshot": config_snapshot,
         "n": len(rows),
         "threshold": THRESHOLD,
         "recall_overall": round(det_all / len(rows), 4) if rows else 0,
