@@ -25,7 +25,7 @@
 | # | 问题 | 当前能力 | 状态 |
 |---|---|---|---|
 | 1 | **改没改** | 筛查（UI 截图域分层口径：训练分布内 94% / 跨设备 19% / 真实 App 改图 0/5；拼接域过线 12/25） | ✅ 有能力，**不构成自动定论** |
-| 2 | **改在哪** | 块级定位掩码 + 热力图 | ✅ 有（粒度较粗） |
+| 2 | **改在哪** | **像素级定位掩膜**（`mask_path` = prob_map ≥ 0.5，契约 §12.3.2）+ 热力图；块级并集作对照档 | ✅ 有（像素级；仍不构成区域级定性） |
 | 3 | **怎么改的** | 粗分类（拼接类 / 非拼接类）+ 置信度 | 🟡 规划中（v0 待做） |
 | 4 | **改了什么后果** | 篡改区字段类型 → 争议类型提示 | 🟡 规划中（v0 待做） |
 
@@ -53,7 +53,7 @@
 | provider | 适用域 | 实测状态 |
 |---|---|---|
 | `ui_unet` | **UI 截图**（手机屏幕截图） | 训练分布内 94%（⚠️ **历史数据，缺权重指纹 / 数据清单 / 口径记录，不可复跑**；复跑实测 43.5% 检出 / 3.9% 误报，见 #106）· 跨设备 19% · 真实 App 改图 0/5 |
-| `traditional` | **拼接**（ELA / 噪声 / ghost / 边缘） | 拼接过线 12/25；自然图 0/40 过线 |
+| `traditional` | **拼接**（ELA / 噪声 / ghost / 边缘；权重 0.35 / 0.30 / 0.30 / 0.05） | 拼接过线 12/25；自然图 0/40 过线；**电商 UI 截图存在已知假阳性**（#109：17 张里 8 张超 25，最高 43.5，ELA + ghost 主导） |
 | `doc_unet` | **文档 / 票据**（收据、发票文字替换） | 有条件可用，泛化未完成 |
 | `open_vmunet` | 自然照片 | 由 `daily_image` 封装使用 |
 | `daily_image` | 自然照片（能力包） | 等价于 `auto` 双通道，非新增能力 |
@@ -89,17 +89,17 @@
 | 模块 | 已有实现 | 当前状态 |
 |---|---|---|
 | 域识别 | MobileNetV3-small，4 类（ui / doc / photo / splice） | **可用**：真实截图实测 5/5 判对（95–98%）；跨设备未测 |
-| UI 截图内核 `ui_unet` | 自研轻量 UNet（1.08 M 参数）+ 块级聚合（tail99 + T=0.95 / K=2） | **域内可用**：训练分布内 94%（历史数据，不可复跑）· 跨设备 19% · 真实 App 改图 0/5 |
+| UI 截图内核 `ui_unet` | 自研轻量 UNet（1.08 M 参数）+ 块级聚合出分（tail99 + T=0.95 / K=2）；`mask_path` 输出**像素级掩膜**（prob_map ≥ 0.5，契约 §12.3.2），块级并集经 `meta.mask_block_path` 作对照档 | **域内可用**：训练分布内 94%（历史数据，不可复跑）· 跨设备 19% · 真实 App 改图 0/5 |
 | 自然照片 `daily_image` | `open_vmunet` 深度 + `traditional` 传统 + 融合层 | **有条件可用**：Columbia AUC 0.869（@45 acc 79.6%）；GRIP ≈ 0.5（对本批无区分力） |
 | 文档 / 票据 `doc_unet` | 独立深度内核 | **experimental**：检出 36–61%，无阈值可同时满足「误报 ≤10% + 检出 ≥85%」→ 不得声称可用 |
-| 传统辅证 `traditional` | ELA / 噪声 / JPEG-ghost / 边缘 四线索 | **作为佐证可用**：Columbia AUC 0.800；自然图像存在系统性假阳性（D12，已修 edge 主导问题） |
+| 传统辅证 `traditional` | ELA / 噪声 / JPEG-ghost / 边缘 四线索（权重 0.35 / 0.30 / 0.30 / 0.05） | **作为佐证可用**：Columbia AUC 0.800；自然图像存在系统性假阳性（D12 已修 edge 主导问题）；**电商 UI 截图仍有已知假阳性**（#109：8/17 超 25，最高 43.5，ELA + ghost 主导，源于商品图多轮 JPEG 压缩史） |
 | 融合决策 | `final = 0.7·deep + 0.3·trad` + 冲突覆盖规则 + D13 域门控 | **可用**：Columbia AUC 0.869；参数经 112 组扫描确认无需调整 |
 | 后端 API | Flask（Python 3.12），上传 / 编排 / 案例 / 报告 | **可用** |
 | 工作台（前端） | `app/static/revamp/`，原生 JS + CSS 变量 | **可用**：桌面与手机两视口已验证 |
 | 经典视图（前端） | `app/templates/`，五阶段步骤条 | **可用**，与工作台共用同一批接口与权重 |
 | PDF 鉴定报告 | ReportLab + SHA256 证据链 | **可用**：报告含证据指纹与结论依据 |
 | 存证归档 | SHA256 固定 + 案例目录 | **可用** |
-| 测试 / CI | pytest + GitHub Actions（全量） | **可用**：263 passed；CI 覆盖全部测试文件 |
+| 测试 / CI | pytest + GitHub Actions（全量） | **可用**：CI 282 passed；本地无 node 时 277 passed / 5 skipped（跳过的是前端 JS 语法校验） |
 
 ## 团队
 
@@ -161,9 +161,9 @@ python -m app.app                          # 启动
 |---|---|---|
 | 四问是怎么串起来的 | `app/services/analysis.py` · `app/app.py` | 上传 → 域识别 → 内核选择 → 融合 → 报告 的编排顺序 |
 | 域识别怎么做 | `app/services/domain_guess.py` | 4 类分类器、权重加载、置信度输出 |
-| 深度内核（VM-UNetV2） | `forensics/kernels/provider_vmunet.py` | 推理、热力图生成、掩膜后处理 |
-| UI 截图内核 | `forensics/kernels/provider_ui_unet.py` | 块级切分（4×4、overlap 20%）、tail99 聚合、T/K 连通判定 |
-| 传统辅证 | `forensics/traditional.py` | ELA / 噪声 / ghost / 边缘 四线索与归一化 |
+| 深度内核（VM-UNetV2） | `forensics/kernels/provider_open.py` | 推理、热力图生成、掩膜后处理 |
+| UI 截图内核 | `forensics/kernels/provider_ui_unet.py` | 块级切分（4×4、overlap 20%）、tail99 聚合、T/K 连通判定、像素级掩膜产物（§12.3.2） |
+| 传统辅证 | `forensics/traditional/`（包） | ELA / 噪声 / ghost / 边缘 四线索与归一化 |
 | 融合与判据 | `forensics/fusion.py` · 契约 §6 / §12.3 | 加权、冲突覆盖、分档线、D13 域门控 |
 | 报告与证据链 | `app/services/report*.py` | SHA256 固定、PDF 生成、证据字段 |
 | 评测与复跑 | `scripts/eval_*.py` · `scripts/baseline_compare.py` | 指标定义、清单驱动、四件套口径 |
