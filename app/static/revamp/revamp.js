@@ -137,17 +137,22 @@
       + '<p class="ak-notice__message">' + esc(message) + '</p></div></div>';
   }
 
-  function renderEvidenceImage(deep, trad) {
-    var mask = mediaUrl(deep && deep.mask_path);
-    var heat = mediaUrl(deep && deep.heatmap_path) || mediaUrl(trad && trad.heatmap_path);
+  function renderEvidenceImage(deep, trad, fin) {
+    /* 2026-10-30（#186）：定位与判分同源 —— final 由传统分决定时，证据图取传统通道 */
+    var loc = (fin && fin.localization) || null;
+    var srcName = (loc && loc.source === "traditional") ? "传统线索" : "深度内核";
+    var primary = (loc && loc.source === "traditional") ? (trad || {}) : (deep || {});
+    var mask = mediaUrl(primary.mask_path);
+    var heat = mediaUrl(primary.heatmap_path)
+      || mediaUrl(deep && deep.heatmap_path) || mediaUrl(trad && trad.heatmap_path);
     var out = '';
     if (mask) {
       out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '" alt="掩膜定位图"></div>'
-        + '<figcaption>掩膜（Q2 · 定位证据）</figcaption></figure>';
+        + '<figcaption>' + esc(srcName) + ' 掩膜（Q2 · 定位证据）</figcaption></figure>';
     }
     if (heat) {
       out += '<figure><div class="rv-frame"><img src="' + esc(heat) + '" alt="热力图"></div>'
-        + '<figcaption>热力图（可疑度分布）</figcaption></figure>';
+        + '<figcaption>' + esc(srcName) + ' 热力图（可疑度分布）</figcaption></figure>';
     }
     if (!out) {
       out = '<div class="rv-empty">本次未产出证据图（内核未检出或产物缺失）；如实留空，不编造。</div>';
@@ -292,7 +297,7 @@
     /* —— Q2 定位证据 —— */
     html += '<section class="rv-panel"><div class="rv-panel__head">'
       + '<span class="rv-eyebrow">02 / Evidence</span><h2>定位证据图</h2><p>Q2 · 改在哪？</p></div>'
-      + renderEvidenceImage(deep, trad)
+      + renderEvidenceImage(deep, trad, data.final)
       + '<div class="ak-tag-group" style="margin-top: var(--ak-space-4);">'
       + '<span class="ak-tag ak-tag--neutral">定位粒度：'
       + (deep && deep.meta && deep.meta.grid ? deep.meta.grid + "x" + deep.meta.grid + " 网格块级" : "粗粒度掩膜")

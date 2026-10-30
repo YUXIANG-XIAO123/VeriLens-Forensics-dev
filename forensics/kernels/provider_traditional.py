@@ -4,6 +4,9 @@
 Issue #4 已交付）；本内核无外部权重依赖，作为 Fail Gracefully 的兜底内核。
 降级透明：线索失败时透传 run_traditional 的 status / message（契约 §7.2）。
 来源标注：传统引擎无缓存路径，成功时输出 `source="live"`（契约 §13.5）。
+定位产物（2026-10-30，#186）：`heatmap_path` 为综合热力图，`mask_path` 为同一热图
+按 0.5 二值化的掩膜（阈值与 ui_unet 一致）。此前两者指向同一文件，展示层把灰度热图
+当二值掩膜用，语义不对。
 """
 from __future__ import annotations
 
@@ -47,12 +50,20 @@ class TraditionalKernel(KernelAdapter):
             if ok:
                 with open(p, "wb") as f:
                     f.write(buf.tobytes())
+
+            # 2026-10-30（#186）：掩膜与热图分离 —— mask_path 必须是二值图。
+            mp = out_dir / f"{stem}_trad_mask.png"
+            mask_u8 = ((np.clip(trad["heatmap"], 0.0, 1.0) >= 0.5).astype(np.uint8)) * 255
+            ok2, buf2 = cv2.imencode(".png", mask_u8)
+            if ok2:
+                with open(mp, "wb") as f:
+                    f.write(buf2.tobytes())
             return {
                 "provider": self.provider,
                 "status": trad.get("status", "ok"),
                 "message": trad.get("message", "传统取证线索分析完成"),
                 "score": float(trad["score"]),
-                "mask_path": str(p),
+                "mask_path": str(mp),
                 "heatmap_path": str(p),
                 "overlay_path": None,
                 "type_hint": None,
@@ -70,6 +81,9 @@ class TraditionalKernel(KernelAdapter):
                     "excluded_clues": trad.get("excluded_clues"),
                     "weights": trad.get("weights"),
                     "threshold": trad.get("threshold"),
+                    # 2026-10-30（#186）：掩膜语义与阈值显式声明
+                    "mask_semantics": "pixel",
+                    "mask_thresh": 0.5,
                     # 2026-09-18 Owner：补域声明（供结果页展示"适用性说明"）
                     "trained_domain": "splicing",
                     "scope_note": ("适用：拼接类篡改（不同来源图块压缩历史不一致）；"

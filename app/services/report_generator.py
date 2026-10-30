@@ -142,12 +142,22 @@ def _engine_rows(deep: dict, traditional: dict) -> list[list[str]]:
     return rows
 
 
-def _evidence_images(deep: dict, traditional: dict) -> list[dict]:
-    """证据图清单（去重）。顺序：深度热力图 → 深度掩膜 → 传统热力图。"""
+def _evidence_images(deep: dict, traditional: dict, loc: dict | None = None) -> list[dict]:
+    """证据图清单（去重）。
+
+    2026-10-30（#186）：图 1 / 图 2 改为「与 final 同源」的通道 —— 定位与判分不能分家。
+    另一通道的热力图保留为图 3 对照。未给 loc 时退回旧行为（深度优先）。
+    """
+    if (loc or {}).get("source") == "traditional":
+        primary, other = (traditional or {}), (deep or {})
+        p_name, o_name = "传统线索", "深度内核"
+    else:
+        primary, other = (deep or {}), (traditional or {})
+        p_name, o_name = "深度内核", "传统线索"
     candidates = [
-        (deep, "heatmap_path", "图 1　深度内核可疑度热力图（概率图）"),
-        (deep, "mask_path", "图 2　深度内核定位掩膜（阈值 0.5）"),
-        (traditional, "heatmap_path", "图 3　传统线索综合热力图"),
+        (primary, "heatmap_path", f"图 1　{p_name}可疑度热力图"),
+        (primary, "mask_path", f"图 2　{p_name}定位掩膜（阈值 0.5）"),
+        (other, "heatmap_path", f"图 3　{o_name}热力图（对照）"),
     ]
     seen: set[str] = set()
     images = []
@@ -287,7 +297,7 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "type_text": type_text,
         "method_block": method_block,
         "engine_rows": _engine_rows(deep, trad),
-        "evidence_images": _evidence_images(deep, trad),
+        "evidence_images": _evidence_images(deep, trad, (final or {}).get("localization")),
         "notes": notes,
     }
 
