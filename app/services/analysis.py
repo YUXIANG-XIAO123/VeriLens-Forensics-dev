@@ -203,6 +203,31 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
     }
 
 
+def select_localization(final: dict, deep: dict, trad: dict) -> dict:
+    """挑定位产物：与 final 同源（2026-10-30 · #186 诊断）。
+
+    `final` 由传统分决定时（同向性保护触发，或深度通道缺失 / 降级），
+    定位取传统通道的 heatmap / mask；否则取深度通道。
+
+    依据：12 对真实改图上，深度掩膜与改动区 IoU 0.0003（11/12 张恰为 0），
+    传统热图 IoU 0.2109、区内/区外 SNR 4.77。
+    见 docs/深度内核诊断_定位与误报_20261030.md。
+    """
+    final = final or {}
+    src = "deep"
+    if (not deep) or final.get("evidence_conflict") \
+            or final.get("mode") in ("traditional", "traditional_fallback"):
+        src = "traditional"
+    base = (trad if src == "traditional" else deep) or {}
+    return {
+        "source": src,
+        "mask_path": base.get("mask_path"),
+        "heatmap_path": base.get("heatmap_path"),
+        "overlay_path": base.get("overlay_path"),
+        "basis": "定位取与 final 同源的通道",
+    }
+
+
 def run_analysis(image_path: str, kernel: str = "auto",
                  deep_timeout: float = DEEP_TIMEOUT_SEC,
                  guess_domain: str | None = None,
@@ -247,6 +272,9 @@ def run_analysis(image_path: str, kernel: str = "auto",
     #   traditional 模式本就没有深度通道。
     domain_gate = kernel not in ("auto", "traditional")
     final = fuse(deep, trad, domain_gate=domain_gate)
+    # 2026-10-30（#186）：定位与判分同源 —— 报告页 / 结果页 / PDF 统一读这个字段，
+    #   不再各自去猜该用哪个通道的掩膜。
+    final["localization"] = select_localization(final, deep, trad)
     # 2026-09-19 Owner：显式给出「实际执行的内核」，供结果页/报告页展示。
     #   kernel 是【用户选择的模式】（auto 等），kernel_used 是【真正跑了的深度内核】。
     #   二者在 auto 下不同（auto → 默认深度内核），此前页面只能硬编码猜测。
