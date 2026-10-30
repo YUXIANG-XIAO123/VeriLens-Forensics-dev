@@ -32,14 +32,19 @@ def test_index_result_shows_kernel_used_and_scope():
 
 
 def test_report_four_question_blocks():
-    """报告页四连问骨架：Q1 结论 / Q2 定位 / Q3 手法 / Q4 影响，暂缺也保留区块并如实标注。"""
+    """报告页四连问骨架：Q1 结论 / Q2 定位 / Q3 手法 / Q4 证据解读，暂缺也保留区块并如实标注。
+
+    2026-10-30（Issue #188 规格 v1.2）：Q4 由「改了有什么后果」改为「这次结果能不能用」——
+    后果推断依赖检出率与字段识别，当前能力不支持；改为证据解读，仍保留如实回退。
+    """
     src = _read("report.html")
     assert "Q1 · 改没改" in src
     assert "Q2 · 改在哪" in src
     assert "Q3 · 怎么改的" in src
-    assert "Q4 · 改了有什么后果" in src
+    assert "Q4 · 这次结果能不能用" in src
     assert "暂缺" in src                       # 如实标注而非编造
     assert 'id="typeHintBlock"' in src
+    assert 'id="readingBlock"' in src          # Q4 证据解读容器
 
 
 def test_report_multi_kernel_presentation():

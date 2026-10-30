@@ -185,6 +185,44 @@
     return out;
   }
 
+  // Q4 证据解读（2026-10-30 · Issue #188 规格 v1.2）
+  //   主卡：能不能用 / 下一步 / 不能推出什么；技术依据折叠但入口常驻。
+  //   文案全部来自后端 final.reading，前端不做任何推断或改写。
+  function renderReading(rd) {
+    if (!rd || !rd.headline) {
+      return '<div class="rv-empty">暂缺 / 待定：本次未生成证据解读；页面如实标注，不编造内容。</div>';
+    }
+    var label = rd.usability === "usable" ? "可用 · 仅供辅助筛查"
+      : rd.usability === "limited" ? "受限 · 需人工复核" : "不可用";
+    var tone = rd.usability === "usable" ? "ak-tag--advanced"
+      : rd.usability === "unusable" ? "ak-tag--danger" : "ak-tag--neutral";
+    var out = '<div class="rv-verdict__text">'
+      + '<span class="ak-tag ' + tone + '">' + esc(label) + '</span>'
+      + '<p class="rv-verdict__conclusion" style="margin-top: var(--ak-space-3);">'
+      + esc(rd.headline) + '</p>'
+      + '<p class="rv-note"><b>下一步</b> ' + esc(rd.next_step) + '</p></div>';
+    if (rd.limits && rd.limits.length) {
+      out += '<span class="rv-eyebrow rv-sub">不能推出什么</span><div class="ak-notice-stack">';
+      rd.limits.forEach(function (s, i) {
+        out += noteBlock(i === 0 ? "warning" : "", "L" + (i + 1), "限制 " + (i + 1), s);
+      });
+      out += '</div>';
+    }
+    if (rd.basis && rd.basis.length) {
+      out += '<details class="rv-read-basis" style="margin-top: var(--ak-space-4);">'
+        + '<summary>技术依据（本次）</summary><ul class="rv-list">';
+      rd.basis.forEach(function (s, i) {
+        out += '<li><span class="rv-list__no">' + String(i + 1).padStart(2, "0") + '</span><span>'
+          + esc(s) + '</span></li>';
+      });
+      out += '</ul>';
+      var t = rd.tech || {};
+      out += '<p class="rv-hint">全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；'
+        + '此处不展示全局数字，避免与本张图混淆。</p></details>';
+    }
+    return out;
+  }
+
   function renderClueBars(trad) {
     var contrib = trad && trad.meta && trad.meta.clue_contrib;
     if (!contrib) return "";
@@ -313,10 +351,10 @@
       + renderClueBars(trad)
       + '</section>';
 
-    /* —— Q4 影响评估（如实暂缺） —— */
-    html += '<section class="rv-panel rv-panel--muted"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">04 / Impact</span><h2>影响评估</h2><p>Q4 · 改了有什么后果？</p></div>'
-      + '<div class="rv-empty">暂缺：影响评估维度当前无数据（如对下游业务的推断）；页面如实标注，不编造内容。</div>'
+    /* —— Q4 证据解读（2026-10-30 · #188 规格 v1.2） —— */
+    html += '<section class="rv-panel"><div class="rv-panel__head">'
+      + '<span class="rv-eyebrow">04 / Reading</span><h2>证据解读</h2><p>Q4 · 这次结果能不能用？</p></div>'
+      + renderReading(f.reading)
       + '</section>';
 
     /* —— 定位内核明细 —— */
