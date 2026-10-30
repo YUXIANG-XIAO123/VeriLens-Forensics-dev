@@ -201,6 +201,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
           "evidence_conflict": bool,      # 深度与传统结论冲突（§6 同向性检查）
           "mode": "deep" | "traditional_fallback" | "none",
           "source": "live" | "cached" | "fallback" | None,   # 契约 §13
+          "final_channel": "deep" | "fused" | "traditional" | None,  # 最终分取自哪条通道
           "conclusion": str,              # 可直接展示的中文一句话结论
           "type": {"type": str, "confidence": float | None, "sources": [引擎列表]},  # §11.2
           "detail": {...},                # 两路原始输出 + 权重 + 档位口径 + 说明
@@ -220,10 +221,12 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         mode = "deep"
         status = "ok"
         source = _deep_source(k, notes)
+        final_channel = "deep"
         evidence_conflict = k_score < CONFLICT_DEEP_MAX and t_score >= CONFLICT_TRAD_MIN
         override_allowed = (not domain_gate) or (k.get("provider") in CONFLICT_OVERRIDE_KERNELS)
         if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT and override_allowed:
             final = t_score
+            final_channel = "traditional"
             notes.append(
                 f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
                 f">= {CONFLICT_TRAD_MIN:g}，按契约 §6 以传统为准"
@@ -246,6 +249,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
                 )
         else:
             final = round(W_DEEP * k_score + W_TRAD * t_score)
+            final_channel = "fused"
             if evidence_conflict:
                 notes.append(
                     f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
@@ -257,6 +261,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         mode = "traditional_fallback"
         status = "ok"
         source = "fallback"
+        final_channel = "traditional"
         evidence_conflict = False
         final = t_score
         notes.append(
@@ -267,6 +272,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         mode = "deep"
         status = "degraded"
         source = _deep_source(k, notes)
+        final_channel = "deep"
         evidence_conflict = False
         final = k_score
         notes.append(
@@ -277,6 +283,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         mode = "none"
         status = "failed"
         source = None
+        final_channel = None
         evidence_conflict = False
         final = None
         notes.append("深度与传统通道均不可用，无可用结论")
@@ -296,6 +303,13 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         "evidence_conflict": evidence_conflict,
         "mode": mode,
         "source": source,
+        # 最终分实际取自哪条通道（2026-10-30，Q4 证据解读所需）：
+        #   "traditional" = 同向性覆盖生效或传统回退 → final 就是传统分
+        #   "fused"       = 无门控时双通道加权（0.7 深度 + 0.3 传统）
+        #   "deep"        = 门控下由深度主导（含「有冲突但内核不在覆盖白名单」的情形）
+        #   None          = 两路皆不可用
+        # ★ 不能由 evidence_conflict 反推来源：门控下非白名单内核冲突时，final 仍按深度出。
+        "final_channel": final_channel,
         "conclusion": band["conclusion"],
         "type": _type_segment(k, t, notes),
         "detail": {

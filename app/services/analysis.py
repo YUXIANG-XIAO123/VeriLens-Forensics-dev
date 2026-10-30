@@ -209,15 +209,29 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     `final` 由传统分决定时（同向性保护触发，或深度通道缺失 / 降级），
     定位取传统通道的 heatmap / mask；否则取深度通道。
 
+    2026-10-30（Q4 规格复核）：优先读 `final.final_channel`。
+    ★ `evidence_conflict=True` 不能反推来源 —— 域门控下内核不在
+    `CONFLICT_OVERRIDE_KERNELS` 白名单时，final 仍按深度出，冲突只是提示。
+    旧结果无该字段时退回 #186 规则。
+
     依据：12 对真实改图上，深度掩膜与改动区 IoU 0.0003（11/12 张恰为 0），
     传统热图 IoU 0.2109、区内/区外 SNR 4.77。
     见 docs/深度内核诊断_定位与误报_20261030.md。
     """
     final = final or {}
-    src = "deep"
-    if (not deep) or final.get("evidence_conflict") \
-            or final.get("mode") in ("traditional", "traditional_fallback"):
+    ch = final.get("final_channel")
+    if ch == "traditional":
         src = "traditional"
+    elif ch in ("deep", "fused"):
+        # fused（无门控加权）仍按深度为主：深度权重 0.7，且掩膜只有深度有像素级产物
+        src = "deep"
+    elif not deep:
+        src = "traditional"
+    elif final.get("evidence_conflict") or final.get("mode") in ("traditional", "traditional_fallback"):
+        # 旧结果（无 final_channel）退回 #186 规则；新结果走上面的精确判定
+        src = "traditional"
+    else:
+        src = "deep"
     base = (trad if src == "traditional" else deep) or {}
     return {
         "source": src,
