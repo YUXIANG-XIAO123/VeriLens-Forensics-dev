@@ -281,10 +281,10 @@
                     <div id="typeHintBlock"></div>
                 </div>
 
-                <!-- Issue #75：四连问 Q4 —— 改了有什么后果？（暂无数据维度，如实标注、不编造内容） -->
+                <!-- Q4 证据解读（2026-10-30 · Issue #188 规格 v1.2）：能不能用 / 下一步 / 不能推出什么 -->
                 <div class="card">
-                    <div class="evidence-heading"><h2>影响评估 <span class="sub">Q4 · 改了有什么后果？</span></h2><span class="evidence-code">04 / IMPACT</span></div>
-                    <div class="pending-block">暂缺：影响评估维度当前无数据（如对下游业务的推断）；页面如实标注，不编造内容。</div>
+                    <div class="evidence-heading"><h2>证据解读 <span class="sub">Q4 · 这次结果能不能用？</span></h2><span class="evidence-code">04 / READING</span></div>
+                    <div id="readingBlock"></div>
                 </div>
             </div>
 
@@ -619,6 +619,58 @@
             }
         })();
 
+        // 2026-10-30（Issue #188 规格 v1.2）：四连问 Q4 —— 证据解读
+        //   主卡：能不能用 / 下一步 / 不能推出什么；技术依据折叠。
+        //   文案全部来自后端 final.reading，前端不推断、不改写。
+        (function renderReading() {
+            const box = document.getElementById("readingBlock");
+            if (!box) return;
+            box.textContent = "";
+            const rd = f.reading;
+            if (!rd || !rd.headline) {
+                const d = document.createElement("div");
+                d.className = "pending-block";
+                d.textContent = "暂缺 / 待定：本次未生成证据解读；页面如实标注，不编造内容。";
+                box.appendChild(d);
+                return;
+            }
+            const label = rd.usability === "usable" ? "可用 · 仅供辅助筛查"
+                : rd.usability === "unusable" ? "不可用" : "受限 · 需人工复核";
+            const head = document.createElement("div");
+            head.className = "conclusion";
+            head.textContent = label + "｜" + rd.headline;
+            box.appendChild(head);
+
+            const step = document.createElement("div");
+            step.className = "notes";
+            step.style.marginTop = "8px";
+            step.textContent = "下一步：" + rd.next_step;
+            box.appendChild(step);
+
+            (rd.limits || []).forEach((x) => {
+                const li = document.createElement("div");
+                li.className = "notes";
+                li.style.marginTop = "6px";
+                li.textContent = "不能推出：" + x;
+                box.appendChild(li);
+            });
+
+            if (rd.basis && rd.basis.length) {
+                const det = document.createElement("details");
+                det.style.marginTop = "10px";
+                const sum = document.createElement("summary");
+                sum.textContent = "技术依据（本次）";
+                det.appendChild(sum);
+                rd.basis.forEach((x) => {
+                    const p = document.createElement("div");
+                    p.className = "notes";
+                    p.style.marginTop = "6px";
+                    p.textContent = x;
+                    det.appendChild(p);
+                });
+                box.appendChild(det);
+            }
+        })();
         document.getElementById("iName").textContent = img.filename || "—";
         document.getElementById("iCase").textContent = img.case_id || "—";
         document.getElementById("iSha").textContent = img.sha256 || "—";

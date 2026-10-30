@@ -15,6 +15,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from datetime import datetime
 from pathlib import Path
 
+from forensics.evidence_reading import build_reading
 from forensics.fusion import fuse
 from forensics.kernels import get_provider, list_providers
 from forensics.method_note import describe_method
@@ -306,6 +307,10 @@ def run_analysis(image_path: str, kernel: str = "auto",
     #   ⚠️ 必须放在 interp 之后：实验性 / 域不匹配时说明要降级措辞，
     #   否则会出现页面提示「不可直接作为篡改结论」而同屏说明却给出确定性手法的矛盾。
     final["method_note"] = describe_method(deep, trad, final, interpretation=interp)
+    # 2026-10-30（Q4 规格 v1.2）：证据解读 —— 只消费上面已有的字段，不新增计算。
+    #   主卡读 headline / next_step / limits；技术依据读 basis + tech。
+    interp["kernel_used"] = kernel_used
+    final["reading"] = build_reading(final, deep, trad, interp)
     return {"final": final, "traditional": trad, "deep": deep, "kernel": kernel,
             "kernel_used": kernel_used, "interpretation": interp}
 
