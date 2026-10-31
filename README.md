@@ -4,7 +4,7 @@
 
 > **面向不同图像域的篡改证据筛查与鉴定归档系统**
 > （Domain-Aware Multi-Kernel Evidence Screening & Forensics Archiving Platform）
-> 2027"挑战杯"·科技发明制作类参赛项目（开发中 · Gear 1 demo 主线）
+> 图像篡改证据筛查与归档系统（开发中 · Gear 1 demo 主线）
 > 状态：**private 开发中** —— 公开前须过授权口径
 
 ---
@@ -63,7 +63,7 @@
 
 ## 指标引用规则（Issue #166）
 
-凡在文档、Issue、PR、比赛材料、论文中引用**对外指标**，必须同时给出四件套：
+凡在文档、Issue、PR、对外材料、论文中引用**对外指标**，必须同时给出四件套：
 
 ```
 ① 权重指纹：文件 SHA256（前 12 位）+ 来源
@@ -171,7 +171,7 @@ python -m app.app                          # 启动
 ## 项目结构
 
 ```
-├── docs/          ← 设计/契约/竞赛材料/上手指南（一切决策先进 docs）
+├── docs/          ← 设计/契约/对外材料/上手指南（一切决策先进 docs）
 ├── app/           ← Flask 后端：上传/案例/编排/PDF 报告
 ├── forensics/     ← 算法包：kernels(内核适配器) / traditional(传统辅证) / fusion(融合决策)
 ├── scripts/       ← 跑批/评测/案例生成
@@ -183,7 +183,7 @@ python -m app.app                          # 启动
 ## 生命周期与协作
 
 ```
-Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → Review → Merge(dev → main) → 答辩版本
+Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → Review → Merge(dev → main) → 发布版本
 ```
 
 - 分支：`main`（可演示，受保护）← `dev`（集成）← `feature/*`
@@ -206,7 +206,7 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
   - 第 4 问 v0（篡改区字段识别 → 后果提示）
   - 跨来源验证（多 App / 多字体 / 多手法）
   - 各内核能力矩阵 + 独立测试记录
-- 后续：Gear 2（DFST-UNet 复现/微调，条件触发）+ 大挑校赛材料
+- 后续：Gear 2（DFST-UNet 复现/微调，条件触发）+ 演示与对外材料
 
 ## 当前限制
 
