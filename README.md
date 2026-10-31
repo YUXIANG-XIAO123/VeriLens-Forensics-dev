@@ -25,9 +25,9 @@
 | # | 问题 | 当前能力 | 状态 |
 |---|---|---|---|
 | 1 | **改没改** | 筛查（UI 截图域分层口径：训练分布内 94% / 跨设备 19% / 真实 App 改图 0/12（2026-10-28 PS 改价实测，见 #159）；拼接域过线 12/25） | ✅ 有能力，**不构成自动定论** |
-| 2 | **改在哪** | **像素级定位掩膜**（`mask_path` = prob_map ≥ 0.5，契约 §12.3.2）+ 热力图；块级并集作对照档 | ✅ 有（像素级；仍不构成区域级定性） |
-| 3 | **怎么改的** | 粗分类（拼接类 / 非拼接类）+ 置信度 | 🟡 规划中（v0 待做） |
-| 4 | **改了什么后果** | 篡改区字段类型 → 争议类型提示 | 🟡 规划中（v0 待做） |
+| 2 | **改在哪** | **像素级定位掩膜**（`mask_path` = prob_map ≥ 0.5，契约 §12.3.2）+ 热力图；块级并集作对照档。真实改图上深度掩膜未验证有效（#186：与改动区 IoU 0.0003，11/12 张恰为 0），定位已改取传统热图（IoU 0.2109） | ✅ 有（像素级；仍不构成区域级定性） |
+| 3 | **怎么改的** | 手法说明（描述性）：主导线索 / 命中方位（4×4 网格粒度）/ 是否连片 / 压缩历史；类别判别未达成（线上 0.206，五类随机基线 0.200，`OPEN_TYPES` 为空） | 🟡 说明可用；类别判别未达成 |
+| 4 | **改了什么后果** | 证据解读（Q4 v0）：分数 / 通道 / 域 → 能不能用 / 下一步 / 不能推出什么；不推定损失与责任 | ✅ v0 已落地（11 分支） |
 
 > ⚠️ **第 1 问不是"做不成"，是"有筛查能力但不构成自动定论"** —— 结果一律需人工复核。
 > 全部检测结果为**辅助线索**，最终定性由人作出。
@@ -99,7 +99,7 @@
 | 经典视图（前端） | `app/templates/`，五阶段步骤条 | **可用**，与工作台共用同一批接口与权重 |
 | PDF 鉴定报告 | ReportLab + SHA256 证据链 | **可用**：报告含证据指纹与结论依据 |
 | 存证归档 | SHA256 固定 + 案例目录 | **可用** |
-| 测试 / CI | pytest + GitHub Actions（全量） | **可用**：CI 282 passed；本地无 node 时 277 passed / 5 skipped（跳过的是前端 JS 语法校验） |
+| 测试 / CI | pytest + GitHub Actions（全量） | **可用**：pytest 312 条全过；CI 全绿（2026-10-31） |
 
 ## 团队
 
@@ -155,11 +155,48 @@ python -m app.app                          # 启动
 
 环境搭建细节与排错见 `docs/运行与演示指南_20260918.md`；开发流程见 `docs/development-handbook.md`。
 
+## 系统架构
+
+下图按 `main` 当前代码的执行顺序画，只画已实现的组件，规划中的部分不在图上。
+
+```mermaid
+flowchart TD
+    UI[检测页 / 报告页] --> UP[POST /api/upload<br/>SHA256 存证]
+    UI --> GD[POST /api/guess_domain<br/>MobileNetV3-small · 4 类]
+    GD --> CF{域确认}
+    UP --> AN[POST /api/analyze]
+    CF --> AN
+    AN --> OR[run_analysis<br/>app/services/analysis.py]
+    OR --> TR[传统通道 traditional<br/>ELA / 噪声 / ghost / 边缘]
+    OR --> DP[深度通道 · 选定内核<br/>60s 超时]
+    DP -. 超时或异常 .-> DF[status = failed]
+    TR --> FU[fuse<br/>forensics/fusion.py]
+    DP --> FU
+    DF --> FU
+    FU --> LC{final_channel}
+    LC -->|deep / fused| LD[定位取深度掩膜]
+    LC -->|traditional| LT[定位取传统热图]
+    LD --> RD[解释状态 / 手法说明 / 证据解读]
+    LT --> RD
+    RD --> RP[报告页 / PDF<br/>同源证据图 + SHA256]
+```
+
+读代码时容易看反的六处：
+
+1. **域识别是独立接口，不在分析链路里**。前端先调 `/api/guess_domain`，用户在域确认步骤点过之后，才把 `guess_domain` 和 `kernel` 一起提交给 `/api/analyze`。改 `analysis.py` 不会让域识别自动生效，改 `guess_domain.py` 也不会。
+2. **传统通道每次都会跑**。`run_analysis` 先跑传统再跑深度，跑之前先用像素上限（4000×4000）挡一次。深度超时或异常时 `fuse` 走 `traditional_fallback`，`source="fallback"`，页面照样出结论。
+3. **`final` 有三种算法**。`kernel="auto"` 走加权 `round(0.7×深度 + 0.3×传统)`；显式选内核时 `domain_gate=True`，`final = round(0.7×深度)`，传统降为佐证；选 `traditional` 时根本不跑深度，`final` 就是传统分。
+4. **冲突标记不等于改用传统分**。`evidence_conflict` 只在深度 < 15 且传统 ≥ 40 时成立，还要 `TRAD_OVERRIDE_ON_CONFLICT` 开着、内核在 `CONFLICT_OVERRIDE_KERNELS`（当前只有 `ui_unet`）里。门控下其他内核触发冲突时，`final` 仍按深度出，只在结论里挂人工复核提示。
+5. **定位跟判分同源**。`select_localization` 读 `final.final_channel`，`fused` 也归深度（像素级掩膜只有深度通道产出）。报告页与 PDF 都读 `final.localization`，不要按 `evidence_conflict` 反推该用哪张图。
+6. **注册 6 个内核，不等于 6 个能出分**。`teacher_dfstunet` 是 Gear 2 占位空壳；`daily_image` 是把 `open_vmunet + traditional` 包成一个内核的能力包，不新增能力。各内核的实测状态见上面的「内核清单」。
+
+接口字段与约束以 [`docs/architecture/内核接口契约_v1.md`](docs/architecture/内核接口契约_v1.md) 为准。
+
 ## 代码导览
 
 | 想了解 | 代码位置 | 建议阅读重点 |
 |---|---|---|
-| 四问是怎么串起来的 | `app/services/analysis.py` · `app/app.py` | 上传 → 域识别 → 内核选择 → 融合 → 报告 的编排顺序 |
+| 四问是怎么串起来的 | `app/routes/analyze.py` · `app/services/analysis.py` | 请求入口 → 双通道 → 融合 → 定位 → 解读 的编排顺序 |
 | 域识别怎么做 | `app/services/domain_guess.py` | 4 类分类器、权重加载、置信度输出 |
 | 深度内核（VM-UNetV2） | `forensics/kernels/provider_open.py` | 推理、热力图生成、掩膜后处理 |
 | UI 截图内核 | `forensics/kernels/provider_ui_unet.py` | 块级切分（4×4、overlap 20%）、tail99 聚合、T/K 连通判定、像素级掩膜产物（§12.3.2） |
@@ -202,8 +239,8 @@ Idea/Issue → 设计(docs) → 契约(内核接口) → 实现(feature/PR) → 
 - ~~W1-W6：工程骨架 + 传统辅证 + 内核接入 + 融合决策 + Web v1（端到端 demo）~~ **已完成**
 - **近期已完成**：域自动识别（PR #86）· 聚合参数优化 72%→94%（PR #85）· 能力边界实测（PR #100）· 五阶段前端流程（PR #101）
 - **W7-W12**：
-  - 第 3 问 v0（篡改类型粗分类）
-  - 第 4 问 v0（篡改区字段识别 → 后果提示）
+  - 第 3 问 v0（篡改类型粗分类）——已落地为描述性手法说明（`forensics/method_note.py`）；类别判别线上 0.206，未达成
+  - 第 4 问 v0（篡改区字段识别 → 后果提示）——已落地为「证据解读」（`forensics/evidence_reading.py`）
   - 跨来源验证（多 App / 多字体 / 多手法）
   - 各内核能力矩阵 + 独立测试记录
 - 后续：Gear 2（DFST-UNet 复现/微调，条件触发）+ 演示与对外材料
