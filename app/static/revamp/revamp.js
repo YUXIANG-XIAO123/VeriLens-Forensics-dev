@@ -225,8 +225,12 @@
         out += '<li><span class="rv-list__no">' + String(i + 1).padStart(2, "0") + '</span><span>'
           + esc(s) + '</span></li>';
       });
-      out += '</ul>'
-        + '<p class="rv-hint">全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；'
+      out += '</ul>';
+      // Issue #204：tech 摘要串由后端拼好，与报告页、PDF 逐字一致
+      if (rd.tech_text) {
+        out += '<p class="rv-hint">' + esc(rd.tech_text) + '</p>';
+      }
+      out += '<p class="rv-hint">全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；'
         + '此处不展示全局数字，避免与本张图混淆。</p></details>';
     }
     return out + '</div>';
@@ -283,13 +287,15 @@
     var mn = f.method_note;
     var score = (typeof f.score === "number") ? f.score : null;
     var level = f.risk_level || "未知";
+    // Issue #204：mode 是判定路径，final_channel 是最终分实际取自哪条通道；缺失时显式「—」
+    var CHANNEL_TEXT = { deep: "深度通道", fused: "双通道加权", traditional: "传统线索" };
 
     var interpNotices = "";
     if (interp.status === "mismatched") {
-      interpNotices += noteBlock("danger", "域不匹配", "当前内核不适用于该图像域",
+      interpNotices += noteBlock("danger", "域不匹配", "域不匹配：不可直接作为篡改结论",
         interp.message || "模型虽输出了分数，但该分数不构成篡改证据，请更换图像类型后重新检测。");
     } else if (interp.status === "experimental") {
-      interpNotices += noteBlock("warning", "实验性", "本结果属实验性，不可直接作为篡改结论",
+      interpNotices += noteBlock("warning", "实验性", "实验性：不可直接作为篡改结论",
         interp.message || "图像域识别把握不足或内核成熟度不足，建议人工复核。");
     }
     if (f.evidence_conflict) {
@@ -335,6 +341,7 @@
       + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div></div>'
       + '<dl class="rv-kv" style="margin-top: var(--ak-space-5);">'
       + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
+      + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
       + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
       + '<dt>最可疑类型</dt><dd>' + esc(typeText(f.type)) + '</dd>'
       + '<dt>实际执行内核</dt><dd>' + esc(used || "—") + '</dd>'

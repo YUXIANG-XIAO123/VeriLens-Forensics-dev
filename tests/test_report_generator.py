@@ -372,16 +372,17 @@ def test_payload_reads_final_reading(tmp_path):
     analysis = _mock_analysis(tmp_path, **_reading_final())
     payload = rg.build_report_payload(analysis)
     rd = payload["reading"]
-    assert rd["available"] is True
+    assert rd["has_content"] is True
     assert rd["usability"] == "usable"
     assert rd["headline"] and rd["next_step"] and rd["limits"]
 
 
 def test_payload_without_reading_is_not_available(tmp_path):
-    """reading 缺失时不抛异常，标记 available=False（PDF 据此注明）。"""
+    """reading 缺失时不抛异常，标记 has_content=False（PDF 据此注明）。"""
     payload = rg.build_report_payload(_mock_analysis(tmp_path))
     assert payload["reading"] == {
-        "available": False, "usability": "", "headline": "", "next_step": "", "limits": [],
+        "has_content": False, "usability": "", "headline": "", "next_step": "", "limits": [],
+        "basis": [], "tech": {}, "tech_text": "",
     }
 
 
@@ -422,5 +423,104 @@ def test_report_pdf_traditional_channel_wording(tmp_path):
     compact = "".join(_pdf_text(r["data"]["path"]).split())
     assert "采用传统线索" in compact
     assert "模型发现异常" not in compact
+
+
+def test_report_pdf_failed_still_renders_reading(tmp_path):
+    """分支 1（failed）：final.reading.available=False 但仍有 headline，
+    PDF 应按 has_content 渲染「可用性：不可用」，而不是退化成「本次未生成证据解读」。"""
+    analysis = _mock_analysis(tmp_path, **_reading_final(score=None, status="failed"))
+    payload = rg.build_report_payload(analysis)
+    assert analysis["final"]["reading"]["available"] is False
+    assert payload["reading"]["has_content"] is True
+
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "可用性：不可用" in compact
+    assert "本次未取得可用的分析结果" in compact
+    assert "本次未生成证据解读" not in compact
+
+
+def test_payload_reading_limits_non_list_is_ignored(tmp_path):
+    """入参来自 HTTP 请求体：limits 非列表时按空处理，不被逐字符迭代。"""
+    analysis = _mock_analysis(tmp_path, reading={
+        "headline": "测试解读", "usability": "limited", "next_step": "下一步", "limits": "不是列表",
+    })
+    payload = rg.build_report_payload(analysis)
+    assert payload["reading"]["limits"] == []
+
+
+def test_report_pdf_unknown_usability_falls_back_to_limited(tmp_path):
+    """未知 usability 兜底为「受限 · 需人工复核」，与两个结果页保持一致。"""
+    analysis = _mock_analysis(tmp_path, reading={
+        "headline": "测试解读", "usability": "weird", "next_step": "下一步", "limits": ["不能推出"],
+    })
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "可用性：受限·需人工复核" in compact
+
+
+# ------------------------------------------------- #204 报告字段三处对齐
+def _reading_with_basis() -> dict:
+    """带完整 basis / tech 的 final（用 #195 真实分支生成，不经手抄）。"""
+    from forensics.evidence_reading import build_reading
+
+    final = {"score": 62.4, "status": "ok", "mode": "deep", "risk_level": "高",
+             "risk_text": "高风险", "evidence_conflict": False, "source": "live",
+             "final_channel": "traditional"}
+    interp = {"domain_match": "matched", "kernel_maturity": "stable",
+              "guess_domain": "ui", "guess_confidence": 0.977, "kernel_used": "ui_unet"}
+    final["reading"] = build_reading(
+        final,
+        {"score": 12.0, "provider": "ui_unet"},
+        {"score": 62.4, "meta": {"jpeg_history": True}},
+        interp,
+    )
+    return final
+
+
+def test_payload_shows_final_channel(tmp_path):
+    """final_channel 与 mode 并列展示：同向性保护下 mode=deep 但最终分取自传统线索。"""
+    analysis = _mock_analysis(tmp_path, **_reading_with_basis())
+    fields = dict(rg.build_report_payload(analysis)["verdict_fields"])
+    assert fields["判定通道"].startswith("深度融合")
+    assert fields["最终分取自"] == "传统线索"
+
+
+def test_payload_final_channel_missing_is_dash(tmp_path):
+    """旧缓存结果没有 final_channel：显式「—」，不按 mode 推测。"""
+    fields = dict(rg.build_report_payload(_mock_analysis(tmp_path))["verdict_fields"])
+    assert fields["最终分取自"] == "—"
+
+
+def test_payload_reading_includes_basis_and_tech_text(tmp_path):
+    analysis = _mock_analysis(tmp_path, **_reading_with_basis())
+    rd = rg.build_report_payload(analysis)["reading"]
+    assert len(rd["basis"]) == 3
+    assert "域：手机屏幕截图（置信度 97.7%）" in rd["tech_text"]
+    assert "内核：ui_unet（已验证）" in rd["tech_text"]
+    assert "JPEG 量化表：有" in rd["tech_text"]
+
+
+def test_payload_reading_basis_non_list_is_ignored(tmp_path):
+    """basis / tech 非合法类型时按空处理，不抛异常。"""
+    analysis = _mock_analysis(tmp_path, reading={
+        "headline": "x", "usability": "limited", "next_step": "y",
+        "limits": [], "basis": "不是列表", "tech": "不是字典",
+    })
+    rd = rg.build_report_payload(analysis)["reading"]
+    assert rd["basis"] == []
+    assert rd["tech"] == {} and rd["tech_text"] == ""
+
+
+def test_report_pdf_contains_tech_basis(tmp_path):
+    """PDF 的「技术依据（本次）」：basis 逐条 + tech 摘要，与两页面同源。"""
+    analysis = _mock_analysis(tmp_path, **_reading_with_basis())
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "技术依据（本次）" in compact
+    assert "融合分62.4" in compact
+    assert "域：手机屏幕截图（置信度97.7%）" in compact
+    assert "内核：ui_unet（已验证）" in compact
+    assert "JPEG量化表：有" in compact
 
 

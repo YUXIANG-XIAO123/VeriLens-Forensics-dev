@@ -518,6 +518,8 @@
             <div class="row"><span class="label">SHA256：</span><span class="value" id="rSha256">-</span></div>
             <div class="row"><span class="label">大小：</span><span class="value" id="rSize">-</span></div>
             <div class="row"><span class="label">通道/来源：</span><span class="value" id="rMode">-</span></div>
+            <!-- Issue #204：mode 与 final_channel 语义不同，缺失时显式「—」 -->
+            <div class="row"><span class="label">最终分取自：</span><span class="value" id="rFinalChannel">-</span></div>
             <div class="row"><span class="label">实际执行：</span><span class="value" id="rKernelUsed">-</span></div>
             <!-- Issue #75/#84：实际执行内核的适用域声明（scope_note 来自 /api/kernels） -->
             <div class="scope-line" id="rScopeNote"></div>
@@ -717,6 +719,8 @@
         }
 
         const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道" };
+        // Issue #204：mode 是判定路径，final_channel 是最终分实际取自哪条通道
+        const CHANNEL_TEXT = { deep: "深度通道", fused: "双通道加权", traditional: "传统线索" };
         const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
 
         let currentReportUrl = null;   // 检测完成后的报告页地址
@@ -1029,8 +1033,8 @@
             if (ip && ip.status && ip.status !== "normal") {
                 const el = document.createElement("div");
                 const title = ip.status === "mismatched"
-                    ? "当前内核不适用于该图像域"
-                    : "实验性结果，需人工复核";
+                    ? "域不匹配：不可直接作为篡改结论"
+                    : "实验性：不可直接作为篡改结论";
                 const tEl = document.createElement("span");
                 tEl.className = "t";
                 tEl.textContent = title;
@@ -1059,6 +1063,8 @@
             document.getElementById("rSize").textContent = formatSize(img.size);
             document.getElementById("rMode").textContent =
                 `${MODE_TEXT[f.mode] || f.mode || "—"} / ${SRC_TEXT[f.source] || f.source || "—"}`;
+            document.getElementById("rFinalChannel").textContent =
+                CHANNEL_TEXT[f.final_channel] || "—";
             // 2026-09-19 Owner：显示【实际执行的内核】（后端 data.kernel_used），
             //   不再让用户猜「我选了 auto，到底跑了什么」。
             // Issue #75/#84：label / scope_note 取自 /api/kernels（KERNEL_INDEX），
