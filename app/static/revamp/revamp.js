@@ -193,7 +193,7 @@
       return '<div class="rv-empty">暂缺 / 待定：本次未生成证据解读；页面如实标注，不编造内容。</div>';
     }
     var label = rd.usability === "usable" ? "可用 · 仅供辅助筛查"
-      : rd.usability === "limited" ? "受限 · 需人工复核" : "不可用";
+      : rd.usability === "unusable" ? "不可用" : "受限 · 需人工复核";
     var tone = rd.usability === "usable" ? "ak-tag--advanced"
       : rd.usability === "unusable" ? "ak-tag--danger" : "ak-tag--neutral";
     var out = '<div class="rv-verdict__text">'

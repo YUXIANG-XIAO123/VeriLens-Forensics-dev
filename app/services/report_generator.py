@@ -47,12 +47,14 @@ _MODE_TEXT = {"deep": "深度融合（深度主证 + 传统佐证）", "traditio
 _SOURCE_TEXT = {"live": "live（本次实跑）", "cached": "cached（命中缓存）", "fallback": "fallback（传统回退）", "None": "—"}
 _STATUS_TEXT = {"ok": "正常", "degraded": "降级", "failed": "失败"}
 
-# Q4 证据解读的可用性标签（Issue #198）。沿用结果页的措辞，保证页面与报告同源同文。
+# Q4 证据解读的可用性标签（Issue #198）。与结果页 report.html / revamp.js 人工同步；
+#   未知值的兜底统一为「受限 · 需人工复核」—— 不把无法判定的结果说成可用。
 _USABILITY_TEXT = {
     "usable": "可用 · 仅供辅助筛查",
     "limited": "受限 · 需人工复核",
     "unusable": "不可用",
 }
+_USABILITY_FALLBACK = "受限 · 需人工复核"
 
 
 def _fmt_size(num) -> str:
@@ -188,14 +190,16 @@ def build_report_payload(analysis: dict, image: dict | None = None,
           "verdict_fields": [[字段, 值], ...],     # 分数 / 风险等级 / 结论 / 冲突 / 通道 / 来源
           "type_text": str,                        # 整图最可疑类型（§11.2 整图级措辞）
           "method_block": {...},                   # 篡改手法说明（描述性）
-          "reading": {"available","usability","headline","next_step","limits"},
+          "reading": {"has_content","usability","headline","next_step","limits"},
           "engine_rows": [[...], ...],             # 内核明细表
           "evidence_images": [{"path","caption"}],
           "notes": [str, ...],                     # 口径说明 / 降级透明 / 免责
         }
 
-    `reading` 只读 `final.reading`（#195 产出，本模块不重算、不改文案，Issue #198）；
-    该字段缺失或没有 headline 时 `available=False`，PDF 会注明「本次未生成证据解读」。
+    `reading` 只读 `final.reading`（#195 产出，本模块不重算、不改文案，Issue #198）。
+    `has_content` 的语义是「有没有可渲染的解读文本」，取 `headline` 是否非空；
+    它**不等于** `final.reading.available`（后者表示「结果能不能用」，失败分支为 False 但仍有 headline）。
+    该字段缺失或没有 headline 时 `has_content=False`，PDF 会注明「本次未生成证据解读」。
 
     `report_id` 的后缀语义见模块 docstring：有 `image.sha256` 时取前 8 位（图指纹前缀），
     缺 `image` 时用无图标记 `noimg`（显式降级），并在 `notes` 首条追加降级说明（Issue #135）。
@@ -279,12 +283,15 @@ def build_report_payload(analysis: dict, image: dict | None = None,
     # 2026-11-02（Q4 · Issue #198）：证据解读 —— 只读取 final.reading（#195 产出），
     #   不重算分支、不改写文案；PDF 与结果页因此出自同一份数据。
     _rd = final.get("reading") if isinstance(final.get("reading"), dict) else {}
+    _limits = _rd.get("limits")
     reading_block = {
-        "available": bool(_rd.get("headline")),
+        # 有 headline 才可渲染；与 final.reading.available（结果是否可用）语义不同，勿混用
+        "has_content": bool(_rd.get("headline")),
         "usability": _txt(_rd.get("usability"), ""),
         "headline": _txt(_rd.get("headline"), ""),
         "next_step": _txt(_rd.get("next_step"), ""),
-        "limits": [str(s) for s in (_rd.get("limits") or [])],
+        # 入参可能来自 HTTP 请求体：非列表一律按空处理，避免字符串被逐字符迭代
+        "limits": [str(s) for s in _limits] if isinstance(_limits, (list, tuple)) else [],
     }
 
     notes = []
@@ -386,8 +393,8 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
     #   缺失时如实注明，不产出「看起来像成功」的空节。
     story.append(Paragraph("三、证据解读", styles["h1"]))
     _rd = payload.get("reading") or {}
-    if _rd.get("available"):
-        usable = _USABILITY_TEXT.get(_rd.get("usability"), "—")
+    if _rd.get("has_content"):
+        usable = _USABILITY_TEXT.get(_rd.get("usability"), _USABILITY_FALLBACK)
         story += [
             Paragraph(escape(f"可用性：{usable}"), styles["cell_label"]),
             Paragraph(escape(_rd.get("headline", "")), styles["body"]),
