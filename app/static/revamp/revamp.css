@@ -23,7 +23,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.rv-wrap { width: min(1440px, 100%); margin: 0 auto; padding: 0 var(--ak-space-5) var(--ak-space-6); }
+/* 2026-11-02（#200）：补 box-sizing —— 原 width:100% + 左右内边距在 content-box 下
+   会把页面撑宽 2×padding，窄屏产生横向滚动；只修容器，不改任何区块的视觉与文案。 */
+.rv-wrap { width: min(1440px, 100%); margin: 0 auto; padding: 0 var(--ak-space-5) var(--ak-space-6); box-sizing: border-box; }
+/* 2026-11-02（#200）：ak-ui 在 ≤32rem 把 .ak-notice 切成单列，但未收窄子项最小宽度；
+   Q1 的 SHA256 / 风险档提示会撑出视口。这里只补最小宽度收敛，不改颜色、间距与文案，
+   ≥481px 表现完全不变。 */
+@media (max-width: 480px) {
+  .ak-notice { min-width: 0; }
+  .ak-notice__code, .ak-notice__body { min-width: 0; }
+  .ak-notice__title, .ak-notice__message { overflow-wrap: anywhere; }
+}
 .rv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---------------------------------------------------------------- 顶栏 */
@@ -161,6 +171,81 @@ img:not([src]), img[src=""] { display: none; }
 .rv-list li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: var(--ak-space-3); font-size: .8125rem; line-height: 1.65; }
 .rv-list__no { color: var(--ak-signal-info); font-family: var(--ak-font-mono); font-size: .75rem; font-weight: 800; padding-top: .15rem; }
 .rv-sub { margin: var(--ak-space-4) 0 var(--ak-space-2); }
+
+/* ---------------------------------------------------------------- Q4 证据解读卡片（#200）
+   三档：可用（✓）/ 受限（◐）/ 不可用（✕）。
+   区分不只靠颜色：图标 + 文字 + 边框样式（实线 / 虚线）三重线索，灰度打印也可分辨。
+   层级：headline 最大 → next_step 次之 → limits 弱化但可读；技术依据默认收起、入口常驻。 */
+.rv-read {
+  --read-accent: var(--ak-signal-info);
+  display: grid; gap: var(--ak-space-3); min-width: 0;
+  padding: var(--ak-space-4);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
+  border-left: var(--ak-line-strong) solid var(--read-accent);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 72%, transparent);
+}
+.rv-read--usable { --read-accent: var(--ak-signal-success); }
+.rv-read--limited { --read-accent: var(--ak-signal-action); }
+.rv-read--unusable { --read-accent: var(--ak-signal-danger); }
+
+.rv-read__head { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); min-width: 0; }
+.rv-read__status {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ak-space-2);
+  max-width: 100%; padding: var(--ak-space-2) var(--ak-space-3);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--read-accent) 55%, transparent);
+  border-left: var(--ak-line-strong) solid var(--read-accent);
+  color: var(--read-accent); background: color-mix(in srgb, var(--read-accent) 10%, transparent);
+  font-family: var(--ak-font-mono); font-size: .75rem; font-weight: 800; letter-spacing: .04em;
+}
+/* 非颜色线索：受限 = 虚线左边框；不可用 = 整圈虚线框 */
+.rv-read--limited .rv-read__status { border-left-style: dashed; }
+.rv-read--unusable .rv-read__status { border-style: dashed; border-left-width: var(--ak-line-strong); }
+.rv-read__icon { font-size: .875rem; line-height: 1; }
+.rv-read__status-hint { color: var(--ak-text-secondary); font-weight: 400; letter-spacing: 0; }
+
+.rv-read__headline {
+  margin: 0; min-width: 0;
+  font-family: var(--ak-font-serif); font-size: 1.375rem; font-weight: 900; line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rv-read__next {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ak-space-1) var(--ak-space-3);
+  margin: 0; min-width: 0; padding-left: var(--ak-space-3);
+  border-left: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 32%, transparent);
+  font-size: .9375rem; line-height: 1.7; overflow-wrap: anywhere;
+}
+.rv-read__next > span:last-child { flex: 1 1 12rem; min-width: 0; }
+.rv-read__label {
+  color: var(--ak-text-secondary); font-family: var(--ak-font-mono);
+  font-size: .6875rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+}
+.rv-read__limits {
+  display: grid; gap: var(--ak-space-2); min-width: 0;
+  color: var(--ak-text-secondary); font-size: .875rem; line-height: 1.7;
+}
+.rv-read__limits ul { display: grid; gap: var(--ak-space-2); margin: 0; padding-left: 1.1rem; }
+.rv-read__limits li { overflow-wrap: anywhere; }
+
+.rv-read__basis {
+  min-width: 0; margin-top: var(--ak-space-2); padding-top: var(--ak-space-3);
+  border-top: var(--ak-line-hairline) dashed color-mix(in srgb, var(--ak-text-primary) 22%, transparent);
+}
+.rv-read__basis > summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--ak-space-2); min-height: 44px; cursor: pointer;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono); font-size: .75rem; font-weight: 800; letter-spacing: .06em;
+}
+.rv-read__basis > summary:hover { color: var(--ak-text-primary); }
+.rv-read__basis-hint::after { content: "展开"; color: var(--ak-signal-info); }
+.rv-read__basis[open] .rv-read__basis-hint::after { content: "收起"; }
+.rv-read__basis .rv-list { margin-top: var(--ak-space-3); }
+
+@media (max-width: 480px) {
+  .rv-read { padding: var(--ak-space-3); }
+  .rv-read__headline { font-size: 1.125rem; }
+  .rv-read__next { font-size: .875rem; }
+}
 
 /* ---------------------------------------------------------------- 图幅 */
 .rv-frame { padding: var(--ak-space-3); background: color-mix(in srgb, var(--ak-surface-inverse) 82%, transparent); border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
