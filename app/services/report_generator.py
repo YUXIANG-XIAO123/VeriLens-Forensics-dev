@@ -56,6 +56,23 @@ _USABILITY_TEXT = {
 }
 _USABILITY_FALLBACK = "受限 · 需人工复核"
 
+# 最终分取自哪个通道（Issue #204）。与 result 页 / 报告页使用同一套中文措辞；
+#   final_channel 缺失（旧缓存结果）时一律显示「—」，不按 mode 推测。
+_FINAL_CHANNEL_TEXT = {
+    "deep": "深度通道",
+    "fused": "双通道加权",
+    "traditional": "传统线索",
+}
+_CHANNEL_UNKNOWN = "—"
+
+# 域代码 → 中文（与 forensics/evidence_reading.py::_DOMAIN_TEXT 一致）
+_DOMAIN_TEXT = {
+    "ui": "手机屏幕截图",
+    "doc": "拍摄的文档 / 票据",
+    "photo": "自然拍摄照片",
+    "splice": "疑似拼接图像",
+}
+
 
 def _fmt_size(num) -> str:
     try:
@@ -71,6 +88,28 @@ def _fmt_size(num) -> str:
 
 def _txt(value, default: str = "—") -> str:
     return default if value is None or value == "" else str(value)
+
+
+def _tech_summary(tech: dict) -> str:
+    """技术依据的关键数字摘要（Issue #204）。
+
+    只放 `basis` 三句没覆盖的增量信息（域 / 内核 / JPEG 量化表）；
+    结果页、报告页、PDF 展示同一串，避免三处各自拼装导致措辞漂移。
+    """
+    parts = []
+    domain = _DOMAIN_TEXT.get(str(tech.get("domain")), tech.get("domain"))
+    if domain:
+        conf = tech.get("domain_conf")
+        conf_text = f"（置信度 {float(conf) * 100:.1f}%）" if isinstance(conf, (int, float)) else ""
+        parts.append(f"域：{domain}{conf_text}")
+    kernel = tech.get("kernel")
+    if kernel:
+        maturity = "已验证" if tech.get("kernel_maturity") == "stable" else "实验性"
+        parts.append(f"内核：{kernel}（{maturity}）")
+    jpeg = tech.get("jpeg_quant_table")
+    if isinstance(jpeg, bool):
+        parts.append(f"JPEG 量化表：{'有' if jpeg else '无'}")
+    return "｜".join(parts)
 
 
 def _resolve_uploaded_at(image: dict) -> str:
@@ -190,7 +229,8 @@ def build_report_payload(analysis: dict, image: dict | None = None,
           "verdict_fields": [[字段, 值], ...],     # 分数 / 风险等级 / 结论 / 冲突 / 通道 / 来源
           "type_text": str,                        # 整图最可疑类型（§11.2 整图级措辞）
           "method_block": {...},                   # 篡改手法说明（描述性）
-          "reading": {"has_content","usability","headline","next_step","limits"},
+          "reading": {"has_content","usability","headline","next_step","limits",
+                      "basis","tech","tech_text"},
           "engine_rows": [[...], ...],             # 内核明细表
           "evidence_images": [{"path","caption"}],
           "notes": [str, ...],                     # 口径说明 / 降级透明 / 免责
@@ -233,6 +273,9 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         ["检测结论", _txt(final.get("conclusion"), "无可用结论")],
         ["证据冲突", "是（深度未见异常但传统线索强烈，需人工复核）" if final.get("evidence_conflict") else "否"],
         ["判定通道", _MODE_TEXT.get(str(final.get("mode")), _txt(final.get("mode")))],
+        # Issue #204：mode 是「走的哪条判定路径」，final_channel 是「最终分实际取自谁」；
+        #   同向性保护触发时 mode="deep" 而 final_channel="traditional"，两者必须并列且可区分。
+        ["最终分取自", _FINAL_CHANNEL_TEXT.get(str(final.get("final_channel")), _CHANNEL_UNKNOWN)],
         ["结果来源", _SOURCE_TEXT.get(str(final.get("source")), _txt(final.get("source")))],
     ]
 
@@ -284,6 +327,9 @@ def build_report_payload(analysis: dict, image: dict | None = None,
     #   不重算分支、不改写文案；PDF 与结果页因此出自同一份数据。
     _rd = final.get("reading") if isinstance(final.get("reading"), dict) else {}
     _limits = _rd.get("limits")
+    _basis = _rd.get("basis")
+    # Issue #204：技术依据与两页面同源 —— basis 逐条 + tech 摘要串（后端拼好，前端/PDF 直接展示）
+    _tech = _rd.get("tech") if isinstance(_rd.get("tech"), dict) else {}
     reading_block = {
         # 有 headline 才可渲染；与 final.reading.available（结果是否可用）语义不同，勿混用
         "has_content": bool(_rd.get("headline")),
@@ -292,6 +338,9 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "next_step": _txt(_rd.get("next_step"), ""),
         # 入参可能来自 HTTP 请求体：非列表一律按空处理，避免字符串被逐字符迭代
         "limits": [str(s) for s in _limits] if isinstance(_limits, (list, tuple)) else [],
+        "basis": [str(s) for s in _basis] if isinstance(_basis, (list, tuple)) else [],
+        "tech": _tech,
+        "tech_text": _tech_summary(_tech),
     }
 
     notes = []
@@ -404,6 +453,12 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         if _rd.get("limits"):
             story.append(Paragraph("不能推出", styles["cell_label"]))
             story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _rd["limits"]]
+        # Issue #204：技术依据与两页面同源 —— basis 逐条，tech 用后端拼好的摘要串
+        if _rd.get("basis"):
+            story.append(Paragraph("技术依据（本次）", styles["cell_label"]))
+            story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _rd["basis"]]
+            if _rd.get("tech_text"):
+                story.append(Paragraph(escape(_rd["tech_text"]), styles["note"]))
     else:
         story.append(Paragraph("本次未生成证据解读。", styles["note"]))
 
