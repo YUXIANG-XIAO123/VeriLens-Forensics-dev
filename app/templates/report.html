@@ -301,6 +301,7 @@
                     <div class="conclusion" id="conclusion">—</div>
                     <div class="conflict hidden" id="conflictBox"></div>
                     <div class="row"><span class="k">判定通道</span><span class="v" id="mode">—</span></div>
+                    <div class="row"><span class="k">最终分取自</span><span class="v" id="finalChannel">—</span></div>
                     <div class="row"><span class="k">结果来源</span><span class="v" id="source">—</span></div>
                     <div class="row"><span class="k">最可疑类型</span><span class="v" id="typeText">—</span></div>
                 </div>
@@ -352,6 +353,8 @@
     }
 
     const MODE_TEXT = { deep: "深度融合（深度主证 + 传统佐证）", traditional_fallback: "传统回退通道", none: "无可用通道" };
+    // Issue #204：mode 是判定路径，final_channel 是最终分实际取自哪条通道（同向性保护下二者会不同）
+    const CHANNEL_TEXT = { deep: "深度通道", fused: "双通道加权", traditional: "传统线索" };
     const SRC_TEXT = { live: "live（本次实跑）", cached: "cached（命中缓存）", fallback: "fallback（传统回退）" };
     const STATUS_TEXT = { ok: "正常", degraded: "降级", failed: "失败" };
 
@@ -524,6 +527,7 @@
         }
 
         document.getElementById("mode").textContent = MODE_TEXT[f.mode] || f.mode || "—";
+        document.getElementById("finalChannel").textContent = CHANNEL_TEXT[f.final_channel] || "—";
         document.getElementById("source").textContent = SRC_TEXT[f.source] || f.source || "—";
         const t = f.type || {};
         const TYPE_CN_ROW = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
@@ -547,7 +551,7 @@
             box.innerHTML = "";
             const t = document.createElement("div");
             t.className = "t";
-            t.textContent = danger ? "当前内核不适用于该图像域" : "实验性结果，需人工复核";
+            t.textContent = danger ? "域不匹配：不可直接作为篡改结论" : "实验性：不可直接作为篡改结论";
             const m = document.createElement("div");
             m.textContent = ip.message || "";
             const n = document.createElement("div");
@@ -668,6 +672,14 @@
                     p.textContent = x;
                     det.appendChild(p);
                 });
+                // Issue #204：tech 摘要串由后端拼好，与结果页、PDF 逐字一致
+                if (rd.tech_text) {
+                    const tt = document.createElement("div");
+                    tt.className = "notes";
+                    tt.style.marginTop = "6px";
+                    tt.textContent = rd.tech_text;
+                    det.appendChild(tt);
+                }
                 box.appendChild(det);
             }
         })();
