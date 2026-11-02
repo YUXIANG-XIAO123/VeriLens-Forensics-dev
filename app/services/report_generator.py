@@ -47,6 +47,13 @@ _MODE_TEXT = {"deep": "深度融合（深度主证 + 传统佐证）", "traditio
 _SOURCE_TEXT = {"live": "live（本次实跑）", "cached": "cached（命中缓存）", "fallback": "fallback（传统回退）", "None": "—"}
 _STATUS_TEXT = {"ok": "正常", "degraded": "降级", "failed": "失败"}
 
+# Q4 证据解读的可用性标签（Issue #198）。沿用结果页的措辞，保证页面与报告同源同文。
+_USABILITY_TEXT = {
+    "usable": "可用 · 仅供辅助筛查",
+    "limited": "受限 · 需人工复核",
+    "unusable": "不可用",
+}
+
 
 def _fmt_size(num) -> str:
     try:
@@ -180,10 +187,15 @@ def build_report_payload(analysis: dict, image: dict | None = None,
           "image_fields": [[字段, 值], ...],       # 文件名 / SHA256 / 大小 / 案例 / 存证时间
           "verdict_fields": [[字段, 值], ...],     # 分数 / 风险等级 / 结论 / 冲突 / 通道 / 来源
           "type_text": str,                        # 整图最可疑类型（§11.2 整图级措辞）
+          "method_block": {...},                   # 篡改手法说明（描述性）
+          "reading": {"available","usability","headline","next_step","limits"},
           "engine_rows": [[...], ...],             # 内核明细表
           "evidence_images": [{"path","caption"}],
           "notes": [str, ...],                     # 口径说明 / 降级透明 / 免责
         }
+
+    `reading` 只读 `final.reading`（#195 产出，本模块不重算、不改文案，Issue #198）；
+    该字段缺失或没有 headline 时 `available=False`，PDF 会注明「本次未生成证据解读」。
 
     `report_id` 的后缀语义见模块 docstring：有 `image.sha256` 时取前 8 位（图指纹前缀），
     缺 `image` 时用无图标记 `noimg`（显式降级），并在 `notes` 首条追加降级说明（Issue #135）。
@@ -264,6 +276,17 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "caveat": _txt(_mn.get("caveat"), ""),
     }
 
+    # 2026-11-02（Q4 · Issue #198）：证据解读 —— 只读取 final.reading（#195 产出），
+    #   不重算分支、不改写文案；PDF 与结果页因此出自同一份数据。
+    _rd = final.get("reading") if isinstance(final.get("reading"), dict) else {}
+    reading_block = {
+        "available": bool(_rd.get("headline")),
+        "usability": _txt(_rd.get("usability"), ""),
+        "headline": _txt(_rd.get("headline"), ""),
+        "next_step": _txt(_rd.get("next_step"), ""),
+        "limits": [str(s) for s in (_rd.get("limits") or [])],
+    }
+
     notes = []
     if not has_fingerprint:
         # 显式降级（Issue #135）：让「报告缺图指纹/证据图」这件事在正文里可见，不靠调用方猜编号含义
@@ -296,6 +319,7 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "verdict_fields": verdict_fields,
         "type_text": type_text,
         "method_block": method_block,
+        "reading": reading_block,
         "engine_rows": _engine_rows(deep, trad),
         "evidence_images": _evidence_images(deep, trad, (final or {}).get("localization")),
         "notes": notes,
@@ -357,14 +381,33 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         if flow is not None:
             story.append(flow)
 
+    # 2026-11-02（Q4 · Issue #198）：证据解读 —— 三段式（能不能用 / 下一步 / 不能推出什么）。
+    #   文案全部来自 final.reading（#195），此处只做排版，不改写、不推断；
+    #   缺失时如实注明，不产出「看起来像成功」的空节。
+    story.append(Paragraph("三、证据解读", styles["h1"]))
+    _rd = payload.get("reading") or {}
+    if _rd.get("available"):
+        usable = _USABILITY_TEXT.get(_rd.get("usability"), "—")
+        story += [
+            Paragraph(escape(f"可用性：{usable}"), styles["cell_label"]),
+            Paragraph(escape(_rd.get("headline", "")), styles["body"]),
+            Paragraph("下一步", styles["cell_label"]),
+            Paragraph(escape(_rd.get("next_step", "")), styles["body"]),
+        ]
+        if _rd.get("limits"):
+            story.append(Paragraph("不能推出", styles["cell_label"]))
+            story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _rd["limits"]]
+    else:
+        story.append(Paragraph("本次未生成证据解读。", styles["note"]))
+
     story += [
-        Paragraph("三、定位内核明细", styles["h1"]),
+        Paragraph("四、定位内核明细", styles["h1"]),
         layout.grid_table(["定位内核", "状态", "可疑度分数", "结果来源"],
                           payload["engine_rows"], styles,
                           col_widths=[content_width * 0.40, content_width * 0.15,
                                       content_width * 0.20, content_width * 0.25]),
         Spacer(1, 10),
-        Paragraph("四、口径与声明", styles["h1"]),
+        Paragraph("五、口径与声明", styles["h1"]),
     ]
     story += [Paragraph(f"· {n}", styles["note"]) for n in payload["notes"]]
 
