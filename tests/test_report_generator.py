@@ -354,3 +354,73 @@ def test_api_generate_without_image_marks_degraded(client):
     assert r.status_code == 201
     assert r.get_json()["data"]["report_id"].endswith("-noimg")
 
+
+# ------------------------------------------------- #198 Q4 证据解读接入 PDF
+def _reading_final(score=85, **extra) -> dict:
+    """用 #195 的真实分支生成 reading，避免测试里手抄文案造成漂移。"""
+    from forensics.evidence_reading import build_reading
+
+    final = {"score": score, "status": "ok", "mode": "deep", "risk_level": "严重",
+             "risk_text": "严重风险", "evidence_conflict": False, "source": "live"}
+    final.update(extra)
+    final["reading"] = build_reading(final)
+    return final
+
+
+def test_payload_reads_final_reading(tmp_path):
+    """build_report_payload 取 final.reading，字段原样透传（不重算、不改写）。"""
+    analysis = _mock_analysis(tmp_path, **_reading_final())
+    payload = rg.build_report_payload(analysis)
+    rd = payload["reading"]
+    assert rd["available"] is True
+    assert rd["usability"] == "usable"
+    assert rd["headline"] and rd["next_step"] and rd["limits"]
+
+
+def test_payload_without_reading_is_not_available(tmp_path):
+    """reading 缺失时不抛异常，标记 available=False（PDF 据此注明）。"""
+    payload = rg.build_report_payload(_mock_analysis(tmp_path))
+    assert payload["reading"] == {
+        "available": False, "usability": "", "headline": "", "next_step": "", "limits": [],
+    }
+
+
+def test_report_pdf_contains_reading_sections(tmp_path):
+    """PDF 里能看到「证据解读」三段：可用性+headline / 下一步 / 不能推出。"""
+    analysis = _mock_analysis(tmp_path, **_reading_final(score=85))
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "三、证据解读" in compact
+    assert "可用性：可用·仅供辅助筛查" in compact
+    assert "达到本系统45分复核判据" in compact
+    assert "下一步" in compact and "不能推出" in compact
+
+
+def test_report_pdf_reading_missing_is_noted(tmp_path):
+    """reading 缺失：PDF 仍能生成，并注明「本次未生成证据解读」。"""
+    r = rg.generate_report(_mock_analysis(tmp_path), out_dir=tmp_path / "reports")
+    assert r["success"] is True
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "本次未生成证据解读" in compact
+
+
+def test_report_pdf_score_45_says_not_reached(tmp_path):
+    """45 分整走「未达判据」分支：不得写成「达到判据」。"""
+    analysis = _mock_analysis(tmp_path, **_reading_final(score=45, risk_level="中",
+                                                         risk_text="中风险"))
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "未达复核判据" in compact
+    assert "达到本系统45分复核判据" not in compact
+
+
+def test_report_pdf_traditional_channel_wording(tmp_path):
+    """final_channel=traditional：文案不得出现「模型发现异常」，且说明最终分取自传统。"""
+    final = _reading_final(score=50, evidence_conflict=True, final_channel="traditional")
+    analysis = _mock_analysis(tmp_path, **final)
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "采用传统线索" in compact
+    assert "模型发现异常" not in compact
+
+
