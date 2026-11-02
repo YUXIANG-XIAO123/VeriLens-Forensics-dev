@@ -372,16 +372,16 @@ def test_payload_reads_final_reading(tmp_path):
     analysis = _mock_analysis(tmp_path, **_reading_final())
     payload = rg.build_report_payload(analysis)
     rd = payload["reading"]
-    assert rd["available"] is True
+    assert rd["has_content"] is True
     assert rd["usability"] == "usable"
     assert rd["headline"] and rd["next_step"] and rd["limits"]
 
 
 def test_payload_without_reading_is_not_available(tmp_path):
-    """reading 缺失时不抛异常，标记 available=False（PDF 据此注明）。"""
+    """reading 缺失时不抛异常，标记 has_content=False（PDF 据此注明）。"""
     payload = rg.build_report_payload(_mock_analysis(tmp_path))
     assert payload["reading"] == {
-        "available": False, "usability": "", "headline": "", "next_step": "", "limits": [],
+        "has_content": False, "usability": "", "headline": "", "next_step": "", "limits": [],
     }
 
 
@@ -422,5 +422,39 @@ def test_report_pdf_traditional_channel_wording(tmp_path):
     compact = "".join(_pdf_text(r["data"]["path"]).split())
     assert "采用传统线索" in compact
     assert "模型发现异常" not in compact
+
+
+def test_report_pdf_failed_still_renders_reading(tmp_path):
+    """分支 1（failed）：final.reading.available=False 但仍有 headline，
+    PDF 应按 has_content 渲染「可用性：不可用」，而不是退化成「本次未生成证据解读」。"""
+    analysis = _mock_analysis(tmp_path, **_reading_final(score=None, status="failed"))
+    payload = rg.build_report_payload(analysis)
+    assert analysis["final"]["reading"]["available"] is False
+    assert payload["reading"]["has_content"] is True
+
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "可用性：不可用" in compact
+    assert "本次未取得可用的分析结果" in compact
+    assert "本次未生成证据解读" not in compact
+
+
+def test_payload_reading_limits_non_list_is_ignored(tmp_path):
+    """入参来自 HTTP 请求体：limits 非列表时按空处理，不被逐字符迭代。"""
+    analysis = _mock_analysis(tmp_path, reading={
+        "headline": "测试解读", "usability": "limited", "next_step": "下一步", "limits": "不是列表",
+    })
+    payload = rg.build_report_payload(analysis)
+    assert payload["reading"]["limits"] == []
+
+
+def test_report_pdf_unknown_usability_falls_back_to_limited(tmp_path):
+    """未知 usability 兜底为「受限 · 需人工复核」，与两个结果页保持一致。"""
+    analysis = _mock_analysis(tmp_path, reading={
+        "headline": "测试解读", "usability": "weird", "next_step": "下一步", "limits": ["不能推出"],
+    })
+    r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
+    compact = "".join(_pdf_text(r["data"]["path"]).split())
+    assert "可用性：受限·需人工复核" in compact
 
 
