@@ -177,6 +177,64 @@
             background: #f2f4f4; border: 1px dashed #9aa5a6; border-radius: 8px;
             padding: 10px 12px; font-size: 12.5px; color: #58737d; line-height: 1.7;
         }
+        /* #200 Q4 证据解读卡片：与工作台结果页同一视觉语言。
+           三档（可用 ✓ / 受限 ◐ / 不可用 ✕）用图标 + 文字 + 边框样式区分，不单靠颜色。 */
+        .read-card {
+            --read-accent: var(--indigo);
+            display: grid; gap: 10px; min-width: 0; padding: 14px 16px;
+            border: 1px solid rgba(23,59,74,.14); border-left: 4px solid var(--read-accent);
+            border-radius: 8px; background: #f6f9f9;
+        }
+        .read-card--usable { --read-accent: var(--success); }
+        .read-card--limited { --read-accent: #b88230; }
+        .read-card--unusable { --read-accent: var(--danger); }
+        .read-status {
+            display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%;
+            padding: 5px 10px;
+            border: 1px solid color-mix(in srgb, var(--read-accent) 55%, transparent);
+            border-left: 3px solid var(--read-accent);
+            color: var(--read-accent); background: color-mix(in srgb, var(--read-accent) 10%, #fff);
+            font: 700 11px/1.4 Consolas, "JetBrains Mono", monospace; letter-spacing: .04em;
+        }
+        /* 非颜色线索：受限 = 虚线左边框；不可用 = 整圈虚线框 */
+        .read-card--limited .read-status { border-left-style: dashed; }
+        .read-card--unusable .read-status { border-style: dashed; border-left-width: 3px; }
+        .read-icon { font-size: 12px; line-height: 1; }
+        .read-status-hint { color: var(--muted); font-weight: 400; letter-spacing: 0; }
+        .read-headline {
+            margin: 0; color: var(--ink);
+            font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+            font-size: 20px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere;
+        }
+        .read-next {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+            margin: 0; min-width: 0; padding-left: 10px; border-left: 2px solid var(--line);
+            color: var(--ink); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere;
+        }
+        .read-next > span:last-child { flex: 1 1 12rem; min-width: 0; }
+        .read-label {
+            color: var(--muted); font: 700 10px/1.4 Consolas, "JetBrains Mono", monospace;
+            letter-spacing: .08em; text-transform: uppercase;
+        }
+        .read-limits { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+        .read-limits ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+        .read-limits li { overflow-wrap: anywhere; }
+        .read-basis { min-width: 0; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--line); }
+        .read-basis > summary {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 8px; min-height: 44px; cursor: pointer;
+            color: var(--muted); font: 700 11px/1.5 Consolas, "JetBrains Mono", monospace; letter-spacing: .06em;
+        }
+        .read-basis > summary:hover { color: var(--ink); }
+        .read-basis-hint::after { content: "展开"; color: var(--indigo); }
+        .read-basis[open] .read-basis-hint::after { content: "收起"; }
+        .read-basis-item { margin-top: 6px; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+        .read-basis-note { margin-top: 8px; font: 11px/1.6 Consolas, "JetBrains Mono", monospace; color: var(--muted); }
+        @media (max-width: 480px) {
+            .read-card { padding: 12px; }
+            .read-headline { font-size: 17px; }
+            .read-next { font-size: 13px; }
+        }
         /* Issue #75/#84：多内核呈现 —— 当前内核 + 适用域声明（scope_note 由 /api/kernels 下发） */
         .scope-box {
             margin-top: 12px; background: #eef0ff; border-left: 3px solid var(--indigo);
@@ -638,37 +696,78 @@
                 box.appendChild(d);
                 return;
             }
-            const label = rd.usability === "usable" ? "可用 · 仅供辅助筛查"
-                : rd.usability === "unusable" ? "不可用" : "受限 · 需人工复核";
+            // #200：三档用「图标 + 文字 + 边框样式」三重区分，不单靠颜色（灰度打印亦可分辨）。
+            const tier = rd.usability === "usable" ? "usable"
+                : rd.usability === "unusable" ? "unusable" : "limited";
+            const meta = {
+                usable: { icon: "✓", label: "可用", hint: "仅供辅助筛查" },
+                limited: { icon: "◐", label: "受限", hint: "需人工复核" },
+                unusable: { icon: "✕", label: "不可用", hint: "不能据此判断" }
+            }[tier];
+
+            const card = document.createElement("div");
+            card.className = "read-card read-card--" + tier;
+
             const head = document.createElement("div");
-            head.className = "conclusion";
-            head.textContent = label + "｜" + rd.headline;
-            box.appendChild(head);
+            const status = document.createElement("span");
+            status.className = "read-status";
+            const icon = document.createElement("span");
+            icon.className = "read-icon";
+            icon.setAttribute("aria-hidden", "true");
+            icon.textContent = meta.icon;
+            const label = document.createElement("span");
+            label.className = "read-status-label";
+            label.textContent = meta.label;
+            const hint = document.createElement("span");
+            hint.className = "read-status-hint";
+            hint.textContent = meta.hint;
+            status.append(icon, label, hint);
+            head.appendChild(status);
+            card.appendChild(head);
 
-            const step = document.createElement("div");
-            step.className = "notes";
-            step.style.marginTop = "8px";
-            step.textContent = "下一步：" + rd.next_step;
-            box.appendChild(step);
+            const headline = document.createElement("p");
+            headline.className = "read-headline";
+            headline.textContent = rd.headline;
+            card.appendChild(headline);
 
-            (rd.limits || []).forEach((x) => {
-                const li = document.createElement("div");
-                li.className = "notes";
-                li.style.marginTop = "6px";
-                li.textContent = "不能推出：" + x;
-                box.appendChild(li);
-            });
+            const step = document.createElement("p");
+            step.className = "read-next";
+            const stepLabel = document.createElement("span");
+            stepLabel.className = "read-label";
+            stepLabel.textContent = "下一步";
+            const stepText = document.createElement("span");
+            stepText.textContent = rd.next_step || "";
+            step.append(stepLabel, stepText);
+            card.appendChild(step);
+
+            if (rd.limits && rd.limits.length) {
+                const limits = document.createElement("div");
+                limits.className = "read-limits";
+                const limitsLabel = document.createElement("span");
+                limitsLabel.className = "read-label";
+                limitsLabel.textContent = "不能推出";
+                const ul = document.createElement("ul");
+                rd.limits.forEach((x) => {
+                    const li = document.createElement("li");
+                    li.textContent = x;
+                    ul.appendChild(li);
+                });
+                limits.append(limitsLabel, ul);
+                card.appendChild(limits);
+            }
 
             if (rd.basis && rd.basis.length) {
                 const det = document.createElement("details");
-                det.style.marginTop = "10px";
+                det.className = "read-basis";
                 const sum = document.createElement("summary");
                 sum.textContent = "技术依据（本次）";
+                const sumHint = document.createElement("span");
+                sumHint.className = "read-basis-hint";
+                sum.appendChild(sumHint);
                 det.appendChild(sum);
                 rd.basis.forEach((x) => {
                     const p = document.createElement("div");
-                    p.className = "notes";
-                    p.style.marginTop = "6px";
+                    p.className = "read-basis-item";
                     p.textContent = x;
                     det.appendChild(p);
                 });
@@ -680,8 +779,15 @@
                     tt.textContent = rd.tech_text;
                     det.appendChild(tt);
                 }
-                box.appendChild(det);
+                const note = document.createElement("div");
+                note.className = "read-basis-note";
+                note.textContent = "全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；"
+                    + "此处不展示全局数字，避免与本张图混淆。";
+                det.appendChild(note);
+                card.appendChild(det);
             }
+
+            box.appendChild(card);
         })();
         document.getElementById("iName").textContent = img.filename || "—";
         document.getElementById("iCase").textContent = img.case_id || "—";

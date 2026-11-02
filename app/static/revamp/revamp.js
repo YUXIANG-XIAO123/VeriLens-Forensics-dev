@@ -192,25 +192,35 @@
     if (!rd || !rd.headline) {
       return '<div class="rv-empty">暂缺 / 待定：本次未生成证据解读；页面如实标注，不编造内容。</div>';
     }
-    var label = rd.usability === "usable" ? "可用 · 仅供辅助筛查"
-      : rd.usability === "unusable" ? "不可用" : "受限 · 需人工复核";
-    var tone = rd.usability === "usable" ? "ak-tag--advanced"
-      : rd.usability === "unusable" ? "ak-tag--danger" : "ak-tag--neutral";
-    var out = '<div class="rv-verdict__text">'
-      + '<span class="ak-tag ' + tone + '">' + esc(label) + '</span>'
-      + '<p class="rv-verdict__conclusion" style="margin-top: var(--ak-space-3);">'
-      + esc(rd.headline) + '</p>'
-      + '<p class="rv-note"><b>下一步</b> ' + esc(rd.next_step) + '</p></div>';
+    // #200：三档用「图标 + 文字 + 边框样式」三重区分，不单靠颜色（灰度打印亦可分辨）。
+    var tier = rd.usability === "usable" ? "usable"
+      : rd.usability === "unusable" ? "unusable" : "limited";
+    var meta = {
+      usable: { icon: "✓", label: "可用", hint: "仅供辅助筛查" },
+      limited: { icon: "◐", label: "受限", hint: "需人工复核" },
+      unusable: { icon: "✕", label: "不可用", hint: "不能据此判断" }
+    }[tier];
+    var out = '<div class="rv-read rv-read--' + tier + '">'
+      + '<div class="rv-read__head">'
+      + '<span class="rv-read__status">'
+      + '<span class="rv-read__icon" aria-hidden="true">' + meta.icon + '</span>'
+      + '<span class="rv-read__status-label">' + esc(meta.label) + '</span>'
+      + '<span class="rv-read__status-hint">' + esc(meta.hint) + '</span>'
+      + '</span></div>'
+      + '<p class="rv-read__headline">' + esc(rd.headline) + '</p>'
+      + '<p class="rv-read__next"><span class="rv-read__label">下一步</span><span>'
+      + esc(rd.next_step) + '</span></p>';
     if (rd.limits && rd.limits.length) {
-      out += '<span class="rv-eyebrow rv-sub">不能推出什么</span><div class="ak-notice-stack">';
-      rd.limits.forEach(function (s, i) {
-        out += noteBlock(i === 0 ? "warning" : "", "L" + (i + 1), "限制 " + (i + 1), s);
+      out += '<div class="rv-read__limits"><span class="rv-read__label">不能推出</span><ul>';
+      rd.limits.forEach(function (s) {
+        out += '<li>' + esc(s) + '</li>';
       });
-      out += '</div>';
+      out += '</ul></div>';
     }
     if (rd.basis && rd.basis.length) {
-      out += '<details class="rv-read-basis" style="margin-top: var(--ak-space-4);">'
-        + '<summary>技术依据（本次）</summary><ul class="rv-list">';
+      out += '<details class="rv-read__basis">'
+        + '<summary>技术依据（本次）<span class="rv-read__basis-hint"></span></summary>'
+        + '<ul class="rv-list">';
       rd.basis.forEach(function (s, i) {
         out += '<li><span class="rv-list__no">' + String(i + 1).padStart(2, "0") + '</span><span>'
           + esc(s) + '</span></li>';
@@ -220,11 +230,10 @@
       if (rd.tech_text) {
         out += '<p class="rv-hint">' + esc(rd.tech_text) + '</p>';
       }
-      var t = rd.tech || {};
       out += '<p class="rv-hint">全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；'
         + '此处不展示全局数字，避免与本张图混淆。</p></details>';
     }
-    return out;
+    return out + '</div>';
   }
 
   function renderClueBars(trad) {
