@@ -7,6 +7,7 @@
 |---|---|---|---|---|
 | `样例_域内改图_70分.pdf` | `演示样本/case01_amount_篡改.jpg` | 70 | 高 | 可用 · 仅供辅助筛查 |
 | `样例_原件_0分.pdf` | `演示样本/case01_amount_原件.jpg` | 0 | 低 | 可用 · 仅供辅助筛查 |
+| `样例_降级分支_传统回退.pdf` | 同图，`kernel=traditional` | 0 | 低 | 受限 · 需人工复核 |
 
 ## 生成参数
 
@@ -29,8 +30,7 @@ kernel      ui_unet（显式指定，避开 auto 走 open_vmunet）
 ## 待补
 
 - 真实 App 改图（`#158` 素材，预期 0 分）——演示第二幕「演诚实」用
-- 降级分支（`final.status=degraded` 或 `source=fallback`）
-- 文档域（`doc_unet`，experimental）样例
+- 文档域（`doc_unet`，experimental）样例：需 `doc_unet` 权重，当前训练环境没有
 
 ## 复现
 
