@@ -14,16 +14,33 @@
 """
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, render_template, request, send_file
+import os
+
+from flask import Blueprint, jsonify, render_template, request, send_file, send_from_directory
 
 from ..services import report_generator as reports
 
 report_bp = Blueprint("report", __name__)
 
+_REVAMP_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "revamp")
+
 
 @report_bp.get("/report")
 def report_page():
-    """鉴定报告页面（前端页面；数据由页面按 query 参数自行请求 /api/analyze）。"""
+    """鉴定报告页面（前端页面；数据由页面按 query 参数自行请求 /api/analyze）。
+
+    VERILENS_FRONTEND=revamp 时走改版候选稿（PR #143），否则走主线模板。
+    """
+    from ..app import frontend_is_revamp
+
+    if frontend_is_revamp():
+        return send_from_directory(_REVAMP_DIR, "report.html")
+    return render_template("report.html")
+
+
+@report_bp.get("/main/report")
+def main_report_page():
+    """强制主线报告页（revamp 页面「返回主线」用；不受开关影响）。"""
     return render_template("report.html")
 
 

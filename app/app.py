@@ -19,9 +19,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, send_from_directory
 
 from .routes.analyze import analyze_bp
 from .routes.media import media_bp
@@ -30,6 +31,19 @@ from .routes.review import review_bp
 from .routes.upload import upload_bp
 
 log = logging.getLogger(__name__)
+
+_REVAMP_DIR = os.path.join(os.path.dirname(__file__), "static", "revamp")
+
+
+def frontend_is_revamp() -> bool:
+    """演示前端选择：revamp（改版候选稿，PR #143）/ main（主线）。
+
+    - 默认 main：既有测试与开发沿用主线首页，行为不变。
+    - 演示时由启动脚本设 VERILENS_FRONTEND=revamp，`/` 与 `/report`
+      改走 `app/static/revamp/` 下的页面。
+    - 主线页面始终可经 `/main` 与 `/main/report` 访问，不受开关影响。
+    """
+    return (os.environ.get("VERILENS_FRONTEND") or "main").strip().lower() == "revamp"
 
 
 def _start_warmup() -> threading.Thread:
@@ -67,6 +81,13 @@ def create_app() -> Flask:
 
     @app.route("/")
     def index():
+        if frontend_is_revamp():
+            return send_from_directory(_REVAMP_DIR, "index.html")
+        return render_template("index.html")
+
+    @app.route("/main")
+    def main_index():
+        """强制主线首页（revamp 页面「返回主线」用；不受开关影响）。"""
         return render_template("index.html")
 
     @app.route("/api/health")

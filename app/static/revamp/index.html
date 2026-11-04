@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/static/revamp/">
 <title>VeriLens · 明鉴 — 检测工作台</title>
 <!--
   VeriLens · 明鉴 — 检测工作台（Issue #140）
@@ -25,8 +26,8 @@
       <span class="rv-brand__sub">VERILENS · FORENSICS</span>
     </div>
     <span class="rv-topbar__spacer"></span>
-    <a class="ak-button ak-button--outline" href="/" style="text-decoration:none">返回主线页面</a>
-    <a class="ak-button ak-button--action" id="toReport" href="report.html" style="text-decoration:none">查看报告页</a>
+    <a class="ak-button ak-button--outline" href="/main" style="text-decoration:none">返回主线页面</a>
+    <a class="ak-button ak-button--action" id="toReport" href="/report" style="text-decoration:none">查看报告页</a>
   </header>
 
   <nav class="rv-nav" role="tablist" aria-label="功能分区">
@@ -337,7 +338,7 @@
         case_id: img.case_id, filename: img.filename, original_name: img.original_name,
         sha256: img.sha256, score: f.score, risk_level: f.risk_level, conclusion: f.conclusion
       }).then(refreshPendingCount);
-      $("toReport").href = "report.html?case_id=" + encodeURIComponent(img.case_id || "")
+      $("toReport").href = "/report?case_id=" + encodeURIComponent(img.case_id || "")
         + "&filename=" + encodeURIComponent(img.filename || "");
     }).catch(function (e) {
       stopTimeline();
