@@ -1,10 +1,15 @@
 """错误与降级提示文案的唯一运行时来源（Issue #209 / B-U4）。
 
-四种状态各一句标准文案：
-    域不匹配  interpretation.status = "mismatched"
-    实验性    interpretation.status = "experimental"
-    降级      final.status = "degraded"
-    失败      final.status = "failed"
+四类状态各一句标准文案（「降级」有两种触发，各一句）：
+    域不匹配    interpretation.status = "mismatched"
+    实验性      interpretation.status = "experimental"
+    降级·通道   final.status = "degraded"
+    降级·回退   final.mode = "traditional_fallback" 且深度**确实尝试过**
+    失败        final.status = "failed"
+
+「降级·回退」的判定依据：`final["deep_attempted"]`（由 `run_analysis` / `run_profile`
+写入）。用户显式选 `kernel="traditional"` 时 `deep={}`、`deep_attempted=False`，
+同一路径但不报降级——那是「本来就没请求深度」，不是降级。
 
 三处渲染（结果页 / 报告页 / PDF）都读取本模块：
 - `/api/analyze` 的 `notices` 由 `build_notices()` 生成，前端只展示 `label` + `message`；
@@ -18,7 +23,7 @@ NOTICE_COPY = {
     "mismatched": {
         "label": "域不匹配",
         "message": "当前内核不适用于该图像域：模型虽输出了分数，但该分数不构成篡改证据，"
-                   "不可直接作为篡改结论，请更换图像类型后重新检测。",
+                   "不可直接作为篡改结论，请改用适配当前图像域的内核重新检测。",
         "level": "danger",
     },
     "experimental": {
@@ -31,6 +36,12 @@ NOTICE_COPY = {
         "label": "降级",
         "message": "部分通道不可用或权重匹配度不足，本次结果处于降级状态，"
                    "结论仅可作辅助参考，不可直接作为篡改结论，建议人工复核。",
+        "level": "warning",
+    },
+    "fallback": {
+        "label": "降级",
+        "message": "深度通道不可用（超时或异常），本次结果由传统线索回退产出，"
+                   "不可直接作为篡改结论，建议人工复核。",
         "level": "warning",
     },
     "failed": {
@@ -61,8 +72,13 @@ def build_notices(final: dict | None, interpretation: dict | None) -> list[dict]
     if interp_status in ("mismatched", "experimental"):
         notices.append({"kind": interp_status, **copy_for(interp_status)})
 
-    final_status = (final or {}).get("status")
+    final = final or {}
+    final_status = final.get("status")
     if final_status in ("degraded", "failed"):
         notices.append({"kind": final_status, **copy_for(final_status)})
+    elif final.get("mode") == "traditional_fallback" and final.get("deep_attempted") is True:
+        # 深度尝试过但失败 → 传统回退，属降级（Issue #209）。
+        # 显式选传统内核（deep_attempted=False）走同一条融合路径，但不报降级。
+        notices.append({"kind": "fallback", **copy_for("fallback")})
 
     return notices

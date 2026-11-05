@@ -123,6 +123,8 @@ def run_profile(image_path: str) -> dict:
         return {"error": r.get("message") or "能力包未返回融合结论"}
     deep = meta.get("deep") or {}
     trad = meta.get("traditional") or {}
+    # Issue #209：能力包内部总是尝试深度通道；是否拿到可用结果由 deep 自身状态表达。
+    final["deep_attempted"] = bool(deep)
     # 2026-09-28（Q3）：与 run_analysis 对齐 —— 能力包的单结论也附篡改手法说明。
     if not final.get("method_note"):
         final["method_note"] = describe_method(deep, trad, final)
@@ -279,6 +281,9 @@ def run_analysis(image_path: str, kernel: str = "auto",
     #   traditional 模式本就没有深度通道。
     domain_gate = kernel not in ("auto", "traditional")
     final = fuse(deep, trad, domain_gate=domain_gate)
+    # Issue #209：区分「深度尝试过但失败」与「本来就没请求深度」——
+    #   两者都走 fuse 的 traditional_fallback 路径，但只有前者算降级。
+    final["deep_attempted"] = kernel != "traditional"
     # 2026-10-30（#186）：定位与判分同源 —— 报告页 / 结果页 / PDF 统一读这个字段，
     #   不再各自去猜该用哪个通道的掩膜。
     final["localization"] = select_localization(final, deep, trad)
