@@ -1,6 +1,6 @@
 # Cross-Domain Probe: An External Diffusion-Based Forgery Localizer on Smartphone UI Screenshots
 
-> Owner: VeriLens project (Owner) ｜ Date: 2026-11-05
+> Owner: Project Lead & Architect ｜ Date: 2026-11-05
 > Scope: one-off evaluation of an external baseline on our target domain.
 > Companion records: `训练线相位1_结论_20261103.md` (in-domain training line), `STFD全域评测_深度vs传统_20261103.md` (channel comparison)
 
