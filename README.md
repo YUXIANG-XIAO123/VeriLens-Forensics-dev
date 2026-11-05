@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml)
 
+中文 | [English](./README_EN.md)
+
 > **面向不同图像域的篡改证据筛查与鉴定归档系统**
 > （Domain-Aware Multi-Kernel Evidence Screening & Forensics Archiving Platform）
 > 图像篡改证据筛查与归档系统（开发中 · Gear 1 demo 主线）
