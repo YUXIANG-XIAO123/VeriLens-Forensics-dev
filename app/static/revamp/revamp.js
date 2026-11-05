@@ -290,14 +290,22 @@
     // Issue #204：mode 是判定路径，final_channel 是最终分实际取自哪条通道；缺失时显式「—」
     var CHANNEL_TEXT = { deep: "深度通道", fused: "双通道加权", traditional: "传统线索" };
 
+    /* Issue #209：四类状态（域不匹配 / 实验性 / 降级 / 失败）的 label + message
+       一律取后端 notices，前端不再硬编码文案。旧缓存没有 notices 时，仍只取
+       interpretation 的 label/message，不在前端补文案。 */
     var interpNotices = "";
-    if (interp.status === "mismatched") {
-      interpNotices += noteBlock("danger", "域不匹配", "域不匹配：不可直接作为篡改结论",
-        interp.message || "模型虽输出了分数，但该分数不构成篡改证据，请更换图像类型后重新检测。");
-    } else if (interp.status === "experimental") {
-      interpNotices += noteBlock("warning", "实验性", "实验性：不可直接作为篡改结论",
-        interp.message || "图像域识别把握不足或内核成熟度不足，建议人工复核。");
+    var notices = (data && data.notices) || [];
+    if (!notices.length && interp.status && interp.status !== "normal") {
+      notices = [{
+        kind: interp.status,
+        level: interp.status === "mismatched" ? "danger" : "warning",
+        label: interp.label || interp.status,
+        message: interp.message || ""
+      }];
     }
+    notices.forEach(function (n) {
+      interpNotices += noteBlock(n.level || "", n.kind || "", n.label || "", n.message || "");
+    });
     if (f.evidence_conflict) {
       interpNotices += noteBlock("danger", "冲突", "两通道结论不同向",
         "深度未见异常而传统线索强烈，需人工复核。");
@@ -325,7 +333,7 @@
       + '<span class="ak-status__detail">' + esc(f.risk_text || f.risk_level || "—") + '</span></div>'
       + '<div class="ak-status ' + (interp.status === "normal" ? "" : "ak-status--warning") + '">'
       + '<span class="ak-status__signal"></span>'
-      + '<span class="ak-status__label">RESULT · ' + esc(interp.status || "未知") + '</span>'
+      + '<span class="ak-status__label">RESULT · ' + esc(interp.label || interp.status || "未知") + '</span>'
       + '<span class="ak-status__detail">内核成熟度 ' + esc(interp.kernel_maturity || "—")
       + (interp.guess_domain ? " · 域识别 " + esc(interp.guess_domain) : "") + '</span></div>'
       + '</div>'
