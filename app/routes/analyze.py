@@ -21,6 +21,7 @@ from flask import Blueprint, jsonify, request
 
 from ..services import analysis, storage
 from ..services import domain_guess
+from ..services.status_text import build_notices
 
 analyze_bp = Blueprint("analyze", __name__)
 
@@ -148,6 +149,8 @@ def api_analyze():
         "kernel_used": result.get("kernel_used"),
         # 2026-09-19 Owner：结果解释状态（原始分数与档位不受影响）
         "interpretation": result.get("interpretation"),
+        # Issue #209：四类状态提示由后端统一下发，前端只渲染 label/message
+        "notices": build_notices(final, result.get("interpretation")),
         "final": final,
         "traditional": result["traditional"],
         "deep": result["deep"],

@@ -998,6 +998,11 @@
                     cacheAnalysis(body.data);
                     renderResult(body.data);
                     loadCases();
+                } else if (body.data) {
+                    // Issue #209：失败状态也渲染结果（含「失败」提示），不只显示一行错误文案。
+                    cacheAnalysis(body.data);
+                    renderResult(body.data);
+                    loadCases();
                 } else {
                     errorBox.textContent = body.message || "检测失败";
                     errorBox.classList.add("show");
@@ -1024,36 +1029,46 @@
             tag.className = "tag lv-" + (f.risk_level || "未知");
             document.getElementById("rConclusion").textContent = f.conclusion || "无可用结论";
 
-            // 2026-09-19 Owner：渲染解释状态条
+            // Issue #209：四类状态（域不匹配 / 实验性 / 降级 / 失败）统一从后端 notices 渲染，
+            //   前端不再硬编码 label；旧缓存缺 notices 时也只取 interpretation 的 label/message。
             const ipTop = document.getElementById("rInterpTop");
             const ipBot = document.getElementById("rInterpBottom");
             ipTop.className = ""; ipTop.innerHTML = "";
             ipBot.className = ""; ipBot.innerHTML = "";
-            const ip = data.interpretation;
-            if (ip && ip.status && ip.status !== "normal") {
+            const ip = data.interpretation || {};
+            let notices = Array.isArray(data.notices) ? data.notices : [];
+            if (!notices.length && ip.status && ip.status !== "normal") {
+                notices = [{
+                    kind: ip.status,
+                    level: ip.status === "mismatched" ? "danger" : "warning",
+                    label: ip.label || ip.status,
+                    message: ip.message || "",
+                }];
+            }
+            notices.forEach((n) => {
                 const el = document.createElement("div");
-                const title = ip.status === "mismatched"
-                    ? "域不匹配：不可直接作为篡改结论"
-                    : "实验性：不可直接作为篡改结论";
                 const tEl = document.createElement("span");
                 tEl.className = "t";
-                tEl.textContent = title;
+                tEl.textContent = n.label || "";
                 el.appendChild(tEl);
-                el.appendChild(document.createTextNode(ip.message || ""));
-                const note = document.createElement("span");
-                note.className = "guess-note";
-                note.textContent = `（原始分数与档位未做任何调整；域识别：${ip.guess_domain || "—"}` +
-                    (ip.guess_confidence != null ? `，置信度 ${Math.round(ip.guess_confidence * 100)}%` : "") +
-                    `；内核成熟度：${ip.kernel_maturity === "stable" ? "已验证" : "实验性"}）`;
-                el.appendChild(note);
-                if (ip.status === "mismatched") {
-                    el.className = "interp-bar danger show";
+                el.appendChild(document.createTextNode(n.message || ""));
+                // 域识别 / 成熟度只对解释状态（域不匹配 / 实验性）补充，降级 / 失败不拼接。
+                if (n.kind === "mismatched" || n.kind === "experimental") {
+                    const note = document.createElement("span");
+                    note.className = "guess-note";
+                    note.textContent = `（原始分数与档位未做任何调整；域识别：${ip.guess_domain || "—"}` +
+                        (ip.guess_confidence != null ? `，置信度 ${Math.round(ip.guess_confidence * 100)}%` : "") +
+                        `；内核成熟度：${ip.kernel_maturity === "stable" ? "已验证" : "实验性"}）`;
+                    el.appendChild(note);
+                }
+                const danger = n.level === "danger";
+                el.className = "interp-bar " + (danger ? "danger" : "warn") + " show";
+                if (danger) {
                     ipTop.appendChild(el);            // ★ 红条置顶
                 } else {
-                    el.className = "interp-bar warn show";
                     ipBot.appendChild(el);            // 橙条：档位下方
                 }
-            }
+            });
             document.getElementById("rFilename").textContent = img.original_name || img.filename;
             document.getElementById("rCase").textContent = img.case_id;
             // 2026-09-28 Owner：SHA256 长串占第一屏视觉带宽 → 截断显示，完整值放 title（报告页仍有全文）

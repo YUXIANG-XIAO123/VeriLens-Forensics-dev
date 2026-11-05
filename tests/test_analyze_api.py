@@ -167,6 +167,9 @@ def test_analyze_traditional_only_marks_fallback(fake_providers):
     assert data["final"]["mode"] == "traditional_fallback"
     assert data["final"]["source"] == "fallback"         # §13.3：编排层设置
     assert data["final"]["score"] == 30.0
+    # Issue #209：显式选传统 = 本来就没请求深度，不报降级
+    assert data["final"]["deep_attempted"] is False
+    assert "fallback" not in [n["kind"] for n in data["notices"]]
 
 
 def test_analyze_deep_unavailable_falls_back(fake_providers):
@@ -181,6 +184,10 @@ def test_analyze_deep_unavailable_falls_back(fake_providers):
     assert final["source"] == "fallback"
     assert final["score"] == 66.0
     assert final["risk_level"] == "高"
+    # Issue #209：深度尝试过但失败 → 传统回退算降级，要给标准提示
+    assert final["deep_attempted"] is True
+    notices = r.get_json()["data"]["notices"]
+    assert "fallback" in [n["kind"] for n in notices]
 
 
 def test_deep_timeout_falls_back_to_traditional(fake_providers, tmp_path):

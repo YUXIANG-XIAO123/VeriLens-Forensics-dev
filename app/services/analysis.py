@@ -20,6 +20,8 @@ from forensics.fusion import fuse
 from forensics.kernels import get_provider, list_providers
 from forensics.method_note import describe_method
 
+from .status_text import copy_for
+
 DEEP_PROVIDER = "open_vmunet"
 TRAD_PROVIDER = "traditional"
 PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（VM 深度 + 传统，融合为单一结论）
@@ -121,6 +123,8 @@ def run_profile(image_path: str) -> dict:
         return {"error": r.get("message") or "能力包未返回融合结论"}
     deep = meta.get("deep") or {}
     trad = meta.get("traditional") or {}
+    # Issue #209：能力包内部总是尝试深度通道；是否拿到可用结果由 deep 自身状态表达。
+    final["deep_attempted"] = bool(deep)
     # 2026-09-28（Q3）：与 run_analysis 对齐 —— 能力包的单结论也附篡改手法说明。
     if not final.get("method_note"):
         final["method_note"] = describe_method(deep, trad, final)
@@ -137,14 +141,6 @@ def run_profile(image_path: str) -> dict:
 
 # ---------------------------------------------------------------- 解释状态
 DOMAIN_TO_KERNEL = {"ui": "ui_unet", "doc": "doc_unet", "photo": "daily_image", "splice": "traditional"}
-
-_MATCH_TEXT = {
-    "mismatched": "当前内核不适用于该图像域：模型虽输出了分数，但该分数不构成篡改证据，"
-                  "请更换图像类型后重新检测。",
-    "uncertain": "图像域识别把握不足，本结果属实验性，不可直接作为篡改结论，建议人工复核。",
-}
-_EXPERIMENTAL_TEXT = ("该内核的跨风格泛化尚未完成（实验性），结果不可直接作为篡改结论，"
-                      "建议人工复核。")
 
 
 def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
@@ -181,26 +177,24 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
     else:
         domain_match = "uncertain"
 
-    # 展示状态（前端也可自行推算，此处给出建议值）
+    # 展示状态（前端只取 label/message，不再自行推算文案）
     if domain_match == "mismatched":
         status = "mismatched"
-        message = _MATCH_TEXT["mismatched"]
-    elif domain_match == "uncertain":
+    elif domain_match == "uncertain" or maturity == "experimental":
         status = "experimental"
-        message = _MATCH_TEXT["uncertain"]
-    elif maturity == "experimental":
-        status = "experimental"
-        message = _EXPERIMENTAL_TEXT
     else:
         status = "normal"
-        message = ""
 
+    copy = copy_for(status)
     return {
         "domain_match": domain_match,
         "kernel_maturity": maturity,
         "selection_source": "manual",       # 由路由层按前端传值覆盖
         "status": status,
-        "message": message,
+        # Issue #209：label（短标签）+ message（一句话说明）由后端统一产出，
+        #   结果页 / 报告页 / PDF 三处都只渲染这两个字段。
+        "label": copy["label"],
+        "message": copy["message"],
     }
 
 
@@ -287,6 +281,9 @@ def run_analysis(image_path: str, kernel: str = "auto",
     #   traditional 模式本就没有深度通道。
     domain_gate = kernel not in ("auto", "traditional")
     final = fuse(deep, trad, domain_gate=domain_gate)
+    # Issue #209：区分「深度尝试过但失败」与「本来就没请求深度」——
+    #   两者都走 fuse 的 traditional_fallback 路径，但只有前者算降级。
+    final["deep_attempted"] = kernel != "traditional"
     # 2026-10-30（#186）：定位与判分同源 —— 报告页 / 结果页 / PDF 统一读这个字段，
     #   不再各自去猜该用哪个通道的掩膜。
     final["localization"] = select_localization(final, deep, trad)

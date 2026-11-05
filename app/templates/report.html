@@ -597,27 +597,42 @@
             ? `整图最可疑类型：${tName}${tConf}${tSrc}`
             : `无法判定类型${tSrc}`;
 
-        // 2026-09-19 Owner：报告页同样展示解释状态（原始分数与档位不变）
+        // Issue #209：报告页与结果页 / PDF 渲染同一份 notices（label + message），
+        //   前端不再硬编码任何状态文案；旧缓存缺 notices 时只取 interpretation 字段。
         (function renderInterp() {
             const box = document.getElementById("interpBox");
             if (!box) return;
-            const ip = data.interpretation;
-            if (!ip || !ip.status || ip.status === "normal") { box.style.display = "none"; return; }
-            const danger = ip.status === "mismatched";
+            const ip = data.interpretation || {};
+            let notices = Array.isArray(data.notices) ? data.notices : [];
+            if (!notices.length && ip.status && ip.status !== "normal") {
+                notices = [{
+                    kind: ip.status,
+                    level: ip.status === "mismatched" ? "danger" : "warning",
+                    label: ip.label || ip.status,
+                    message: ip.message || "",
+                }];
+            }
+            if (!notices.length) { box.style.display = "none"; return; }
+            const danger = notices.some((n) => n.level === "danger");
             box.style.display = "block";
             box.className = danger ? "interp danger" : "interp warn";
             box.innerHTML = "";
-            const t = document.createElement("div");
-            t.className = "t";
-            t.textContent = danger ? "域不匹配：不可直接作为篡改结论" : "实验性：不可直接作为篡改结论";
-            const m = document.createElement("div");
-            m.textContent = ip.message || "";
-            const n = document.createElement("div");
-            n.className = "note";
-            n.textContent = `原始分数与档位未做任何调整；域识别：${ip.guess_domain || "—"}` +
-                (ip.guess_confidence != null ? `（置信度 ${Math.round(ip.guess_confidence * 100)}%）` : "") +
-                `；内核成熟度：${ip.kernel_maturity === "stable" ? "已验证" : "实验性"}`;
-            box.appendChild(t); box.appendChild(m); box.appendChild(n);
+            notices.forEach((n) => {
+                const t = document.createElement("div");
+                t.className = "t";
+                t.textContent = n.label || "";
+                const m = document.createElement("div");
+                m.textContent = n.message || "";
+                box.appendChild(t); box.appendChild(m);
+                if (n.kind === "mismatched" || n.kind === "experimental") {
+                    const note = document.createElement("div");
+                    note.className = "note";
+                    note.textContent = `原始分数与档位未做任何调整；域识别：${ip.guess_domain || "—"}` +
+                        (ip.guess_confidence != null ? `（置信度 ${Math.round(ip.guess_confidence * 100)}%）` : "") +
+                        `；内核成熟度：${ip.kernel_maturity === "stable" ? "已验证" : "实验性"}`;
+                    box.appendChild(note);
+                }
+            });
         })();
 
         // Issue #75：四连问 Q3 —— 怎么改的？
@@ -837,7 +852,7 @@
 
         const notes = ["风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。"];
         if (String(f.source) === "fallback") notes.push("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。");
-        if (f.status === "degraded") notes.push("本次结果处于降级状态（部分通道不可用或权重匹配度不足）。");
+        // Issue #209：降级 / 失败的提示已由上方 notices 区块统一展示，此处不再重复。
         notes.push("本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。");
         document.getElementById("notes").innerHTML = notes.map((n) => "· " + n).join("<br>");
 
@@ -874,6 +889,14 @@
             });
             const body = await resp.json();
             if (!resp.ok || !body.success) {
+                // Issue #209：失败状态也保留原始结果并渲染（含「失败」提示），
+                //   不再只显示一行错误文案。
+                if (body.data) {
+                    render(body.data);
+                    window.__analysis = body.data;
+                    document.getElementById("pdfBtn").disabled = false;
+                    return;
+                }
                 showError(body.message || "检测失败");
                 return;
             }

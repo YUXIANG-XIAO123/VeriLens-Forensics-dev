@@ -34,6 +34,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from ..templates import report_layout as layout
+from .status_text import build_notices, copy_for
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REPORT_DIR = PROJECT_ROOT / "outputs" / "reports"
@@ -280,13 +281,11 @@ def build_report_payload(analysis: dict, image: dict | None = None,
     ]
 
     interpretation = analysis.get("interpretation") if isinstance(analysis, dict) else None
+    # Issue #209：标签取后端 label；旧缓存没有 label 时回退到同一份文案常量。
     if isinstance(interpretation, dict) and interpretation.get("status"):
-        status_text = {
-            "normal": "正常",
-            "experimental": "实验性：不可直接作为篡改结论",
-            "mismatched": "域不匹配：不可直接作为篡改结论",
-        }.get(str(interpretation.get("status")), _txt(interpretation.get("status")))
-        verdict_fields.append(["结果解释状态", status_text])
+        status_key = str(interpretation.get("status"))
+        label = interpretation.get("label") or copy_for(status_key)["label"]
+        verdict_fields.append(["结果解释状态", label])
         if interpretation.get("guess_domain"):
             conf = interpretation.get("guess_confidence")
             conf_text = f"（置信度 {float(conf) * 100:.1f}%）" if conf is not None else ""
@@ -351,17 +350,11 @@ def build_report_payload(analysis: dict, image: dict | None = None,
     notes.append("风险分档口径：契约 §6 五档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）。")
     if str(final.get("source")) == "fallback":
         notes.append("本次为传统回退通道结果：主深度通道未使用或不可用（契约 §13.2）。")
-    if final.get("status") == "degraded":
-        notes.append("本次结果处于降级状态（部分通道不可用或权重匹配度不足，见内核明细）。")
-    if isinstance(interpretation, dict):
-        interp_status = interpretation.get("status")
-        if interp_status in ("experimental", "mismatched"):
-            notes.append(_txt(
-                interpretation.get("message"),
-                "当前结果的图像域适用性或内核成熟度不足，不可直接作为篡改结论，建议人工复核。",
-            ))
-        if interpretation.get("selection_source") == "manual":
-            notes.append("本次检测模式由用户手动选择或覆盖系统建议；请结合图像类型复核内核适用性。")
+    # Issue #209：四类状态（域不匹配 / 实验性 / 降级 / 失败）的 label + message
+    #   由 status_text 统一产出，PDF 与结果页 / 报告页渲染同一份文本。
+    notices = build_notices(final, interpretation)
+    if isinstance(interpretation, dict) and interpretation.get("selection_source") == "manual":
+        notes.append("本次检测模式由用户手动选择或覆盖系统建议；请结合图像类型复核内核适用性。")
     if layout.register_report_font()["source"] == "fallback":
         notes.append("提示：本机未找到中文字体，报告中的中文可能显示为方块（可用 VERILENS_REPORT_FONT 指定字体文件）。")
     notes.append("本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。")
@@ -373,6 +366,7 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "subtitle": f"报告编号：{report_id}　|　生成时间：{generated_at.strftime('%Y-%m-%d %H:%M:%S')}",
         "image_fields": image_fields,
         "verdict_fields": verdict_fields,
+        "notices": notices,
         "type_text": type_text,
         "method_block": method_block,
         "reading": reading_block,
@@ -409,6 +403,15 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         Spacer(1, 6),
         Paragraph(payload["type_text"], styles["body"]),
     ]
+
+    # Issue #209：四类状态提示（域不匹配 / 实验性 / 降级 / 失败）。
+    #   文本与结果页 / 报告页同源（payload["notices"]），此处只排版，不改写。
+    for notice in (payload.get("notices") or []):
+        story += [
+            Spacer(1, 4),
+            Paragraph(escape(str(notice.get("label") or "")), styles["cell_label"]),
+            Paragraph(escape(str(notice.get("message") or "")), styles["body"]),
+        ]
 
     # 2026-09-28（Q3）：篡改手法说明（描述性）。文本经 XML 转义后再进 Paragraph，
     #   避免证据串里的 "<" "&" 被 reportlab 当作标记解析而报错。
