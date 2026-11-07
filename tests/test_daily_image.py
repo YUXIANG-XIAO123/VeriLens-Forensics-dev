@@ -63,6 +63,35 @@ def test_profile_kernel_registered_and_listed():
     assert "能力包" in listed["daily_image"]["label"]   # 2026-09-27：label 改为「适用优先」文案
 
 
+def test_kernel_list_always_carries_note_field():
+    """note 是内核清单的固定字段（空串表示无补充），前端按需拼接。"""
+    for p in list_providers():
+        assert isinstance(p.get("note"), str)
+
+
+def test_profile_note_reports_partial_channel(monkeypatch):
+    """深度不可用时，"可用"必须带限定语——能力包只跑通了传统通道。"""
+    from forensics.kernels import base as KB
+
+    cls = KB._REGISTRY.get("open_vmunet")
+    monkeypatch.setattr(cls, "available", lambda self: False)
+
+    listed = {p["provider"]: p for p in list_providers()}
+    assert listed["daily_image"]["available"] is True      # 传统仍可出结果
+    assert "仅传统" in listed["daily_image"]["note"]         # 但必须说明只跑通一路
+
+
+def test_profile_note_empty_when_deep_ready(monkeypatch):
+    """两路都在时不加限定语。"""
+    from forensics.kernels import base as KB
+
+    cls = KB._REGISTRY.get("open_vmunet")
+    monkeypatch.setattr(cls, "available", lambda self: True)
+
+    listed = {p["provider"]: p for p in list_providers()}
+    assert listed["daily_image"]["note"] == ""
+
+
 def test_default_provider_unaffected_by_profile(monkeypatch):
     """能力包注册不应改变「无参 get_provider()」的结果。
 

@@ -190,7 +190,8 @@
       list.forEach(function (k) {
         var o = document.createElement("option");
         o.value = k.provider;
-        o.textContent = k.label + "：" + k.provider + (k.available ? "" : "（未就绪）");
+        o.textContent = k.label + "：" + k.provider
+          + (k.available ? (k.note ? "（" + k.note + "）" : "") : "（未就绪）");
         o.disabled = !k.available;
         sel.appendChild(o);
       });
