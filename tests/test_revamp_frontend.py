@@ -7,6 +7,7 @@
 2. 样式来自落库的 ak-ui CSS Core（不走 CDN，离线可用）；
 3. 口径纪律：分数/档位/结论取自后端，前端不自算、不建阈值表；Q3 用 method_note。
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,10 +46,13 @@ def test_revamp_links_local_ak_ui_not_cdn():
 
 
 def test_revamp_index_has_four_sections():
-    """顶部分区四入口：上传图片 / 待复核 / 历史档案 / 同源对比。
+    """顶部分区四入口：上传图片 / 待复核 / 同源对比 / 历史档案。
 
     2026-11-07：原「新版本判定」（只按文件名判版本，看不出结论差异）替换为「同源对比」
     （同一张原图的多个篡改版本归组，对照各自结论），分区 id 由 version 改为 source。
+
+    顺序契约：上传图片 → 待复核 → 同源对比 → 历史档案。「同源对比」为日常高频操作，
+    排在第 3 位；「历史档案」为低频回溯入口，排在第 4 位。导航与分区容器顺序必须一致。
     """
     src = _read(REVAMP / "index.html")
     for sid in ("upload", "pending", "archive", "source"):
@@ -56,6 +60,10 @@ def test_revamp_index_has_four_sections():
         assert f'data-panel="{sid}"' in src, f"缺少分区容器 {sid}"
     for text in ("上传图片", "待复核", "历史档案", "同源对比"):
         assert text in src, f"缺少分区文案 {text}"
+    assert re.findall(r'data-section="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
+        "导航顺序应为 上传图片 → 待复核 → 同源对比 → 历史档案"
+    assert re.findall(r'data-panel="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
+        "分区容器顺序应与导航一致"
 
 
 def test_revamp_documents_entry_data_sources():

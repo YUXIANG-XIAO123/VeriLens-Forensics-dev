@@ -33,8 +33,8 @@
   <nav class="rv-nav" role="tablist" aria-label="功能分区">
     <button type="button" class="rv-nav__item" role="tab" data-section="upload" aria-selected="true">上传图片</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="pending" aria-selected="false">待复核<span class="rv-nav__count" id="pendingCount"></span></button>
-    <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="source" aria-selected="false">同源对比</button>
+    <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
   </nav>
 
   <!-- ============================================================ 上传图片 -->
@@ -119,22 +119,6 @@
     </section>
   </section>
 
-  <!-- ============================================================ 历史档案 -->
-  <section class="rv-section" data-panel="archive" hidden>
-    <section class="rv-panel">
-      <div class="rv-panel__head">
-        <span class="rv-eyebrow">Archive</span>
-        <h2>历史档案</h2>
-        <p>按案例查看已存证文件与最近一次检测结论（点击案例展开）</p>
-      </div>
-      <p class="rv-src">数据来源：<code>GET /api/cases</code>（案例列表）与
-        <code>GET /api/cases/&lt;case_id&gt;</code>（案例内文件）；
-        存储位置：<code>uploads/&lt;case_id&gt;/</code> 与其中的 <code>case.json</code>。
-        无数据时如实显示。</p>
-      <div class="rv-items" id="archiveList"></div>
-    </section>
-  </section>
-
   <!-- ============================================================ 同源对比 -->
   <section class="rv-section" data-panel="source" hidden>
     <section class="rv-panel">
@@ -150,6 +134,22 @@
         各组结论取 <code>case.json</code> 的 <code>analyses</code>（最近一次分析），
         未分析过的版本显示「未分析」。无数据时如实显示。</p>
       <div class="rv-items" id="sourceList"></div>
+    </section>
+  </section>
+
+  <!-- ============================================================ 历史档案 -->
+  <section class="rv-section" data-panel="archive" hidden>
+    <section class="rv-panel">
+      <div class="rv-panel__head">
+        <span class="rv-eyebrow">Archive</span>
+        <h2>历史档案</h2>
+        <p>按案例查看已存证文件与最近一次检测结论（点击案例展开）</p>
+      </div>
+      <p class="rv-src">数据来源：<code>GET /api/cases</code>（案例列表）与
+        <code>GET /api/cases/&lt;case_id&gt;</code>（案例内文件）；
+        存储位置：<code>uploads/&lt;case_id&gt;/</code> 与其中的 <code>case.json</code>。
+        无数据时如实显示。</p>
+      <div class="rv-items" id="archiveList"></div>
     </section>
   </section>
 
