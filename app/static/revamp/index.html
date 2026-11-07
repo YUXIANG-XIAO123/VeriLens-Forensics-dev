@@ -543,8 +543,8 @@
       }
       return Promise.all(cases.map(function (c) {
         return RV.getJSON("/api/cases/" + encodeURIComponent(c.case_id) + "/same-source")
-          .then(function (r) { return { caseId: c.case_id, r: r }; })
-          .catch(function () { return { caseId: c.case_id, r: null }; });
+          .then(function (r) { return { caseId: c.case_id, createdAt: c.created_at, r: r }; })
+          .catch(function () { return { caseId: c.case_id, createdAt: c.created_at, r: null }; });
       })).then(function (all) {
         var html = "";
         var anyGroup = false;
@@ -556,10 +556,15 @@
           if (!groups.length && !singles.length) return;
           anyGroup = anyGroup || groups.length > 0;
 
-          html += '<section class="rv-panel rv-panel--muted" style="margin-bottom: var(--ak-space-4);">'
-            + '<div class="rv-panel__head"><span class="rv-eyebrow">Case</span>'
-            + '<h2>' + RV.esc(one.caseId) + '</h2>'
-            + '<p>同源组 ' + groups.length + ' 组 · 未归组 ' + singles.length + ' 张</p></div>';
+          /* 2026-11-07 Owner：案例块改用「历史档案」条目同款配色 —— 深底 + 左竖线 + 一行头 */
+          var verTotal = groups.reduce(function (n, g) { return n + g.count; }, 0);
+          html += '<section class="rv-case">'
+            + '<div class="rv-case__head">'
+            + '<span class="rv-case__name">' + RV.esc(one.caseId) + '</span>'
+            + (verTotal ? '<span class="ak-tag">' + verTotal + ' 个版本</span>' : '')
+            + (singles.length ? '<span class="ak-tag">未归组 ' + singles.length + ' 张</span>' : '')
+            + (one.createdAt ? '<span class="rv-item__m">' + RV.esc(one.createdAt) + '</span>' : '')
+            + '</div>';
 
           groups.forEach(function (g) {
             /* 组内结论是否一致：只看已分析的版本 */
