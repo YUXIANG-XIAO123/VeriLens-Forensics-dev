@@ -45,12 +45,16 @@ def test_revamp_links_local_ak_ui_not_cdn():
 
 
 def test_revamp_index_has_four_sections():
-    """顶部分区四入口：上传图片 / 待复核 / 历史档案 / 新版本判定。"""
+    """顶部分区四入口：上传图片 / 待复核 / 历史档案 / 同源对比。
+
+    2026-11-07：原「新版本判定」（只按文件名判版本，看不出结论差异）替换为「同源对比」
+    （同一张原图的多个篡改版本归组，对照各自结论），分区 id 由 version 改为 source。
+    """
     src = _read(REVAMP / "index.html")
-    for sid in ("upload", "pending", "archive", "version"):
+    for sid in ("upload", "pending", "archive", "source"):
         assert f'data-section="{sid}"' in src, f"缺少分区入口 {sid}"
         assert f'data-panel="{sid}"' in src, f"缺少分区容器 {sid}"
-    for text in ("上传图片", "待复核", "历史档案", "新版本判定"):
+    for text in ("上传图片", "待复核", "历史档案", "同源对比"):
         assert text in src, f"缺少分区文案 {text}"
 
 
@@ -64,7 +68,7 @@ def test_revamp_documents_entry_data_sources():
     assert "/api/cases" in src, "历史档案未标注数据来源"
     assert "/api/review/queue" in src, "待复核未标注数据来源（后端队列接口）"
     assert "sessionStorage" not in src, "待复核不应再依赖浏览器会话存储"
-    assert "handle_upload" in src, "新版本判定未标注命名约定出处"
+    assert "same-source" in src, "同源对比未标注数据来源（/api/cases/<id>/same-source）"
     for text in ("无数据时如实显示", "暂无案例", "暂无待复核记录", "暂无可比对版本"):
         assert text in src, f"缺少无数据兜底文案：{text}"
 
