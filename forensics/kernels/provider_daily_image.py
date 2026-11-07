@@ -136,6 +136,15 @@ class DailyImageKernel(KernelAdapter):
                 return True
         return False
 
+    def note(self) -> str:
+        """能力包只跑通部分通道时给出限定语，避免前端显示无限定的「可用」。"""
+        from .base import get_provider
+
+        deep = get_provider(DEEP_PROVIDER)
+        if deep is None or not deep.available():
+            return "深度通道未就绪，仅传统可用"
+        return ""
+
     def analyze(self, image_path: str) -> dict:
         t0 = time.time()
         deep = _run_channel(DEEP_PROVIDER, image_path, timeout=DEEP_TIMEOUT_SEC)

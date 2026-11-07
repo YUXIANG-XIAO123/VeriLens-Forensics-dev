@@ -38,6 +38,14 @@ class KernelAdapter(ABC):
     #   空串 = 未登记适用范围（前端如实显示「未登记适用范围」，不猜测）。
     scope_note: str = ""
 
+    def note(self) -> str:
+        """可用性补充说明（可选）。空串 = 无补充。
+
+        用于 `available()` 为真但能力不完整的场景——例如能力包只跑通了其中一个通道。
+        前端把这段文字追加在「（…）」里，避免只显示一个没有限定的「可用」。
+        """
+        return ""
+
     @abstractmethod
     def available(self) -> bool:
         """检查权重/依赖是否就绪（启动时调用，供前端展示可用内核）。"""
@@ -86,5 +94,5 @@ def list_providers() -> list[dict]:
         if cls:
             inst = cls()
             out.append({"provider": key, "label": cls.label, "available": inst.available(),
-                        "scope_note": cls.scope_note})
+                        "scope_note": cls.scope_note, "note": inst.note()})
     return out
