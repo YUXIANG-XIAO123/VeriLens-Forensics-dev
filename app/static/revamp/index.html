@@ -125,7 +125,7 @@
       <div class="rv-panel__head">
         <span class="rv-eyebrow">Archive</span>
         <h2>历史档案</h2>
-        <p>按案例查看已存证文件（点击案例展开）</p>
+        <p>按案例查看已存证文件与最近一次检测结论（点击案例展开）</p>
       </div>
       <p class="rv-src">数据来源：<code>GET /api/cases</code>（案例列表）与
         <code>GET /api/cases/&lt;case_id&gt;</code>（案例内文件）；
@@ -474,8 +474,17 @@
         return;
       }
       var html = files.map(function (f) {
+        // 2026-11-07 Owner：档案内显示最近一次分析结论（此前只有原件名与大小）
+        var a = f.analysis;
+        var stamp = a
+          ? '<span class="rv-item__m">上次：' + (a.score == null ? "—" : RV.esc(a.score)) + ' 分 · '
+            + RV.esc(a.risk_level || "—")
+            + (a.kernel_used ? ' · ' + RV.esc(a.kernel_used) : '')
+            + (a.status === "failed" ? ' · 失败' : '') + '</span>'
+          : '<span class="rv-item__m">未分析</span>';
         return '<div class="rv-item"><span class="rv-item__t">' + RV.esc(f.filename) + '</span>'
           + '<span class="rv-item__m">' + RV.esc(RV.fmtSize(f.size)) + '</span>'
+          + stamp
           + '<button type="button" class="ak-button ak-button--outline" data-analyze="' + RV.esc(f.filename) + '"'
           + ' data-caseid="' + RV.esc(caseId) + '" style="width:auto;height:32px;font-size:.75rem">分析此文件</button></div>';
       }).join("");

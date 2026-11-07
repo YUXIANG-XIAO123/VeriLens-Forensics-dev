@@ -398,6 +398,8 @@
         .case-item .meta, .empty { color: var(--muted); }
         .case-detail li { border-bottom-color: var(--line); color: var(--ink-soft); }
         .file-info { color: var(--muted); }
+        .file-analysis { margin-left: 10px; color: var(--ink); font: 11px/1.5 Consolas, "JetBrains Mono", monospace; }
+        .file-analysis.is-muted { color: var(--muted); }
         .loading { color: var(--muted); }
         @media (max-width: 768px) {
             .container { padding: 20px 16px 28px; max-width: 100%; }
@@ -1180,8 +1182,15 @@
                 if (d.files && d.files.length > 0) {
                     html += "<ul>";
                     d.files.forEach((f) => {
+                        // 2026-11-07 Owner：档案内显示该文件最近一次分析结论（此前只有原件与大小）
+                        const a = f.analysis;
+                        const stamp = a
+                            ? `<span class="file-analysis">上次：${a.score == null ? "—" : a.score} 分 · ${a.risk_level || "—"}`
+                              + (a.kernel_used ? ` · ${a.kernel_used}` : "")
+                              + (a.status === "failed" ? " · 失败" : "") + `</span>`
+                            : '<span class="file-analysis is-muted">未分析</span>';
                         // 已存证文件同样可一键打开报告页
-                        html += `<li><span>${f.filename} · ${formatSize(f.size)}</span>`
+                        html += `<li><span>${f.filename} · ${formatSize(f.size)}</span>${stamp}`
                             + `<button type="button" class="btn-mini" data-case="${d.case_id}" data-file="${f.filename}">查看报告</button></li>`;
                     });
                     html += "</ul>";
