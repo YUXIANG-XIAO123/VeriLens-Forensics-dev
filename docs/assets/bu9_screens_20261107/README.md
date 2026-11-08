@@ -1,7 +1,9 @@
 # B-U9 界面截图（#230）
 
 > 归属：#230 ｜ 采集人：庾杨发 ｜ 首批：2026-11-07 ｜ 终版：11-20 界面冻结后按同名文件替换
-> 配套录屏不入库（体积），见 #230 评论中的 Release 链接。
+> 配套录屏不入库（183.91 MB），Release 资产：
+> `https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/releases/download/demo-recordings-20261012/verilens_demo_bu9_20261107.mp4`
+> （2558×1438，约 7 分钟，托管于既有 `demo-recordings-20261012`）
 
 ## 一、文件清单
 
