@@ -5,14 +5,16 @@
     kernel = get_provider("traditional")   # 或 get_provider() 取默认可用内核
     result = kernel.analyze("path/to/image.png")
 
-已注册内核（5 个）：
-    open_vmunet       开源深度（VM-UNetV2，自然照片域）
+已注册内核（6 个；其中 2 个是内部内核，不进内核下拉）：
+    dfst              实验室 DFST-UNet（自然照片域；daily_image 的深度通道，internal）
+    open_vmunet       开源深度（VM-UNetV2，自然照片域；DFST 未就绪时回退，internal）
     doc_unet          自研深度（文档 / 票据域）
     ui_unet           自研深度（UI 截图域）★ Issue #66 路径 3
     traditional       传统四线索（拼接域；已升级「局部异常」口径）
-    daily_image       能力包（open_vmunet + traditional 融合）
+    daily_image       能力包（dfst 优先 → open_vmunet 回退，再与传统融合）
 """
 from . import (  # noqa: F401
+    dfst,
     provider_daily_image,
     provider_doc_unet,
     provider_open,
@@ -26,6 +28,7 @@ __all__ = [
     "get_provider",
     "list_providers",
     "register",
+    "dfst",
     "provider_open",
     "provider_doc_unet",
     "provider_ui_unet",

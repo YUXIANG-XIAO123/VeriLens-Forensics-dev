@@ -27,10 +27,10 @@ def _make_img(tmp_path, name="daily.png") -> str:
     return str(p)
 
 
-def _fake_deep(score=80.0, status="ok", source="live"):
+def _fake_deep(score=80.0, status="ok", source="live", provider="open_vmunet"):
     def analyze(self, image_path):
         ok = status == "ok"
-        return {"provider": "open_vmunet", "status": status, "message": "深度内核分析完成",
+        return {"provider": provider, "status": status, "message": "深度内核分析完成",
                 "score": score if ok else None,
                 "mask_path": "outputs/masks/x_mask.png" if ok else None,
                 "heatmap_path": "outputs/masks/x_heatmap.png" if ok else None,
@@ -81,15 +81,45 @@ def test_profile_note_reports_partial_channel(monkeypatch):
     assert "仅传统" in listed["daily_image"]["note"]         # 但必须说明只跑通一路
 
 
-def test_profile_note_empty_when_deep_ready(monkeypatch):
-    """两路都在时不加限定语。"""
+def test_profile_note_reports_backend(monkeypatch):
+    """深度通道就绪时，note 说明用的是哪个后端（下拉里就能看出换没换）。"""
     from forensics.kernels import base as KB
 
-    cls = KB._REGISTRY.get("open_vmunet")
-    monkeypatch.setattr(cls, "available", lambda self: True)
+    monkeypatch.setattr(KB._REGISTRY["open_vmunet"], "available", lambda self: True)
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: False)
 
     listed = {p["provider"]: p for p in list_providers()}
-    assert listed["daily_image"]["note"] == ""
+    assert "VM-UNet" in listed["daily_image"]["note"]
+
+
+def test_profile_prefers_dfst_when_ready(monkeypatch):
+    """dfst 与 open_vmunet 同时就绪时，note 应指认实验室 DFST。"""
+    from forensics.kernels import base as KB
+
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: True)
+    monkeypatch.setattr(KB._REGISTRY["open_vmunet"], "available", lambda self: True)
+
+    listed = {p["provider"]: p for p in list_providers()}
+    assert "DFST" in listed["daily_image"]["note"]
+    assert listed["dfst"]["selectable"] is False      # 内部内核，不进下拉
+    assert listed["open_vmunet"]["selectable"] is False
+
+
+def test_profile_uses_dfst_as_deep_channel(tmp_path, monkeypatch):
+    """dfst 就绪时能力包走 dfst，而不是 open_vmunet（同一融合口径）。"""
+    from forensics.kernels import base as KB
+
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: True)
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "analyze", _fake_deep(90.0, provider="dfst"))
+    monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(10.0))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(50.0))
+
+    r = get_provider("daily_image").analyze(_make_img(tmp_path))
+
+    assert r["meta"]["deep"]["provider"] == "dfst"
+    assert r["meta"]["profile"]["deep_backend"] == "dfst"
+    assert r["meta"]["profile"]["channels"] == ["dfst", "traditional"]
+    assert r["score"] == round(0.7 * 90.0 + 0.3 * 50.0) == 78
 
 
 def test_default_provider_unaffected_by_profile(monkeypatch):
