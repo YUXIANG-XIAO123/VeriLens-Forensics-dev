@@ -155,7 +155,6 @@ _DEEP_NAME_FALLBACK = {
     "open_vmunet": "自然照片（实拍图）· 开源深度内核",
     "doc_unet": "文档 / 票据（手机拍摄）· 自研内核（实验性）",
     "ui_unet": "手机截图（转账 / 订单 / 账单）· 自研内核",
-    "teacher_dfstunet": "研究内核（未启用）· 自研",
 }
 
 

@@ -5,8 +5,7 @@
     kernel = get_provider("traditional")   # 或 get_provider() 取默认可用内核
     result = kernel.analyze("path/to/image.png")
 
-已注册内核（6 个）：
-    teacher_dfstunet  老师 DFST-UNet（空壳，Gear 2）
+已注册内核（5 个）：
     open_vmunet       开源深度（VM-UNetV2，自然照片域）
     doc_unet          自研深度（文档 / 票据域）
     ui_unet           自研深度（UI 截图域）★ Issue #66 路径 3
@@ -17,7 +16,6 @@ from . import (  # noqa: F401
     provider_daily_image,
     provider_doc_unet,
     provider_open,
-    provider_teacher,
     provider_traditional,
     provider_ui_unet,
 )
@@ -28,7 +26,6 @@ __all__ = [
     "get_provider",
     "list_providers",
     "register",
-    "provider_teacher",
     "provider_open",
     "provider_doc_unet",
     "provider_ui_unet",

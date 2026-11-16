@@ -1,7 +1,7 @@
 """内核适配层：统一的"检测内核"插槽（契约 v1 §2-§3）。
 
 设计要点：
-- 三个内核（teacher_dfstunet / open_vmunet / traditional）实现同一抽象接口
+- 各内核（open_vmunet / doc_unet / ui_unet / traditional / daily_image）实现同一抽象接口
 - 上层（编排/融合/前端）只依赖 get_provider / analyze 的统一返回 dict
 - 任何内核失败都返回 status="failed" + 中文 message，绝不抛异常（Fail Gracefully）
 """
@@ -14,7 +14,7 @@ _REGISTRY: dict[str, type["KernelAdapter"]] = {}
 # 默认内核优先级（get_provider() 无参时按此顺序取第一个 available）。
 # daily_image（日常图片检测能力包）放在**末位**：它的 available() 只要有一个通道可用即为真，
 # 放在前面会改变无参调用的默认行为，故仅作为可选项列出、不参与默认选择。
-_PRIORITY = ("teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
+_PRIORITY = ("open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 
 
 class KernelAdapter(ABC):

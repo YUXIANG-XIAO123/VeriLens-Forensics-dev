@@ -58,7 +58,6 @@
 | `doc_unet` | **文档 / 票据**（收据、发票文字替换） | 有条件可用，泛化未完成 |
 | `open_vmunet` | 自然照片 | 由 `daily_image` 封装使用 |
 | `daily_image` | 自然照片（能力包） | 等价于 `auto` 双通道，非新增能力 |
-| `teacher_dfstunet` | Gear 2（老师 DFST-UNet） | **空壳**，等源码 |
 
 > `auto` = 默认双通道（open_vmunet + traditional）。选图后系统会自动识别图像域并推荐内核（识别结果与置信度均可见），用户在「域确认」步骤确认后才进入分析，不静默替换。
 
@@ -205,7 +204,7 @@ flowchart TD
 3. **`final` 有三种算法**。`kernel="auto"` 走加权 `round(0.7×深度 + 0.3×传统)`；显式选内核时 `domain_gate=True`，`final = round(0.7×深度)`，传统降为佐证；选 `traditional` 时根本不跑深度，`final` 就是传统分。
 4. **冲突标记不等于改用传统分**。`evidence_conflict` 只在深度 < 15 且传统 ≥ 40 时成立，还要 `TRAD_OVERRIDE_ON_CONFLICT` 开着、内核在 `CONFLICT_OVERRIDE_KERNELS`（当前只有 `ui_unet`）里。门控下其他内核触发冲突时，`final` 仍按深度出，只在结论里挂人工复核提示。
 5. **定位跟判分同源**。`select_localization` 读 `final.final_channel`，`fused` 也归深度（像素级掩膜只有深度通道产出）。报告页与 PDF 都读 `final.localization`，不要按 `evidence_conflict` 反推该用哪张图。
-6. **注册 6 个内核，不等于 6 个能出分**。`teacher_dfstunet` 是 Gear 2 占位空壳；`daily_image` 是把 `open_vmunet + traditional` 包成一个内核的能力包，不新增能力。各内核的实测状态见上面的「内核清单」。
+6. **注册 5 个内核，不等于 5 个能出分**。`daily_image` 是把 `open_vmunet + traditional` 包成一个内核的能力包，不新增能力。各内核的实测状态见上面的「内核清单」。
 
 接口字段与约束以 [`docs/architecture/内核接口契约_v1.md`](docs/architecture/内核接口契约_v1.md) 为准。
 
