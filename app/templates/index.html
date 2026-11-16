@@ -687,6 +687,7 @@
                 auto.textContent = "默认（不识别图像类型）";
                 kernelSelect.appendChild(auto);
                 for (const k of all) {
+                    if (k.selectable === false) continue;   // 内部内核（dfst / open_vmunet）不进下拉
                     const opt = document.createElement("option");
                     opt.value = k.provider;
                     // 2026-11-07 Owner：与工作台一致 —— 未就绪的内核也列出但禁用（不再静默丢弃），

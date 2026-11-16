@@ -185,8 +185,12 @@
     return RV.loadKernels().then(function (list) {
       state.kernels = list;
       var sel = $("kernelSelect");
-      sel.innerHTML = "";
+      // 2026-11-16：保留「默认」项。内部内核（dfst / open_vmunet）移出下拉后，
+      //   若把列表清空再填充，默认选中会落到第一个域内核（doc_unet）上；
+      //   域识别失败时就会拿文档内核去跑截图。默认项保证兜底是 auto。
+      sel.innerHTML = '<option value="auto">默认（不识别图像类型）</option>';
       list.forEach(function (k) {
+        if (k.selectable === false) return;   // 内部内核（dfst / open_vmunet）不进下拉，只取其标签
         var o = document.createElement("option");
         o.value = k.provider;
         o.textContent = k.label + "：" + k.provider
