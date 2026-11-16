@@ -27,6 +27,20 @@ def _make_img(tmp_path, name="daily.png") -> str:
     return str(p)
 
 
+@pytest.fixture(autouse=True)
+def _open_kernel_ready(monkeypatch):
+    """本文件假定「深度通道已配置」：把 open_vmunet 置为可用。
+
+    CI 上没有权重文件，`select_deep_provider()` 会认为两条深度通道都不可用而直接回退传统，
+    与本文件要测的「双通道融合」前提不符。需要「不可用」的用例在函数内再改回来即可。
+    """
+    from forensics.kernels import base as KB
+
+    cls = KB._REGISTRY.get("open_vmunet")
+    if cls is not None:
+        monkeypatch.setattr(cls, "available", lambda self: True)
+
+
 def _fake_deep(score=80.0, status="ok", source="live", provider="open_vmunet"):
     def analyze(self, image_path):
         ok = status == "ok"
