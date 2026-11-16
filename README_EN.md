@@ -55,7 +55,6 @@ upload → determine / confirm the domain → invoke the matching kernel → sus
 | `doc_unet` | **Documents / receipts** (receipt and invoice text replacement) | Conditionally usable; generalization incomplete |
 | `open_vmunet` | Natural photos | Used through the `daily_image` wrapper |
 | `daily_image` | Natural photos (capability pack) | Equivalent to the `auto` dual channel; adds no capability |
-| `teacher_dfstunet` | Gear 2 (DFST-UNet, lab) | **Placeholder**, waiting on source |
 
 > `auto` is the default dual channel (open_vmunet + traditional). After an image is selected the system identifies its domain and recommends a kernel, showing both the result and the confidence; the analysis starts only after the user confirms in the domain-confirmation step, and the kernel is never swapped silently.
 
@@ -202,7 +201,7 @@ Six places where the code reads backwards:
 3. **`final` has three formulas.** With `kernel="auto"` it is the weighted `round(0.7×deep + 0.3×trad)`; with an explicitly selected kernel, `domain_gate=True` and `final = round(0.7×deep)`, leaving traditional as corroboration; with `traditional` selected the deep channel does not run at all and `final` is the traditional score.
 4. **A conflict flag does not mean the traditional score is used.** `evidence_conflict` holds only when deep < 15 and traditional ≥ 40, and additionally requires `TRAD_OVERRIDE_ON_CONFLICT` to be on and the kernel to be in `CONFLICT_OVERRIDE_KERNELS` (currently `ui_unet` only). When another kernel trips the conflict under the gate, `final` still follows deep, and only a human-review note is attached.
 5. **Localization follows the same source as the score.** `select_localization` reads `final.final_channel`; `fused` counts as deep, because only the deep channel produces a pixel-level mask. The report page and the PDF both read `final.localization`; do not infer the image from `evidence_conflict`.
-6. **Six registered kernels do not mean six produce scores.** `teacher_dfstunet` is a Gear 2 placeholder; `daily_image` wraps `open_vmunet + traditional` into one kernel and adds no capability. Measured status per kernel is in the inventory above.
+6. **Five registered kernels do not mean five produce scores.** `daily_image` wraps `open_vmunet + traditional` into one kernel and adds no capability. Measured status per kernel is in the inventory above.
 
 Field definitions and constraints are governed by [`docs/architecture/内核接口契约_v1.md`](docs/architecture/内核接口契约_v1.md).
 
