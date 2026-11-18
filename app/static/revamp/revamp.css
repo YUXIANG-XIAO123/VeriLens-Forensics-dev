@@ -45,7 +45,9 @@ body {
   background: color-mix(in srgb, var(--ak-surface-canvas) 88%, transparent);
   backdrop-filter: blur(10px);
 }
-.rv-brand { display: flex; align-items: baseline; gap: var(--ak-space-3); }
+.rv-brand { display: flex; align-items: center; gap: var(--ak-space-3); }
+.rv-brand__logo { height: 40px; width: 40px; display: block; flex: 0 0 auto; }
+.rv-brand__logo + .rv-brand__mark { margin-left: calc(var(--ak-space-1) * -0.5); }
 .rv-brand__mark { font-family: var(--ak-font-serif); font-size: 1.65rem; font-weight: 900; line-height: 1; letter-spacing: .04em; }
 .rv-brand__mark sup { color: var(--ak-signal-action); font-size: .7rem; letter-spacing: var(--ak-type-wide); }
 .rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; letter-spacing: var(--ak-type-wide); }
