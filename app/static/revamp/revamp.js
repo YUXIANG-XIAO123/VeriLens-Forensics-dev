@@ -360,6 +360,10 @@
     html += '<section class="rv-panel"><div class="rv-panel__head">'
       + '<span class="rv-eyebrow">02 / Evidence</span><h2>定位证据图</h2><p>Q2 · 改在哪？</p></div>'
       + renderEvidenceImage(deep, trad, data.final)
+      + (data.final && data.final.localization && data.final.localization.region_text
+        ? '<p class="rv-note" style="margin-top: var(--ak-space-3);">'
+          + esc(data.final.localization.region_text) + '</p>'
+        : '')
       + '<div class="ak-tag-group" style="margin-top: var(--ak-space-4);">'
       + '<span class="ak-tag ak-tag--neutral">定位粒度：'
       + (deep && deep.meta && deep.meta.grid ? deep.meta.grid + "x" + deep.meta.grid + " 网格块级" : "粗粒度掩膜")

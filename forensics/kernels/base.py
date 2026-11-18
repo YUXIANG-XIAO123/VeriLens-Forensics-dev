@@ -14,7 +14,13 @@ _REGISTRY: dict[str, type["KernelAdapter"]] = {}
 # 默认内核优先级（get_provider() 无参时按此顺序取第一个 available）。
 # daily_image（日常图片检测能力包）放在**末位**：它的 available() 只要有一个通道可用即为真，
 # 放在前面会改变无参调用的默认行为，故仅作为可选项列出、不参与默认选择。
-_PRIORITY = ("teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
+# dfst（老师 DFST-UNet 真实权重）保守放在 traditional 之前、**不占**默认深度位：
+#   是否让它成为默认深度内核属开放问题（文档 §9 Q6），需 Owner 确认后再前置。
+# default_pipeline（「默认选项」两级流水线，2026-11-17）放在最前：它是产品语义上的
+#   首选模式（先 Swin-B 判 AI 生成，未命中再转 DFST），且只在两个子内核都可用时才 available，
+#   不会在缺权重的环境里抢占默认。
+_PRIORITY = ("default_pipeline", "teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet",
+             "dfst", "traditional", "daily_image", "daily_photo_dfst", "ai_generated")
 
 
 class KernelAdapter(ABC):

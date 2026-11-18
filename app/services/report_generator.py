@@ -280,6 +280,12 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         ["结果来源", _SOURCE_TEXT.get(str(final.get("source")), _txt(final.get("source")))],
     ]
 
+    # 2026-11-17：「默认选项」两级流水线——报告要写清这次是「AI 生成直接出结论」
+    #   还是「未判为 AI 生成 → 转 DFST 定位」，否则用户无法判断分数来自哪一级。
+    _pipe = final.get("pipeline") if isinstance(final.get("pipeline"), dict) else {}
+    if _pipe.get("note"):
+        verdict_fields.append(["判定路径", _txt(_pipe["note"])])
+
     interpretation = analysis.get("interpretation") if isinstance(analysis, dict) else None
     # Issue #209：标签取后端 label；旧缓存没有 label 时回退到同一份文案常量。
     if isinstance(interpretation, dict) and interpretation.get("status"):
@@ -293,6 +299,23 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         if interpretation.get("kernel_maturity"):
             maturity = "已验证" if interpretation["kernel_maturity"] == "stable" else "实验性"
             verdict_fields.append(["内核成熟度", maturity])
+
+    _loc = final.get("localization") if isinstance(final.get("localization"), dict) else {}
+    location_text = _txt(_loc.get("region_text"), "")
+    if location_text:
+        # 2026-11-17：把「哪里被改了」直接写进结论区，不让用户只看图自己猜
+        verdict_fields.append(["可疑区域位置", location_text])
+
+    _ai = final.get("ai_gen") if isinstance(final.get("ai_gen"), dict) else {}
+    if _ai.get("probability") is not None:
+        # 2026-11-17：AI 生成图鉴别为图像级判定，概率单列一行，避免与「区域篡改」混淆
+        ai_text = (f"{float(_ai['probability']) * 100:.1f}%"
+                   f"（{_ai.get('model', '')}，整图判定）")
+        if _ai.get("decision") == "camera_exif":
+            ai_text += "；检测到相机 EXIF，AI 判定不成立"
+        elif _ai.get("decision") == "inconsistent":
+            ai_text += "；原生切片结果矛盾，AI 判定不可信"
+        verdict_fields.append(["AI 生成概率", ai_text])
 
     _TYPE_CN = {
         "copy_move": "同图复制", "splice": "拼接", "inpaint": "修补填充",
@@ -368,6 +391,7 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "verdict_fields": verdict_fields,
         "notices": notices,
         "type_text": type_text,
+        "location_text": location_text,
         "method_block": method_block,
         "reading": reading_block,
         "engine_rows": _engine_rows(deep, trad),
@@ -403,6 +427,14 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         Spacer(1, 6),
         Paragraph(payload["type_text"], styles["body"]),
     ]
+
+    # 2026-11-17：定位结论 —— 直接回答「改在哪里」（区域清单由深度内核产出）
+    if payload.get("location_text"):
+        story += [
+            Spacer(1, 4),
+            Paragraph("改在哪（定位结论）", styles["cell_label"]),
+            Paragraph(escape(payload["location_text"]), styles["body"]),
+        ]
 
     # Issue #209：四类状态提示（域不匹配 / 实验性 / 降级 / 失败）。
     #   文本与结果页 / 报告页同源（payload["notices"]），此处只排版，不改写。
