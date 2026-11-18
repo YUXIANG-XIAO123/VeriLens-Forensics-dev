@@ -253,7 +253,7 @@ class AIGeneratedKernel(KernelAdapter):
                 ],
             },
         }
-        # 复用 provider_dfst 的区域描述口径：无区域时明确说明「不提供定位」
+        # 复用 dfst 内核的区域描述口径：无区域时明确说明「不提供定位」
         final["localization"] = {
             "source": "deep", "mask_path": None, "heatmap_path": None, "overlay_path": None,
             "regions": [],
