@@ -74,7 +74,7 @@ def test_profile_kernel_registered_and_listed():
     assert k is not None and k.provider == "daily_image"
     listed = {p["provider"]: p for p in list_providers()}
     assert "daily_image" in listed
-    assert "能力包" in listed["daily_image"]["label"]   # 2026-09-27：label 改为「适用优先」文案
+    assert listed["daily_image"]["label"] == "自然照片"   # 2026-11-18：标签改为应用式短名
 
 
 def test_kernel_list_always_carries_note_field():
@@ -95,28 +95,29 @@ def test_profile_note_reports_partial_channel(monkeypatch):
     assert "仅传统" in listed["daily_image"]["note"]         # 但必须说明只跑通一路
 
 
-def test_profile_note_reports_backend(monkeypatch):
-    """深度通道就绪时，note 说明用的是哪个后端（下拉里就能看出换没换）。"""
-    from forensics.kernels import base as KB
+def test_profile_note_empty_when_deep_ready(monkeypatch):
+    """深度通道就绪时不加后缀：下拉只显示短名（2026-11-18 改）。
 
-    monkeypatch.setattr(KB._REGISTRY["open_vmunet"], "available", lambda self: True)
-    monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: False)
-
-    listed = {p["provider"]: p for p in list_providers()}
-    assert "VM-UNet" in listed["daily_image"]["note"]
-
-
-def test_profile_prefers_dfst_when_ready(monkeypatch):
-    """dfst 与 open_vmunet 同时就绪时，note 应指认实验室 DFST。"""
+    用的是哪条深度通道属于技术信息，放结果页 DEPTH 行与报告里，不塞进下拉。
+    """
     from forensics.kernels import base as KB
 
     monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: True)
     monkeypatch.setattr(KB._REGISTRY["open_vmunet"], "available", lambda self: True)
 
     listed = {p["provider"]: p for p in list_providers()}
-    assert "DFST" in listed["daily_image"]["note"]
+    assert listed["daily_image"]["note"] == ""
     assert listed["dfst"]["selectable"] is False      # 内部内核，不进下拉
     assert listed["open_vmunet"]["selectable"] is False
+
+
+def test_kernel_labels_are_user_facing():
+    """下拉用短名：标签里不出现 provider id，也不用「自研内核」这类内部说法。"""
+    for item in list_providers():
+        label = item["label"]
+        assert item["provider"] not in label, f"{item['provider']} 的标签仍带 provider id"
+        assert "内核" not in label, f"{item['provider']} 的标签仍带「内核」"
+        assert len(label) <= 12, f"{item['provider']} 的标签过长：{label}"
 
 
 def test_profile_uses_dfst_as_deep_channel(tmp_path, monkeypatch):

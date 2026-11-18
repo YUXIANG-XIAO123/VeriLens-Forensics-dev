@@ -74,7 +74,7 @@
         <div id="domainBox"><div class="rv-empty">请先选择图片。</div></div>
         <div class="rv-field" style="margin-top: var(--ak-space-4);">
           <label for="kernelSelect">检测模式（内核）</label>
-          <select id="kernelSelect"><option value="auto">默认（不识别图像类型）</option></select>
+          <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
         </div>
         <p class="rv-hint" id="scopeNote">—</p>
         <div class="rv-actions">
@@ -189,12 +189,12 @@
       // 2026-11-16：保留「默认」项。内部内核（dfst / open_vmunet）移出下拉后，
       //   若把列表清空再填充，默认选中会落到第一个域内核（doc_unet）上；
       //   域识别失败时就会拿文档内核去跑截图。默认项保证兜底是 auto。
-      sel.innerHTML = '<option value="auto">默认（不识别图像类型）</option>';
+      sel.innerHTML = '<option value="" disabled selected>请选择检测模式</option>';
       list.forEach(function (k) {
         if (k.selectable === false) return;   // 内部内核（dfst / open_vmunet）不进下拉，只取其标签
         var o = document.createElement("option");
         o.value = k.provider;
-        o.textContent = k.label + "：" + k.provider
+        o.textContent = k.label
           + (k.available ? (k.note ? "（" + k.note + "）" : "") : "（未就绪）");
         o.disabled = !k.available;
         sel.appendChild(o);
@@ -204,7 +204,9 @@
   }
   function updateScopeNote() {
     var v = $("kernelSelect").value;
-    $("scopeNote").textContent = "适用域声明：" + RV.scopeNote(v);
+    $("scopeNote").textContent = v
+      ? "适用域声明：" + RV.scopeNote(v)
+      : "适用域声明：请先选择检测模式";
   }
   $("kernelSelect").addEventListener("change", updateScopeNote);
 
@@ -354,16 +356,25 @@
   // 第一步：确认当前路径（域与内核）—— 只确认，不触发分析
   $("domainConfirmBtn").addEventListener("click", function () {
     if (!state.file) return;
+    if (!$("kernelSelect").value) {
+      $("confirmHint").textContent = "请先选择检测模式再确认路径。";
+      return;
+    }
     state.confirmed = true;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = false;
     $("confirmHint").textContent = "已确认当前路径（内核："
-      + ($("kernelSelect").value || "auto") + "）。确认无误后点「确认路径后开始分析」。";
+      + RV.kernelLabel($("kernelSelect").value)
+      + "）。确认无误后点「确认路径后开始分析」。";
   });
 
   // 第二步：开始分析
   $("submitBtn").addEventListener("click", function () {
     if (!state.file || !state.confirmed) return;
+    if (!$("kernelSelect").value) {
+      $("confirmHint").textContent = "请先选择检测模式再开始分析。";
+      return;
+    }
     $("submitBtn").disabled = true;
     $("domainConfirmBtn").disabled = true;
     $("confirmHint").textContent = "已确认，分析中…";

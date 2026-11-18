@@ -161,7 +161,7 @@ class DailyImageKernel(KernelAdapter):
     provider = "daily_image"
     maturity = "experimental"   # 2026-09-19 声明
     domain = "photo"
-    label = "自然照片（实拍图）· 能力包（深度 + 传统）"
+    label = "自然照片"
     # Issue #84/#75：与 analyze meta（PROVIDER_PROFILE）中的 scope_note 同源同文
     scope_note = ("适用：自然拍摄照片的局部篡改；"
                   "不适用：UI 截图、手机拍摄的文档 / 票据；同图复制（copy-move）基本不适用")
@@ -176,16 +176,12 @@ class DailyImageKernel(KernelAdapter):
         return trad is not None and trad.available()
 
     def note(self) -> str:
-        """说明深度通道实际用的是谁；只跑通传统时给出限定语。
+        """只在深度通道缺失时给限定语；正常时不加任何后缀。
 
-        前端把这段文字追加在「（…）」里，避免只显示一个没有限定的「可用」。
+        界面上的选项文案保持短名（「自然照片」），后端用的是哪条深度通道
+        属于技术信息，放在结果页的 DEPTH 行与报告里，不塞进下拉。
         """
-        deep = select_deep_provider()
-        if deep is None:
-            return "深度通道未就绪，仅传统可用"
-        if deep == "dfst":
-            return "深度 DFST-UNet"
-        return "深度 VM-UNet（DFST 未就绪）"
+        return "" if select_deep_provider() else "深度通道未就绪，仅传统可用"
 
     def analyze(self, image_path: str) -> dict:
         t0 = time.time()

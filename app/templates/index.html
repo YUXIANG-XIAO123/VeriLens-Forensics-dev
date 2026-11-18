@@ -481,7 +481,7 @@
                     <div class="dom-field">
                         <label class="field-label" for="kernelSelect">检测模式（内核）</label>
                         <select id="kernelSelect" name="kernel">
-                            <option value="auto">默认（不识别图像类型）</option>
+                            <option value="" disabled selected>请选择检测模式</option>
                         </select>
                     </div>
                     <p class="dom-scope" id="kernelHint">—</p>
@@ -630,6 +630,11 @@
         }
 
         domainConfirmBtn && domainConfirmBtn.addEventListener("click", () => {
+            if (kernelSelect && !kernelSelect.value) {
+                errorBox.textContent = "请先选择检测模式（内核）后再确认路径。";
+                errorBox.classList.add("show");
+                return;
+            }
             domainConfirmed = true;
             domainConfirmState.textContent = "PATH CONFIRMED";
             submitBtn.textContent = "开始分析";
@@ -646,7 +651,7 @@
         //   未登记 scope_note 时如实显示「未登记适用范围」。图标为内联 SVG（不引入图标库/emoji）。
         let KERNEL_INDEX = {};      // provider -> {provider, label, available, scope_note, note}
         // 2026-11-07 Owner：提示由 3 行缩为 1 行（沿用工作台写法）。
-        const AUTO_HINT_TEXT = "默认模式：不识别图像类型，使用 open_vmunet + traditional 融合。已知图片类型时建议按类型选内核。";
+        const PLACEHOLDER_HINT_TEXT = "请先选择检测模式；选图后系统会自动识别类型并推荐。";
         function kernelScopeText(provider) {
             const info = KERNEL_INDEX[provider];
             return (info && info.scope_note) ? info.scope_note : "未登记适用范围";
@@ -654,8 +659,8 @@
         function updateKernelHint() {
             const box = document.getElementById("kernelHint");
             if (!box || !kernelSelect) return;
-            const v = kernelSelect.value || "auto";
-            box.textContent = (v === "auto" ? "" : "适用域声明：") + (v === "auto" ? AUTO_HINT_TEXT : kernelScopeText(v));
+            const v = kernelSelect.value;
+            box.textContent = v ? ("适用域声明：" + kernelScopeText(v)) : PLACEHOLDER_HINT_TEXT;
             // 2026-11-07：原 kernelCurrent 行（「当前检测模式：…（由你手动选择）」）已并入下拉选项文本，
             //   该元素已从模板移除；此处不再写入，保留 null 判断仅为兼容旧缓存页面。
             const cur = document.getElementById("kernelCurrent");
@@ -682,10 +687,12 @@
                 for (const k of (body.data.kernels || [])) KERNEL_INDEX[k.provider] = k;
                 const all = (body.data.kernels || []).filter((k) => k.provider !== "auto");
                 kernelSelect.innerHTML = "";
-                const auto = document.createElement("option");
-                auto.value = "auto";
-                auto.textContent = "默认（不识别图像类型）";
-                kernelSelect.appendChild(auto);
+                const ph = document.createElement("option");
+                ph.value = "";
+                ph.disabled = true;
+                ph.selected = true;
+                ph.textContent = "请选择检测模式";
+                kernelSelect.appendChild(ph);
                 for (const k of all) {
                     if (k.selectable === false) continue;   // 内部内核（dfst / open_vmunet）不进下拉
                     const opt = document.createElement("option");
@@ -745,9 +752,9 @@
             { at: 5,   text: () => "正在整理证据" },
         ];
         function selectedKernelLabel() {
-            if (!kernelSelect) return "默认";
-            const v = kernelSelect.value || "auto";
-            if (v === "auto") return "默认（open_vmunet + traditional）";
+            if (!kernelSelect) return "未选择";
+            const v = kernelSelect.value;
+            if (!v) return "未选择";
             return (KERNEL_INDEX[v] && KERNEL_INDEX[v].label) || v;
         }
         let stageTimer = null;
@@ -1099,7 +1106,7 @@
                 ? (used === "traditional"
                     ? "传统线索（仅传统通道，未跑深度）"
                     : `${usedLabel}（${used}）+ 传统线索（佐证）`
-                      + (selMode === "auto" ? "　※ 默认模式不识别图像类型" : ""))
+                      + (selMode === "auto" ? "　※ 未指定检测模式，使用通用双通道" : ""))
                 : "—";
             // 适用域声明：内核自述（scope_note），未登记时如实显示「未登记适用范围」
             const scopeEl = document.getElementById("rScopeNote");
