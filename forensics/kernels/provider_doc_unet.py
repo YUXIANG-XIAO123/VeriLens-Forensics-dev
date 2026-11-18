@@ -139,9 +139,9 @@ class DocUNet(KernelAdapter):
     provider = "doc_unet"
     maturity = "experimental"   # 2026-09-19 声明
     domain = "doc"
-    label = "文档 / 票据（手机拍摄）· 自研内核（实验性）"
+    label = "文档与票据"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
-    scope_note = "适用：手机拍摄的文档/收据；UI 截图未验证且实测不适用"
+    scope_note = "实验性，泛化未完成；适用：手机拍摄的文档 / 收据；UI 截图实测不适用"
 
     def available(self) -> bool:
         return is_ready()

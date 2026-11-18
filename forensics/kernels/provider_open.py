@@ -57,7 +57,7 @@ class OpenVMUNet(KernelAdapter):
     provider = "open_vmunet"
     maturity = "experimental"   # 2026-09-19 声明
     domain = "photo"
-    label = "自然照片（实拍图）· 开源深度内核"
+    label = "自然照片（开源深度）"
     # 2026-11-16：作为 daily_image 深度通道的回退实现，不再单列在下拉里
     #   （与 dfst 同为自然照片域，同列会让用户不知道选哪个）。
     selectable = False

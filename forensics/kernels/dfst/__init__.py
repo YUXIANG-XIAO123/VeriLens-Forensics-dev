@@ -60,7 +60,7 @@ class DFSTKernel(KernelAdapter):
     provider = "dfst"
     maturity = "experimental"      # 域内已实测（Columbia），未做跨数据集泛化
     domain = "photo"
-    label = "自然照片（实拍图）· 实验室 DFST-UNet"
+    label = "自然照片（实验室深度）"
     scope_note = SCOPE_NOTE
     selectable = False             # 仅作为 daily_image 的深度通道，不单独下拉
 

@@ -152,9 +152,11 @@ def _normalize(analysis: dict) -> tuple[dict, dict, dict, dict]:
 # 2026-09-27 Owner：文书里的内核名改为**以内核自述为准**（单一数据源，避免与 provider.label 漂移；
 #   此前这里硬编码一份副本，改 provider 文案时会漏改）。
 _DEEP_NAME_FALLBACK = {
-    "open_vmunet": "自然照片（实拍图）· 开源深度内核",
-    "doc_unet": "文档 / 票据（手机拍摄）· 自研内核（实验性）",
-    "ui_unet": "手机截图（转账 / 订单 / 账单）· 自研内核",
+    "dfst": "自然照片（实验室深度）",
+    "open_vmunet": "自然照片（开源深度）",
+    "daily_image": "自然照片",
+    "doc_unet": "文档与票据",
+    "ui_unet": "手机截图",
 }
 
 
