@@ -179,7 +179,7 @@ class AIGeneratedKernel(KernelAdapter):
     provider = "ai_generated"
     maturity = "experimental"
     domain = "photo"
-    label = "AI 生成图鉴别（整图判定，不定位）"
+    label = "AI 生成鉴别"
     scope_note = PROFILE["scope_note"]
 
     def available(self) -> bool:

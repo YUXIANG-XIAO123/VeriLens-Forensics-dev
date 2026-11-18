@@ -58,13 +58,23 @@ def _write_meta(case_dir: Path, meta: dict) -> None:
 
 
 def _list_files(case_dir: Path) -> list[dict]:
-    """列出案例目录下的存证文件（不含元信息），按文件名排序。"""
+    """列出案例目录下的存证文件（不含元信息），按文件名排序。
+
+    2026-11-07 Owner：附带该文件「最近一次分析」摘要（若已分析过）。
+    档案此前只存原件与 SHA256，看不出当时判了多少分；摘要按归档文件名存在
+    case.json 的 `analyses` 里，同一文件重复分析只保留最近一次。
+    """
     if not case_dir.is_dir():
         return []
+    analyses = _read_meta(case_dir).get("analyses")
+    analyses = analyses if isinstance(analyses, dict) else {}
     files = []
     for p in sorted(case_dir.iterdir()):
         if p.is_file() and p.name != META_NAME:
-            files.append({"filename": p.name, "size": p.stat().st_size})
+            item = {"filename": p.name, "size": p.stat().st_size}
+            if isinstance(analyses.get(p.name), dict):
+                item["analysis"] = analyses[p.name]
+            files.append(item)
     return files
 
 
@@ -114,6 +124,35 @@ def get_case(case_id: str, upload_dir=None) -> dict:
     summary = _case_summary(case_dir, cid)
     summary["files"] = _list_files(case_dir)
     return {"success": True, "data": summary}
+
+
+ANALYSIS_FIELDS = ("score", "risk_level", "risk_text", "final_channel", "kernel_used", "status")
+
+
+def record_analysis(case_id: str, filename: str, summary: dict, upload_dir=None) -> dict:
+    """记录某存证文件「最近一次分析」的摘要，供档案页展示。
+
+    - 只取白名单字段（ANALYSIS_FIELDS），其余忽略，避免把整份 payload 写进 case.json
+    - 同一 (case_id, filename) 重复分析覆盖更新，不留历史版本
+    - 案例或文件不存在时不新建，返回 success=False（分析本身不受影响）
+    """
+    upload_dir = _resolve_upload_dir(upload_dir)
+    cid = sanitize_case_id(case_id)
+    case_dir = _case_dir(upload_dir, cid)
+    if not case_dir.is_dir():
+        return {"success": False, "message": f"案例 {cid} 不存在"}
+    if not (case_dir / filename).is_file():
+        return {"success": False, "message": f"案例 {cid} 内无文件 {filename}"}
+
+    meta = _read_meta(case_dir)
+    analyses = meta.get("analyses")
+    analyses = analyses if isinstance(analyses, dict) else {}
+    entry = {k: summary.get(k) for k in ANALYSIS_FIELDS if k in summary}
+    entry["analyzed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    analyses[filename] = entry
+    meta["analyses"] = analyses
+    _write_meta(case_dir, meta)
+    return {"success": True, "data": entry}
 
 
 def validate_file(filename: str, size: int) -> tuple[bool, str]:

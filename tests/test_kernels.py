@@ -16,9 +16,9 @@ def _make_img(tmp_path) -> str:
 
 
 def test_list_providers_contains_all_registered():
-    """六个内核全部注册（2026-09-17 修订：原断言只覆盖早期三个内核）。"""
+    """五个内核全部注册（2026-11-16 移除 teacher 占位后由 6 个减为 5 个）。"""
     names = {p["provider"] for p in list_providers()}
-    assert {"teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet",
+    assert {"open_vmunet", "doc_unet", "ui_unet",
             "traditional", "daily_image"} <= names
 
 
@@ -62,9 +62,8 @@ def test_default_provider_falls_back_to_traditional(tmp_path, monkeypatch):
       现显式将其他内核置为不可用，使断言与环境无关。
     """
     from forensics.kernels import base as KB
-    for name in ("teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet",
-                 "dfst", "daily_image", "daily_photo_dfst", "ai_generated",
-                 "default_pipeline"):
+    for name in ("open_vmunet", "doc_unet", "ui_unet", "dfst", "daily_image",
+                 "daily_photo_dfst", "ai_generated", "default_pipeline"):
         cls = KB._REGISTRY.get(name)
         if cls is not None:
             monkeypatch.setattr(cls, "available", lambda self: False)
@@ -83,12 +82,6 @@ def test_traditional_analyze_ok(tmp_path):
 def test_open_provider_fails_gracefully(tmp_path, no_weights):
     # 无权重环境：返回 failed + 中文 message，绝不抛异常
     r = get_provider("open_vmunet").analyze(_make_img(tmp_path))
-    assert r["status"] == "failed"
-    assert r["message"]
-
-
-def test_teacher_provider_fails_gracefully(tmp_path):
-    r = get_provider("teacher_dfstunet").analyze(_make_img(tmp_path))
     assert r["status"] == "failed"
     assert r["message"]
 

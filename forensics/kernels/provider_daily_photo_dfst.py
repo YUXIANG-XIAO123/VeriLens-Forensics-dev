@@ -53,7 +53,7 @@ class DailyPhotoDfstKernel(KernelAdapter):
     provider = "daily_photo_dfst"
     maturity = "experimental"
     domain = "photo"
-    label = "日常图片（照片）· DFST-UNet 定位（仅深度）"
+    label = "照片检测 · DFST"
     scope_note = PROFILE["scope_note"]
 
     def available(self) -> bool:

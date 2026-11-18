@@ -23,7 +23,7 @@ class TraditionalKernel(KernelAdapter):
     provider = "traditional"
     maturity = "stable"   # 2026-09-19 声明
     domain = "splice"
-    label = "拼接 / 粘贴痕迹 · 传统线索"
+    label = "拼接与合成"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
     scope_note = ("适用：拼接类篡改（不同来源图块压缩历史不一致）；"
                   "不适用：UI 截图（实测恒为 0）、同图复制（copy-move）")

@@ -9,11 +9,15 @@
 统一返回结构：
     成功：{"success": true, "data": {...}}
     失败：{"success": false, "message": "中文原因"}
+
+2026-11-07 新增：
+    GET  /api/cases/<case_id>/same-source  同源版本分组（同图不同篡改 → 各自结论对照）
 """
 from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
+from ..services import same_source
 from ..services.storage import create_case, get_case, handle_upload, list_cases
 
 upload_bp = Blueprint("upload", __name__)
@@ -62,3 +66,30 @@ def api_get_case(case_id: str):
     result = get_case(case_id)
     code = 200 if result["success"] else 404
     return jsonify(result), code
+
+
+@upload_bp.get("/api/cases/<case_id>/same-source")
+def api_case_same_source(case_id: str):
+    """同源版本分组：同一张原图的多个篡改版本归一组，附各自最近一次结论。
+
+    判定见 `app/services/same_source.py`（尺寸 + pHash + 像素差异率，三条同时满足）。
+    纯读操作，不写任何文件。
+    """
+    detail = get_case(case_id)
+    if not detail["success"]:
+        return jsonify(detail), 404
+
+    data = detail["data"]
+    case_dir = same_source.case_dir_for(case_id)
+    files = [
+        {
+            "filename": f["filename"],
+            "path": case_dir / f["filename"],
+            "size": f.get("size"),
+            "analysis": f.get("analysis"),
+        }
+        for f in data.get("files", [])
+    ]
+    result = same_source.list_groups(case_dir, files)
+    result["data"]["case_id"] = data["case_id"]
+    return jsonify(result), 200

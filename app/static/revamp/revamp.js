@@ -120,7 +120,7 @@
   function kernelLabel(provider) {
     if (!provider) return "未执行";
     var k = KERNEL_INDEX[provider];
-    return k ? (k.label + "：" + provider) : provider;
+    return k ? (k.note ? k.label + "（" + k.note + "）" : k.label) : provider;
   }
 
   /* 适用域声明：一律取内核自述 scope_note；未登记时如实兜底（不硬编码映射表） */

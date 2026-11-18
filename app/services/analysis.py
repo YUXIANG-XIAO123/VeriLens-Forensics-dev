@@ -18,20 +18,22 @@ from pathlib import Path
 from forensics.evidence_reading import build_reading
 from forensics.fusion import fuse
 from forensics.kernels import get_provider, list_providers
+from forensics.kernels.provider_daily_image import select_deep_provider
 from forensics.method_note import describe_method
 
 from .status_text import copy_for
 
-DEEP_PROVIDER = "open_vmunet"
+DEEP_PROVIDER = "open_vmunet"     # 最终兜底：深度通道优先级见 kernel_provider 的 select_deep_provider()
 TRAD_PROVIDER = "traditional"
-PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（VM 深度 + 传统，融合为单一结论）
+PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（深度 + 传统，融合为单一结论）
 # 能力包类内核：内部已给出 fusion 结论，编排层不再拼双通道、不再二次融合。
 # daily_photo_dfst（2026-11-17）=「日常图片 · DFST 专项」：只跑 DFST 深度，不接传统通道。
+# ai_generated（2026-11-17）= 整图 AI 生成判定，不定位。
 # default_pipeline（2026-11-17）=「默认选项」：Swin-B 先判 AI 生成，未命中再转 DFST 定位。
 PROFILE_PROVIDERS = (PROFILE_PROVIDER, "daily_photo_dfst", "ai_generated", "default_pipeline")
 DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（默认 60s）
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
-VALID_KERNELS = ("auto", "open_vmunet", "doc_unet", "ui_unet", "dfst", "traditional",
+VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional",
                  "daily_image", "daily_photo_dfst", "ai_generated", "default_pipeline")
 
 
@@ -85,13 +87,14 @@ def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
     超时 / 异常 → 返回 failed dict（由融合层按 §6 规则 2 回退传统，最终 `source="fallback"`）。
     说明：超时后工作线程无法强制中断，本函数立即返回失败结果、不再等待（页面不转圈死等）。
 
-    provider_name: 指定深度内核（Issue #66 新增）；None 时用默认 DEEP_PROVIDER。
-                   用于选中文档域内核（doc_unet）等非默认深度内核。
+    provider_name: 指定深度内核（Issue #66 新增）；None 时按优先级取
+                   （dfst → open_vmunet，见 `select_deep_provider`），保证 auto
+                   与 daily_image 两个入口对同一张图给出同一结论。
     """
-    provider = get_provider(provider_name or DEEP_PROVIDER)
+    name = provider_name or select_deep_provider() or DEEP_PROVIDER
+    provider = get_provider(name)
     if provider is None:
-        return _failed(provider_name or DEEP_PROVIDER,
-                       f"深度内核未注册（{provider_name or DEEP_PROVIDER}）")
+        return _failed(name, f"深度内核未注册（{name}）")
 
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="deep-infer")
     try:
@@ -101,12 +104,12 @@ def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
         # 2026-09-19 Owner：失败时也要报【实际选定的内核】，而不是默认内核。
         #   此前硬编码 DEEP_PROVIDER，导致「选了 doc_unet 但超时」被误报成 open_vmunet 失败。
         return _failed(
-            provider_name or DEEP_PROVIDER,
+            name,
             f"深度推理超时（>{timeout:g}s），已回退传统线索",
             elapsed_ms=int(timeout * 1000),
         )
     except Exception as exc:  # provider 已 fail-gracefully，此处兜底第三方异常
-        return _failed(provider_name or DEEP_PROVIDER, f"深度通道异常：{exc}")
+        return _failed(name, f"深度通道异常：{exc}")
     finally:
         executor.shutdown(wait=False)
 
@@ -133,18 +136,10 @@ def run_profile(image_path: str, provider_name: str = PROFILE_PROVIDER) -> dict:
     # 2026-09-28（Q3）：与 run_analysis 对齐 —— 能力包的单结论也附篡改手法说明。
     if not final.get("method_note"):
         final["method_note"] = describe_method(deep, trad, final)
-    # 2026-11-17：定位描述（「哪里被改了」）随结论一起下发，供结果页 / 报告直接展示。
-    #   能力包只跑深度通道，故定位固定取深度产物。
-    deep_meta = deep.get("meta") or {}
-    final["localization"] = {
-        "source": "deep",
-        "mask_path": deep.get("mask_path"),
-        "heatmap_path": deep.get("heatmap_path"),
-        "overlay_path": deep.get("overlay_path"),
-        "regions": deep_meta.get("regions") or [],
-        "region_text": deep_meta.get("region_text"),
-        "basis": "定位取与 final 同源的通道",
-    }
+    # 2026-10-30（#186）对齐：能力包路径此前缺 localization，报告层只能回退猜测；
+    #   与 run_analysis 同口径 —— 定位取与 final 同源的通道。
+    if not final.get("localization"):
+        final["localization"] = select_localization(final, deep, trad)
     return {
         "final": final,
         "traditional": trad,

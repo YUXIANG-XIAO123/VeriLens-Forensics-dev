@@ -268,6 +268,9 @@
             color: var(--ink);
             font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
             position: relative;
+            /* 2026-11-07 Owner：主界面改为铺满屏（原为居中窄卡片 920px） */
+            display: block;
+            padding: 0;
         }
         body::before {
             content: "";
@@ -281,12 +284,14 @@
         .container {
             position: relative;
             background: var(--paper);
-            border: 1px solid rgba(23,59,74,.12);
-            border-radius: 16px;
-            box-shadow: 0 18px 48px rgba(23,59,74,.12);
-            padding: 34px 42px 38px;
-            width: 920px;
-            max-width: 94vw;
+            /* 2026-11-07 Owner：铺满屏 —— 去掉卡片边框与限宽，内容区随视口伸展 */
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            padding: 26px clamp(20px, 3vw, 56px) 40px;
+            width: 100%;
+            max-width: 100%;
+            min-height: 100vh;
         }
         .brandbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 26px; }
         .brand { display: flex; align-items: center; gap: 12px; }
@@ -317,8 +322,26 @@
         .field-label { color: var(--muted); font-size: 12px; letter-spacing: .02em; }
         .field input, .field select { border-color: var(--line); border-radius: 7px; background: rgba(255,255,255,.8); color: var(--ink); }
         .field input:focus, .field select:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px var(--indigo-soft); }
-        .kernel-hint, .guess-box { background: #f4f7f7; border-left-color: var(--indigo); color: var(--ink-soft); }
-        .domain-confirm { display: none; margin-top: 14px; padding: 14px 16px; background: #f7f7fc; border: 1px solid #c9ccec; border-left: 4px solid var(--indigo); border-radius: 8px; }
+        /* 2026-11-07 Owner：检测模式区改为工作台页的简洁形态 ——
+           域识别卡 → 内核下拉 → 适用域声明 → 一步确认。
+           原来的 kernelCurrent / kernelHint 图标条 / 蓝色边框确认框不再使用。 */
+        .dom-title { color: var(--ink); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; font-size: 17px; font-weight: 600; margin-bottom: 5px; }
+        .dom-copy { color: var(--muted); font-size: 12.5px; line-height: 1.7; margin-bottom: 14px; }
+        .dom-field { margin-top: 14px; }
+        .dom-scope { color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 7px; }
+        .guess-box {
+            border: 1px solid var(--line); border-left: 3px solid var(--ink);
+            border-radius: 8px; background: rgba(255,255,255,.72);
+            padding: 12px 14px; color: var(--ink-soft); font-size: 13px; line-height: 1.7;
+        }
+        .guess-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; }
+        .guess-tag { font: 10px/1.4 Consolas, "JetBrains Mono", monospace; letter-spacing: .08em; color: var(--indigo); border: 1px solid var(--indigo); border-radius: 999px; padding: 2px 9px; }
+        .guess-name { color: var(--ink); font-weight: 600; }
+        .guess-conf { color: var(--muted); font: 11px/1.5 Consolas, "JetBrains Mono", monospace; }
+        .domain-confirm { display: block; margin-top: 16px; padding: 0; background: none; border: none; }
+        .domain-confirm-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 0; }
+        .domain-confirm-btn { width: auto; margin-top: 0; padding: 10px 18px; font-size: 13.5px; }
+        .domain-confirm-state { color: var(--muted); font: 10.5px/1.5 Consolas, "JetBrains Mono", monospace; letter-spacing: .05em; }
         #uploadForm.stage-1 .field, #uploadForm.stage-1 #domainConfirm, #uploadForm.stage-1 #submitBtn, #uploadForm.stage-1 #loadingBox, #uploadForm.stage-1 #analysisStageCaption { display: none; }
         #uploadForm.stage-2 #analysisStageCaption, #uploadForm.stage-2 #submitBtn, #uploadForm.stage-2 #loadingBox { display: none; }
         #uploadForm.stage-3 #dropZone, #uploadForm.stage-3 .field, #uploadForm.stage-3 #domainConfirm { display: none; }
@@ -326,12 +349,6 @@
         #uploadForm.stage-4 { display: none; }
         #uploadForm.stage-4 + .error { margin-top: 0; }
         #uploadForm.stage-1 .stage-caption, #uploadForm.stage-2 .stage-caption, #uploadForm.stage-3 .stage-caption { display: block; }
-        .domain-confirm.show { display: block; }
-        .domain-confirm-title { color: var(--ink); font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; font-size: 15px; font-weight: 600; }
-        .domain-confirm-copy { color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 4px; }
-        .domain-confirm-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-        .domain-confirm-btn { width: auto; margin-top: 0; padding: 9px 16px; font-size: 13px; }
-        .domain-confirm-state { color: var(--success); font: 11px/1.5 Consolas, "JetBrains Mono", monospace; }
         .stage-caption { color: var(--muted); font: 10px/1.5 Consolas, "JetBrains Mono", monospace; letter-spacing: .04em; margin: 0 0 9px; }
         /* Issue #96：桌面端左右布局 —— 左：图片上传与预览；右：域识别结果 + 内核确认 + 适用说明。
            ≤768px（含 390px）单列。 */
@@ -381,9 +398,11 @@
         .case-item .meta, .empty { color: var(--muted); }
         .case-detail li { border-bottom-color: var(--line); color: var(--ink-soft); }
         .file-info { color: var(--muted); }
+        .file-analysis { margin-left: 10px; color: var(--ink); font: 11px/1.5 Consolas, "JetBrains Mono", monospace; }
+        .file-analysis.is-muted { color: var(--muted); }
         .loading { color: var(--muted); }
         @media (max-width: 768px) {
-            .container { padding: 24px 18px 28px; max-width: 96vw; }
+            .container { padding: 20px 16px 28px; max-width: 100%; }
             .brandbar, .page-intro { align-items: flex-start; flex-direction: column; }
             .system-meta { text-align: left; }
             h1 { font-size: 25px; }
@@ -450,32 +469,28 @@
             </div>
             <div class="upload-col">
                 <div class="field">
-                    <label class="field-label" for="kernelSelect">检测模式</label>
-                    <select id="kernelSelect" name="kernel">
-                        <option value="auto">默认（不识别图像类型）</option>
-                    </select>
-                    <div class="kernel-current" id="kernelCurrent"></div>
-                    <div class="kernel-hint" id="kernelHint">
-                        <span class="kernel-hint-inner">
-                            <svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#656bc4" stroke-width="1.2" aria-hidden="true">
-                                <circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>
-                            </svg>
-                            <span>按图像类型选择内核；选错会导致结论不适用。</span>
-                        </span>
+                    <div class="stage-caption">02 / DOMAIN · 用户确认分析路径</div>
+                    <h3 class="dom-title" id="domainConfirmTitle">图像域与内核确认</h3>
+                    <p class="dom-copy" id="domainConfirmCopy">系统只推测、不替你决定；确认后才开始分析。</p>
+
+                    <!-- 2026-11-07 Owner：域识别结果改为工作台样式的一行状态卡。
+                         2026-09-19：识别框默认可见（显示「待选图」），避免此前隐藏导致
+                         「自动识别没有了」的误解。 -->
+                    <div class="guess-box show" id="guessBox">选图后自动识别图像类型并推荐内核。</div>
+
+                    <div class="dom-field">
+                        <label class="field-label" for="kernelSelect">检测模式（内核）</label>
+                        <select id="kernelSelect" name="kernel">
+                            <option value="" disabled selected>请选择检测模式</option>
+                        </select>
                     </div>
-                    <!-- 2026-09-19 Owner：识别框默认可见（显示"待选图"状态）。
-                         此前默认隐藏，用户打开页面看不到它，会以为「自动识别没有了」。 -->
-                    <div class="guess-box show" id="guessBox">
-                        选图后会自动识别图像类型并推荐内核（也可在上方手动指定）。
-                    </div>
+                    <p class="dom-scope" id="kernelHint">—</p>
                     <!-- Issue #96：置信度语义说明（常驻，避免把「判断把握」误读成「篡改概率」） -->
                     <span class="conf-note">识别置信度表示「系统对图像类型的判断把握」，不代表图片被篡改的概率。</span>
+
                     <div class="domain-confirm" id="domainConfirm">
-                        <div class="stage-caption">02 / DOMAIN · 用户确认分析路径</div>
-                        <div class="domain-confirm-title" id="domainConfirmTitle">请确认图像域与分析内核</div>
-                        <div class="domain-confirm-copy" id="domainConfirmCopy">系统建议仅供参考。确认后才会进入正式分析，用户也可以先手动修改上方检测模式。</div>
                         <div class="domain-confirm-actions">
-                            <button type="button" class="btn domain-confirm-btn" id="domainConfirmBtn">确认当前路径</button>
+                            <button type="button" class="btn btn-outline domain-confirm-btn" id="domainConfirmBtn">确认当前路径</button>
                             <span class="domain-confirm-state" id="domainConfirmState">WAITING FOR CONFIRMATION</span>
                         </div>
                     </div>
@@ -615,6 +630,11 @@
         }
 
         domainConfirmBtn && domainConfirmBtn.addEventListener("click", () => {
+            if (kernelSelect && !kernelSelect.value) {
+                errorBox.textContent = "请先选择检测模式（内核）后再确认路径。";
+                errorBox.classList.add("show");
+                return;
+            }
             domainConfirmed = true;
             domainConfirmState.textContent = "PATH CONFIRMED";
             submitBtn.textContent = "开始分析";
@@ -629,45 +649,22 @@
         // Issue #84（并入 #75）：内核「适用说明」以 /api/kernels 返回的 scope_note 为准 ——
         //   scope_note 由内核自述（KernelAdapter 类属性），前端【不硬编码】provider→文案映射表；
         //   未登记 scope_note 时如实显示「未登记适用范围」。图标为内联 SVG（不引入图标库/emoji）。
-        let KERNEL_INDEX = {};      // provider -> {provider, label, available, scope_note}
-        const AUTO_HINT_TEXT = "默认模式：不识别图像类型，使用 open_vmunet + traditional 融合。若已知图片类型，建议在下方按类型选择内核。";
+        let KERNEL_INDEX = {};      // provider -> {provider, label, available, scope_note, note}
+        // 2026-11-07 Owner：提示由 3 行缩为 1 行（沿用工作台写法）。
+        const PLACEHOLDER_HINT_TEXT = "请先选择检测模式；选图后系统会自动识别类型并推荐。";
         function kernelScopeText(provider) {
             const info = KERNEL_INDEX[provider];
             return (info && info.scope_note) ? info.scope_note : "未登记适用范围";
         }
-        const KH_INFO_SVG = '<svg class="kh-icon" viewBox="0 0 20 20" fill="none" stroke="#656bc4" stroke-width="1.2" aria-hidden="true">'
-            + '<circle cx="10" cy="10" r="7"/><line x1="10" y1="9.2" x2="10" y2="13.6"/>'
-            + '<circle cx="10" cy="6.7" r="0.5" fill="#656bc4"/></svg>';
         function updateKernelHint() {
             const box = document.getElementById("kernelHint");
             if (!box || !kernelSelect) return;
-            const v = kernelSelect.value || "auto";
-            const text = v === "auto" ? AUTO_HINT_TEXT : kernelScopeText(v);
-            box.innerHTML = '<span class="kernel-hint-inner">' + KH_INFO_SVG + '<span></span></span>';
-            box.querySelector(".kernel-hint-inner > span:last-child").textContent = text;
-            // 2026-09-27 Owner：把「当前到底选了哪个模式」常显出来，
-            //   并标明是系统自动选的还是用户选的 —— 避免「不知道有没有自动选」。
+            const v = kernelSelect.value;
+            box.textContent = v ? ("适用域声明：" + kernelScopeText(v)) : PLACEHOLDER_HINT_TEXT;
+            // 2026-11-07：原 kernelCurrent 行（「当前检测模式：…（由你手动选择）」）已并入下拉选项文本，
+            //   该元素已从模板移除；此处不再写入，保留 null 判断仅为兼容旧缓存页面。
             const cur = document.getElementById("kernelCurrent");
-            if (cur) {
-                const opt = kernelSelect.selectedOptions && kernelSelect.selectedOptions[0];
-                const label = opt ? opt.textContent : v;
-                const autoSet = kernelSelect.dataset.autoSet === "1";
-                cur.innerHTML = "";
-                const line = document.createElement("span");
-                line.textContent = "当前检测模式：" + label;
-                cur.appendChild(line);
-                const tag = document.createElement("span");
-                tag.className = "auto-tag";
-                // 2026-09-27 修正：手动选择优先判定 —— 用户改过就应显示「由你手动选择」，
-                //   不能因为 autoSet 尚未清空而误标为「系统自动选择」。
-                if (manualPicked) {
-                    tag.textContent = "（由你手动选择）";
-                    cur.appendChild(tag);
-                } else if (autoSet) {
-                    tag.textContent = "（系统按识别结果自动选择）";
-                    cur.appendChild(tag);
-                }
-            }
+            if (cur) cur.remove();
         }
         if (kernelSelect) kernelSelect.addEventListener("change", function () {
             manualPicked = true;            // 用户主动选过（含主动选「默认」）
@@ -688,16 +685,23 @@
                 // Issue #84：全量登记（含不可用内核），供下拉说明与结果页回查 label / scope_note
                 KERNEL_INDEX = {};
                 for (const k of (body.data.kernels || [])) KERNEL_INDEX[k.provider] = k;
-                const avail = (body.data.kernels || []).filter((k) => k.available && k.provider !== "auto");
+                const all = (body.data.kernels || []).filter((k) => k.provider !== "auto");
                 kernelSelect.innerHTML = "";
-                const auto = document.createElement("option");
-                auto.value = "auto";
-                auto.textContent = "默认（不识别图像类型）";
-                kernelSelect.appendChild(auto);
-                for (const k of avail) {
+                const ph = document.createElement("option");
+                ph.value = "";
+                ph.disabled = true;
+                ph.selected = true;
+                ph.textContent = "请选择检测模式";
+                kernelSelect.appendChild(ph);
+                for (const k of all) {
+                    if (k.selectable === false) continue;   // 内部内核（dfst / open_vmunet）不进下拉
                     const opt = document.createElement("option");
                     opt.value = k.provider;
-                    opt.textContent = k.label;
+                    // 2026-11-07 Owner：与工作台一致 —— 未就绪的内核也列出但禁用（不再静默丢弃），
+                    //   有 note（如「深度通道未就绪，仅传统可用」）时附在标签后。
+                    opt.textContent = k.label
+                        + (k.available ? (k.note ? "（" + k.note + "）" : "") : "（未就绪）");
+                    opt.disabled = !k.available;
                     kernelSelect.appendChild(opt);
                 }
                 // 说明：图像类型识别不作为一个「模式」放在这里 ——
@@ -748,9 +752,9 @@
             { at: 5,   text: () => "正在整理证据" },
         ];
         function selectedKernelLabel() {
-            if (!kernelSelect) return "默认";
-            const v = kernelSelect.value || "auto";
-            if (v === "auto") return "默认（open_vmunet + traditional）";
+            if (!kernelSelect) return "未选择";
+            const v = kernelSelect.value;
+            if (!v) return "未选择";
             return (KERNEL_INDEX[v] && KERNEL_INDEX[v].label) || v;
         }
         let stageTimer = null;
@@ -889,26 +893,36 @@
                     updateConfirmGate();   // 2026-09-27：自动选好后刷新门禁（否则会停在「请先选择检测模式」）
                 }
                 const pct = Math.round((d.confidence || 0) * 100);
+                // 2026-11-07 Owner：改成工作台的 DOMAIN 状态条（标签 + 类型 + 置信度），结论句另起一行。
                 box.innerHTML = "";
-                const s1 = document.createElement("span");
+                const line = document.createElement("div");
+                line.className = "guess-line";
+                const tag = document.createElement("span");
+                tag.className = "guess-tag";
+                tag.textContent = "DOMAIN · " + (d.domain || "unknown");
+                const nameEl = document.createElement("span");
+                nameEl.className = "guess-name";
+                nameEl.textContent = d.name || "未知图像类型";
+                const confEl = document.createElement("span");
+                confEl.className = "guess-conf";
+                confEl.textContent = `识别置信度 ${pct}%` + (d.confidence_text ? `（${d.confidence_text}）` : "");
+                line.appendChild(tag);
+                line.appendChild(nameEl);
+                line.appendChild(confEl);
+
+                const s1 = document.createElement("p");
+                s1.className = "guess-note";
                 if (autoSwitch && autoPicked) {
-                    s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
-                        + ` → 已自动选择「${d.kernel}」内核。`;
+                    s1.textContent = `已按识别结果预选内核「${d.kernel}」，可手动更改；确认后开始分析。`;
                 } else if (autoSwitch) {
                     // 2026-10-10（Issue #147）：识别置信度够，但该内核在本机不可用（权重缺失）
                     //   → 如实说明，不假装已自动选择。
-                    s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
-                        + ` → 但该内核在本机不可用（缺少权重文件），未自动选择，请手动指定图片类型。`;
+                    s1.textContent = "该内核在本机不可用（缺少权重文件），未自动选择，请手动指定图片类型。";
                 } else if (conf >= 0.6) {
-                    s1.textContent = `系统推测：${d.name}（置信度${d.confidence_text}，${pct}%）`
-                        + ` → 置信度不足以自动切换，请在上方确认或手动选择内核。`;
+                    s1.textContent = "置信度不足以自动切换，请确认或手动选择内核。";
                 } else {
-                    s1.textContent = `图像类型识别不确定（最高仅 ${pct}%）`
-                        + ` → 未自动选择内核，请在上方手动指定图片类型。`;
+                    s1.textContent = "识别结果不确定，未自动选择内核，请手动指定图片类型。";
                 }
-                const s2 = document.createElement("span");
-                s2.className = "guess-note";
-                s2.textContent = "如与实际情况不符，请在上方「检测模式」手动切换；本推测仅供参考。";
                 const retry = document.createElement("button");
                 retry.type = "button";
                 retry.className = "guess-retry";
@@ -917,9 +931,9 @@
                     const f = fileInput.files[0];
                     if (f) guessDomain(f);
                 });
-                s2.appendChild(retry);
+                s1.appendChild(retry);
+                box.appendChild(line);
                 box.appendChild(s1);
-                box.appendChild(s2);
             } catch (err) {
                 box.classList.add("show");
                 box.textContent = "图像类型识别请求失败，请手动选择检测模式后确认路径。";
@@ -1092,7 +1106,7 @@
                 ? (used === "traditional"
                     ? "传统线索（仅传统通道，未跑深度）"
                     : `${usedLabel}（${used}）+ 传统线索（佐证）`
-                      + (selMode === "auto" ? "　※ 默认模式不识别图像类型" : ""))
+                      + (selMode === "auto" ? "　※ 未指定检测模式，使用通用双通道" : ""))
                 : "—";
             // 适用域声明：内核自述（scope_note），未登记时如实显示「未登记适用范围」
             const scopeEl = document.getElementById("rScopeNote");
@@ -1176,8 +1190,15 @@
                 if (d.files && d.files.length > 0) {
                     html += "<ul>";
                     d.files.forEach((f) => {
+                        // 2026-11-07 Owner：档案内显示该文件最近一次分析结论（此前只有原件与大小）
+                        const a = f.analysis;
+                        const stamp = a
+                            ? `<span class="file-analysis">上次：${a.score == null ? "—" : a.score} 分 · ${a.risk_level || "—"}`
+                              + (a.kernel_used ? ` · ${a.kernel_used}` : "")
+                              + (a.status === "failed" ? " · 失败" : "") + `</span>`
+                            : '<span class="file-analysis is-muted">未分析</span>';
                         // 已存证文件同样可一键打开报告页
-                        html += `<li><span>${f.filename} · ${formatSize(f.size)}</span>`
+                        html += `<li><span>${f.filename} · ${formatSize(f.size)}</span>${stamp}`
                             + `<button type="button" class="btn-mini" data-case="${d.case_id}" data-file="${f.filename}">查看报告</button></li>`;
                     });
                     html += "</ul>";

@@ -45,7 +45,9 @@ body {
   background: color-mix(in srgb, var(--ak-surface-canvas) 88%, transparent);
   backdrop-filter: blur(10px);
 }
-.rv-brand { display: flex; align-items: baseline; gap: var(--ak-space-3); }
+.rv-brand { display: flex; align-items: center; gap: var(--ak-space-3); }
+.rv-brand__logo { height: 40px; width: 40px; display: block; flex: 0 0 auto; }
+.rv-brand__logo + .rv-brand__mark { margin-left: calc(var(--ak-space-1) * -0.5); }
 .rv-brand__mark { font-family: var(--ak-font-serif); font-size: 1.65rem; font-weight: 900; line-height: 1; letter-spacing: .04em; }
 .rv-brand__mark sup { color: var(--ak-signal-action); font-size: .7rem; letter-spacing: var(--ak-type-wide); }
 .rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; letter-spacing: var(--ak-type-wide); }
@@ -258,6 +260,18 @@ img:not([src]), img[src=""] { display: none; }
 /* ---------------------------------------------------------------- 指标与表格 */
 .rv-metrics { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin-top: var(--ak-space-3); }
 .rv-metrics .ak-counter { margin: 0; }
+.rv-subtitle { margin: var(--ak-space-4) 0 var(--ak-space-2); color: var(--ak-text-primary); font-family: var(--ak-font-mono); font-size: .75rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase; }
+/* 2026-11-07 Owner：同源对比的案例块 —— 沿用「历史档案」条目的深底 + 左竖线 */
+.rv-case {
+  margin-bottom: var(--ak-space-4);
+  padding: var(--ak-space-4);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
+  border-left: var(--ak-line-hairline) solid var(--ak-signal-info);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 62%, transparent);
+}
+.rv-case__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ak-space-3); margin-bottom: var(--ak-space-3); }
+.rv-case__name { color: var(--ak-text-primary); font-family: var(--ak-font-mono); font-weight: 700; font-size: 1rem; word-break: break-all; }
+.rv-case .rv-subtitle { margin-top: 0; }
 .rv-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 .rv-table th, .rv-table td { padding: var(--ak-space-3); text-align: left; border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
 .rv-table th { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase; }

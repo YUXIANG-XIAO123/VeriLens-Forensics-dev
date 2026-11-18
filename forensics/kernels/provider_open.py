@@ -57,7 +57,10 @@ class OpenVMUNet(KernelAdapter):
     provider = "open_vmunet"
     maturity = "experimental"   # 2026-09-19 声明
     domain = "photo"
-    label = "自然照片（实拍图）· 开源深度内核"
+    label = "自然照片（开源深度）"
+    # 2026-11-16：作为 daily_image 深度通道的回退实现，不再单列在下拉里
+    #   （与 dfst 同为自然照片域，同列会让用户不知道选哪个）。
+    selectable = False
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
     scope_note = ("适用：自然拍摄照片的局部篡改；"
                   "不适用：UI 截图、文档 / 票据（请改用 ui_unet / doc_unet）")

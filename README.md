@@ -56,11 +56,11 @@
 | `ui_unet` | **UI 截图**（手机屏幕截图） | 训练分布内 94%（⚠️ **历史数据，缺权重指纹 / 数据清单 / 口径记录，不可复跑**；复跑实测 43.5% 检出 / 3.9% 误报，见 #106）· 跨设备 19% · 真实 App 改图 0/12（#159）；**域门控保留同向性保护后有效检出 11/12**（#159 裁定，2026-10-28；12/12 过线中另有 1 张为原图自带假阳性，不计入）· **STFD 全量 3932 张检出 16.0%，掩膜与改动区 IoU 0.0058**（#217） |
 | `traditional` | **拼接**（ELA / 噪声 / ghost / 边缘；权重 0.35 / 0.30 / 0.30 / 0.05） | 拼接过线 12/25；自然图 0/40 过线；**电商 UI 截图存在已知假阳性**（#109：17 张里 8 张超 25，最高 43.5，ELA + ghost 主导）· **STFD 全量过 45 线 59.4%，61 张干净图 0 张过线、最高 44.0**（#217，余量 1.0 分） |
 | `doc_unet` | **文档 / 票据**（收据、发票文字替换） | 有条件可用，泛化未完成 |
-| `open_vmunet` | 自然照片 | 由 `daily_image` 封装使用 |
-| `daily_image` | 自然照片（能力包） | 等价于 `auto` 双通道，非新增能力 |
-| `teacher_dfstunet` | Gear 2（老师 DFST-UNet） | **空壳**，等源码 |
+| `dfst` | 自然照片（能力包深度通道，**内部**） | Columbia 留出集 24 拼接 + 24 真实：阈值 0.7 时 F1 0.842 / IoU 0.816 / 误报 1/24；权重与模型定义不入库，未配置时自动跳过 |
+| `open_vmunet` | 自然照片（`dfst` 未就绪时的回退，**内部**） | 由 `daily_image` 封装使用 |
+| `daily_image` | 自然照片（能力包） | 等价于 `auto` 双通道，非新增能力；深度通道 dfst 优先 |
 
-> `auto` = 默认双通道（open_vmunet + traditional）。选图后系统会自动识别图像域并推荐内核（识别结果与置信度均可见），用户在「域确认」步骤确认后才进入分析，不静默替换。
+> `auto` = 默认双通道（深度 dfst 优先、open_vmunet 回退 + traditional）。选图后系统会自动识别图像域并推荐内核（识别结果与置信度均可见），用户在「域确认」步骤确认后才进入分析，不静默替换。
 
 ## 指标引用规则（Issue #166）
 
@@ -91,7 +91,7 @@
 |---|---|---|
 | 域识别 | MobileNetV3-small，4 类（ui / doc / photo / splice） | **可用**：真实截图实测 5/5 判对（95–98%）；跨设备未测 |
 | UI 截图内核 `ui_unet` | 自研轻量 UNet（1.08 M 参数）+ 块级聚合出分（tail99 + T=0.95 / K=2）；`mask_path` 输出**像素级掩膜**（prob_map ≥ 0.5，契约 §12.3.2），块级并集经 `meta.mask_block_path` 作对照档 | **域内可用**：训练分布内 94%（历史数据，不可复跑）· 跨设备 19% · 真实 App 改图 11/12（#183 后；深度通道自身 0/12）· STFD 全量 16.0%、掩膜 IoU 0.0058（#217） |
-| 自然照片 `daily_image` | `open_vmunet` 深度 + `traditional` 传统 + 融合层 | **有条件可用**：Columbia AUC 0.869（@45 acc 79.6%）；GRIP ≈ 0.5（对本批无区分力） |
+| 自然照片 `daily_image` | `dfst`（就绪时）/ `open_vmunet`（回退）深度 + `traditional` 传统 + 融合层 | **有条件可用**：Columbia 24 拼接 + 24 真实、DFST 阈值 0.7 时 F1 0.842 / IoU 0.816 / 误报 1/24（该 1 张为整片误报 41%，与大面积真改动不可区分）；叠加传统后 AUC 0.869（@45 acc 79.6%）；GRIP ≈ 0.5（对本批无区分力） |
 | 文档 / 票据 `doc_unet` | 独立深度内核 | **experimental**：检出 36–61%，无阈值可同时满足「误报 ≤10% + 检出 ≥85%」→ 不得声称可用 |
 | 传统辅证 `traditional` | ELA / 噪声 / JPEG-ghost / 边缘 四线索（权重 0.35 / 0.30 / 0.30 / 0.05） | **作为佐证可用**：Columbia AUC 0.800；自然图像存在系统性假阳性（D12 已修 edge 主导问题）；**电商 UI 截图仍有已知假阳性**（#109：8/17 超 25，最高 43.5，ELA + ghost 主导，源于商品图多轮 JPEG 压缩史） |
 | 融合决策 | `final = 0.7·deep + 0.3·trad` + 冲突覆盖规则 + D13 域门控 | **可用**：Columbia AUC 0.869；参数经 112 组扫描确认无需调整 |
@@ -151,7 +151,7 @@ python -m app.app                          # 启动
 
 ```
 工作台（默认）      http://127.0.0.1:5000/
-                    顶部四分区：上传图片 / 待复核 / 历史档案 / 新版本判定
+                    顶部四分区：上传图片 / 待复核 / 历史档案 / 同源对比
 
 经典视图            http://127.0.0.1:5000/main
                     五阶段步骤条：上传原图 → 域确认 → 分析 → 证据复核 → 归档
@@ -165,10 +165,16 @@ python -m app.app                          # 启动
 
 ```
 权重        见 Releases（tag weights-20260926），不入库
+            实验室 DFST-UNet 的权重与模型定义都不入本仓库：
+            权重放 weights/dfst_natural.pth，模型定义路径写 forensics/config_local.py
 演示样本    examples/demo/（4 组配对图 + 说明）
 运行说明    docs/运行与演示指南_20260918.md
 演示脚本    docs/演示脚本.md
 ```
+
+**提交纪律（CI 硬拦）**：`scripts/check_no_private_assets.py` 会在 CI 里检查本次改动的文件，
+命中「权重文件 / `weights/` 目录 / `config_local.py` / 实验室模型定义 / 单文件 >50 MB」直接 fail。
+`.gitignore` 只防手滑，拦不住 `fusion_su_modify.py` 这类实验室代码，所以这道检查放在提交环节。
 
 环境搭建细节与排错见 `docs/运行与演示指南_20260918.md`；开发流程见 `docs/development-handbook.md`。
 
@@ -205,7 +211,7 @@ flowchart TD
 3. **`final` 有三种算法**。`kernel="auto"` 走加权 `round(0.7×深度 + 0.3×传统)`；显式选内核时 `domain_gate=True`，`final = round(0.7×深度)`，传统降为佐证；选 `traditional` 时根本不跑深度，`final` 就是传统分。
 4. **冲突标记不等于改用传统分**。`evidence_conflict` 只在深度 < 15 且传统 ≥ 40 时成立，还要 `TRAD_OVERRIDE_ON_CONFLICT` 开着、内核在 `CONFLICT_OVERRIDE_KERNELS`（当前只有 `ui_unet`）里。门控下其他内核触发冲突时，`final` 仍按深度出，只在结论里挂人工复核提示。
 5. **定位跟判分同源**。`select_localization` 读 `final.final_channel`，`fused` 也归深度（像素级掩膜只有深度通道产出）。报告页与 PDF 都读 `final.localization`，不要按 `evidence_conflict` 反推该用哪张图。
-6. **注册 6 个内核，不等于 6 个能出分**。`teacher_dfstunet` 是 Gear 2 占位空壳；`daily_image` 是把 `open_vmunet + traditional` 包成一个内核的能力包，不新增能力。各内核的实测状态见上面的「内核清单」。
+6. **注册 6 个内核，不等于 6 个能出分**。`dfst` / `open_vmunet` 是 `daily_image` 内部的深度通道（`selectable=False`，不进下拉）；`daily_image` 是把「深度 + traditional」包成一个内核的能力包，不新增能力。各内核的实测状态见上面的「内核清单」。
 
 接口字段与约束以 [`docs/architecture/内核接口契约_v1.md`](docs/architecture/内核接口契约_v1.md) 为准。
 

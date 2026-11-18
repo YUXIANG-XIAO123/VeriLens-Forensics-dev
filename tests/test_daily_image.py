@@ -27,10 +27,24 @@ def _make_img(tmp_path, name="daily.png") -> str:
     return str(p)
 
 
-def _fake_deep(score=80.0, status="ok", source="live"):
+@pytest.fixture(autouse=True)
+def _open_kernel_ready(monkeypatch):
+    """本文件假定「深度通道已配置」：把 open_vmunet 置为可用。
+
+    CI 上没有权重文件，`select_deep_provider()` 会认为两条深度通道都不可用而直接回退传统，
+    与本文件要测的「双通道融合」前提不符。需要「不可用」的用例在函数内再改回来即可。
+    """
+    from forensics.kernels import base as KB
+
+    cls = KB._REGISTRY.get("open_vmunet")
+    if cls is not None:
+        monkeypatch.setattr(cls, "available", lambda self: True)
+
+
+def _fake_deep(score=80.0, status="ok", source="live", provider="open_vmunet"):
     def analyze(self, image_path):
         ok = status == "ok"
-        return {"provider": "open_vmunet", "status": status, "message": "深度内核分析完成",
+        return {"provider": provider, "status": status, "message": "深度内核分析完成",
                 "score": score if ok else None,
                 "mask_path": "outputs/masks/x_mask.png" if ok else None,
                 "heatmap_path": "outputs/masks/x_heatmap.png" if ok else None,
@@ -60,7 +74,67 @@ def test_profile_kernel_registered_and_listed():
     assert k is not None and k.provider == "daily_image"
     listed = {p["provider"]: p for p in list_providers()}
     assert "daily_image" in listed
-    assert "能力包" in listed["daily_image"]["label"]   # 2026-09-27：label 改为「适用优先」文案
+    assert listed["daily_image"]["label"] == "自然照片"   # 2026-11-18：标签改为应用式短名
+
+
+def test_kernel_list_always_carries_note_field():
+    """note 是内核清单的固定字段（空串表示无补充），前端按需拼接。"""
+    for p in list_providers():
+        assert isinstance(p.get("note"), str)
+
+
+def test_profile_note_reports_partial_channel(monkeypatch):
+    """深度不可用时，"可用"必须带限定语——能力包只跑通了传统通道。"""
+    from forensics.kernels import base as KB
+
+    cls = KB._REGISTRY.get("open_vmunet")
+    monkeypatch.setattr(cls, "available", lambda self: False)
+
+    listed = {p["provider"]: p for p in list_providers()}
+    assert listed["daily_image"]["available"] is True      # 传统仍可出结果
+    assert "仅传统" in listed["daily_image"]["note"]         # 但必须说明只跑通一路
+
+
+def test_profile_note_empty_when_deep_ready(monkeypatch):
+    """深度通道就绪时不加后缀：下拉只显示短名（2026-11-18 改）。
+
+    用的是哪条深度通道属于技术信息，放结果页 DEPTH 行与报告里，不塞进下拉。
+    """
+    from forensics.kernels import base as KB
+
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: True)
+    monkeypatch.setattr(KB._REGISTRY["open_vmunet"], "available", lambda self: True)
+
+    listed = {p["provider"]: p for p in list_providers()}
+    assert listed["daily_image"]["note"] == ""
+    assert listed["dfst"]["selectable"] is False      # 内部内核，不进下拉
+    assert listed["open_vmunet"]["selectable"] is False
+
+
+def test_kernel_labels_are_user_facing():
+    """下拉用短名：标签里不出现 provider id，也不用「自研内核」这类内部说法。"""
+    for item in list_providers():
+        label = item["label"]
+        assert item["provider"] not in label, f"{item['provider']} 的标签仍带 provider id"
+        assert "内核" not in label, f"{item['provider']} 的标签仍带「内核」"
+        assert len(label) <= 12, f"{item['provider']} 的标签过长：{label}"
+
+
+def test_profile_uses_dfst_as_deep_channel(tmp_path, monkeypatch):
+    """dfst 就绪时能力包走 dfst，而不是 open_vmunet（同一融合口径）。"""
+    from forensics.kernels import base as KB
+
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "available", lambda self: True)
+    monkeypatch.setattr(KB._REGISTRY["dfst"], "analyze", _fake_deep(90.0, provider="dfst"))
+    monkeypatch.setattr(OpenVMUNet, "analyze", _fake_deep(10.0))
+    monkeypatch.setattr(TraditionalKernel, "analyze", _fake_trad(50.0))
+
+    r = get_provider("daily_image").analyze(_make_img(tmp_path))
+
+    assert r["meta"]["deep"]["provider"] == "dfst"
+    assert r["meta"]["profile"]["deep_backend"] == "dfst"
+    assert r["meta"]["profile"]["channels"] == ["dfst", "traditional"]
+    assert r["score"] == round(0.7 * 90.0 + 0.3 * 50.0) == 78
 
 
 def test_default_provider_unaffected_by_profile(monkeypatch):
@@ -71,9 +145,8 @@ def test_default_provider_unaffected_by_profile(monkeypatch):
       现显式将其余内核置为不可用，使断言与环境无关。
     """
     from forensics.kernels import base as KB
-    for name in ("teacher_dfstunet", "open_vmunet", "doc_unet", "ui_unet",
-                 "dfst", "daily_image", "daily_photo_dfst", "ai_generated",
-                 "default_pipeline"):
+    for name in ("open_vmunet", "doc_unet", "ui_unet", "dfst", "daily_image",
+                 "daily_photo_dfst", "ai_generated", "default_pipeline"):
         cls = KB._REGISTRY.get(name)
         if cls is not None:
             monkeypatch.setattr(cls, "available", lambda self: False)

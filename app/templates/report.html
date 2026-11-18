@@ -838,8 +838,9 @@
         //   此前无论实跑 ui_unet / doc_unet，报告上都写「open_vmunet / VM-UNetV2」。
         //   Issue #75：label 优先取 /api/kernels 下发的（内核自述），仅作回退保留 KN_NAME。
         const KN_NAME = {
-            ui_unet: "手机截图（转账 / 订单 / 账单）· 自研内核", doc_unet: "文档 / 票据（手机拍摄）· 自研内核（实验性）", open_vmunet: "自然照片（实拍图）· 开源深度内核",
-            daily_image: "日常图片检测（能力包）", teacher_dfstunet: "研究内核",
+            ui_unet: "手机截图", doc_unet: "文档与票据",
+            dfst: "自然照片（实验室深度）", open_vmunet: "自然照片（开源深度）",
+            daily_image: "自然照片",
         };
         const deepName = (deep && deep.provider)
             ? ((KERNEL_INDEX[deep.provider] && KERNEL_INDEX[deep.provider].label)

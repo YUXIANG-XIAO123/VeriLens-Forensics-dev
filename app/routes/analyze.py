@@ -141,6 +141,20 @@ def api_analyze():
         return jsonify({"success": False, "message": result["error"]}), 400
 
     final = result["final"]
+    # 2026-11-07 Owner：把本次结论写进案例存证，档案页可看到「上次判了多少」。
+    #   只记摘要（分数/档位/最终分来源/实际内核/状态），不写整份 payload；
+    #   同一文件重复分析覆盖为最近一次。记录失败不影响分析返回。
+    try:
+        storage.record_analysis(image["case_id"], image["filename"], {
+            "score": final.get("score"),
+            "risk_level": final.get("risk_level"),
+            "risk_text": final.get("risk_text"),
+            "final_channel": final.get("final_channel"),
+            "kernel_used": result.get("kernel_used"),
+            "status": final.get("status"),
+        })
+    except Exception:  # noqa: BLE001 —— 档案记录失败不应让分析请求失败
+        pass
     payload = {
         "image": {k: image[k] for k in ("case_id", "filename", "original_name", "sha256", "size")},
         "kernel": result["kernel"],

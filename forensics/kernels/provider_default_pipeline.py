@@ -61,7 +61,7 @@ class DefaultPipelineKernel(KernelAdapter):
     provider = "default_pipeline"
     maturity = "experimental"
     domain = "photo"
-    label = "默认选项（AI 生成 → DFST 定位）"
+    label = "默认选项"
     scope_note = PROFILE["scope_note"]
 
     def available(self) -> bool:
