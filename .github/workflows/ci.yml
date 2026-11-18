@@ -11,9 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # 私有资产拦截要 diff 到 base 分支，需要完整历史
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      # 2026-11-18：私有资产拦截（权重 / 实验室代码）。
+      #   背景：.gitignore 只拦 *.pth / *.pt，拦不住 fusion_su_modify.py 这类实验室代码，
+      #   也拦不住改名的权重。DFST 接入后权重与模型定义都放在仓库外，靠人记不可靠，
+      #   改由 CI 在提交时硬拦（脚本无第三方依赖，放在装依赖之前跑，失败即止）。
+      - name: 私有资产拦截（权重 / 实验室代码）
+        run: python scripts/check_no_private_assets.py
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip

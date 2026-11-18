@@ -165,10 +165,16 @@ python -m app.app                          # 启动
 
 ```
 权重        见 Releases（tag weights-20260926），不入库
+            实验室 DFST-UNet 的权重与模型定义都不入本仓库：
+            权重放 weights/dfst_natural.pth，模型定义路径写 forensics/config_local.py
 演示样本    examples/demo/（4 组配对图 + 说明）
 运行说明    docs/运行与演示指南_20260918.md
 演示脚本    docs/演示脚本.md
 ```
+
+**提交纪律（CI 硬拦）**：`scripts/check_no_private_assets.py` 会在 CI 里检查本次改动的文件，
+命中「权重文件 / `weights/` 目录 / `config_local.py` / 实验室模型定义 / 单文件 >50 MB」直接 fail。
+`.gitignore` 只防手滑，拦不住 `fusion_su_modify.py` 这类实验室代码，所以这道检查放在提交环节。
 
 环境搭建细节与排错见 `docs/运行与演示指南_20260918.md`；开发流程见 `docs/development-handbook.md`。
 
