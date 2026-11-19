@@ -39,6 +39,7 @@
 
   <!-- ============================================================ 上传图片 -->
   <section class="rv-section" data-panel="upload">
+   <div id="workbench" class="rv-workbench">
     <div class="rv-grid">
       <!-- 送检 -->
       <section class="rv-panel">
@@ -89,6 +90,13 @@
       </section>
     </div>
 
+    <!-- 结果态摘要：01 / 02 收起后，这里替代它们的头部信息 -->
+    <div class="rv-runbar" id="runBar" hidden>
+      <span class="rv-runbar__file" id="rbFile">—</span>
+      <span class="rv-runbar__meta" id="rbMeta"></span>
+      <button type="button" class="ak-button ak-button--outline rv-runbar__action" id="rbReset">重新送检</button>
+    </div>
+
     <!-- 分析状态与结果：整幅通栏，避免右列过长、左列留空 -->
     <div class="rv-stack" style="margin-top: var(--ak-space-5);">
       <section class="rv-panel" id="stagePanel">
@@ -101,6 +109,7 @@
       </section>
       <div id="resultBox"></div>
     </div>
+   </div>
   </section>
 
   <!-- ============================================================ 待复核 -->
@@ -178,7 +187,10 @@
     if (name === "source") renderSameSource();
   }
   navItems.forEach(function (b) {
-    b.addEventListener("click", function () { showSection(b.dataset.section); });
+    b.addEventListener("click", function () {
+      if (b.dataset.section === "upload") exitResultMode();
+      showSection(b.dataset.section);
+    });
   });
 
   /* ---------------------------------------------------------------- 内核清单 */
@@ -315,7 +327,24 @@
     return function stop() { clearInterval(timer); };
   }
 
+  function enterResultMode(label, meta) {
+    $("workbench").dataset.mode = "result";
+    $("runBar").hidden = false;
+    $("rbFile").textContent = label;
+    $("rbMeta").textContent = meta || "";
+  }
+  function exitResultMode() {
+    $("workbench").dataset.mode = "";
+    $("runBar").hidden = true;
+    $("stagePanel").hidden = false;
+  }
+
   function runAnalysis(payload) {
+    var pick = $("kernelSelect").value;
+    enterResultMode(
+      payload.file ? payload.file.name : (payload.filename || "已存证文件"),
+      "内核：" + (pick ? RV.kernelLabel(pick) : "自动") + " · 分析中…");
+    $("stagePanel").hidden = false;
     $("resultBox").innerHTML = "";
     var stopTimeline = startStageTimeline();
 
@@ -338,6 +367,10 @@
       RV.renderResult($("resultBox"), data);
       RV.storeAnalysis(data);
       state.last = data;
+      $("stagePanel").hidden = true;
+      $("rbMeta").textContent = (data.final && data.final.score != null ? data.final.score + " 分 · " : "")
+        + ((data.final && data.final.risk_level) || "—")
+        + (data.kernel_used ? " · " + RV.kernelLabel(data.kernel_used) : "");
 
       var f = data.final || {}, img = data.image || {};
       // 2026-10-12：改走后端队列 —— 服务端按风险档（中/高/严重）校验后收录
@@ -349,6 +382,8 @@
         + "&filename=" + encodeURIComponent(img.filename || "");
     }).catch(function (e) {
       stopTimeline();
+      $("stagePanel").hidden = true;
+      $("rbMeta").textContent = "分析失败";
       $("stageBox").innerHTML = '<div class="rv-empty">请求失败：' + RV.esc(e && e.message) + '</div>';
     });
   }
@@ -403,7 +438,9 @@
     $("confirmHint").textContent = "识别中…";
     $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
     $("resultBox").innerHTML = "";
+    exitResultMode();
   }
+  $("rbReset").addEventListener("click", resetUpload);
   // 2026-10-12：手动改内核后须重新确认 —— 避免「确认时是 A、提交时是 B」
   $("kernelSelect").addEventListener("change", function () {
     if (state.confirmed) {
@@ -501,14 +538,17 @@
           + '<span class="rv-item__m">' + RV.esc(RV.fmtSize(f.size)) + '</span>'
           + stamp
           + '<button type="button" class="ak-button ak-button--outline" data-analyze="' + RV.esc(f.filename) + '"'
-          + ' data-caseid="' + RV.esc(caseId) + '" style="width:auto;height:32px;font-size:.75rem">分析此文件</button></div>';
+          + ' data-caseid="' + RV.esc(caseId) + '"'
+          + ' data-kernel="' + RV.esc((a && a.kernel_used) || "") + '"'
+          + ' style="width:auto;height:32px;font-size:.75rem">分析此文件</button></div>';
       }).join("");
       box.innerHTML = html;
       box.prepend(back);
       box.querySelectorAll("[data-analyze]").forEach(function (el) {
         el.addEventListener("click", function () {
           showSection("upload");
-          runAnalysis({ caseId: el.dataset.caseid, filename: el.dataset.analyze, kernel: "auto" });
+          runAnalysis({ caseId: el.dataset.caseid, filename: el.dataset.analyze,
+                        kernel: el.dataset.kernel || "auto" });
         });
       });
     }).catch(function () { box.innerHTML = '<div class="rv-empty">加载失败。</div>'; });

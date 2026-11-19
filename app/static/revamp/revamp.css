@@ -353,3 +353,25 @@ img:not([src]), img[src=""] { display: none; }
 .rv-item .ak-button { font-size: .75rem; }
 
 .rv-footer { margin-top: var(--ak-space-5); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; }
+
+/* ============================================================================
+   结果态（2026-11-19）：确认分析后收起 01 送检 / 02 域确认，顶部只留一条送检摘要，
+   结论流整体上移。点「重新送检」或切回「上传图片」标签即恢复表单。
+   ========================================================================= */
+#workbench[data-mode="result"] .rv-grid { display: none; }
+
+.rv-runbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ak-space-3);
+  flex-wrap: wrap;
+  padding: var(--ak-space-3) var(--ak-space-4);
+  border: 1px solid var(--ak-line-hairline);
+  border-left: 3px solid var(--ak-status-text);
+  border-radius: var(--ak-radius-subtle);
+  background: var(--ak-surface-panel);
+}
+.rv-runbar[hidden] { display: none; }
+.rv-runbar__file { font-weight: 600; }
+.rv-runbar__meta { font-size: .82rem; opacity: .72; }
+.rv-runbar__action { margin-left: auto; width: auto; height: 32px; font-size: .75rem; }

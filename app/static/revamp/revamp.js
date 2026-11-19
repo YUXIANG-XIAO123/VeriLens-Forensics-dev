@@ -75,7 +75,7 @@
       insertion: "插入", replacement: "替换", recompress: "重压缩"
     };
     var t = typeSeg && typeSeg.type;
-    if (!t || t === "unknown") return "无法判定类型（判别式未开放）";
+    if (!t || t === "unknown") return "无法判定类型";
     var s = CN[t] || t;
     if (typeSeg && typeof typeSeg.confidence === "number") {
       s += "，置信度 " + Math.round(typeSeg.confidence * 100) + "%";
@@ -155,14 +155,14 @@
         + '<figcaption>' + esc(srcName) + ' 热力图（可疑度分布）</figcaption></figure>';
     }
     if (!out) {
-      out = '<div class="rv-empty">本次未产出证据图（内核未检出或产物缺失）；如实留空，不编造。</div>';
+      out = '<div class="rv-empty">本次未产出证据图。</div>';
     }
     return '<div class="rv-figs">' + out + '</div>';
   }
 
   function renderMethodNote(mn) {
     if (!mn || !mn.available) {
-      return '<div class="rv-empty">暂缺 / 待定：本次未生成篡改手法说明（未拿到可用证据或说明生成失败）；不编造内容。</div>';
+      return '<div class="rv-empty">本次未生成篡改手法说明。</div>';
     }
     var out = '<p class="rv-headline"><span class="rv-headline__tag">倾向性描述 · 非认定</span>'
       + esc(mn.headline || "—") + '</p>';
@@ -190,7 +190,7 @@
   //   文案全部来自后端 final.reading，前端不做任何推断或改写。
   function renderReading(rd) {
     if (!rd || !rd.headline) {
-      return '<div class="rv-empty">暂缺 / 待定：本次未生成证据解读；页面如实标注，不编造内容。</div>';
+      return '<div class="rv-empty">本次未生成证据解读。</div>';
     }
     // #200：三档用「图标 + 文字 + 边框样式」三重区分，不单靠颜色（灰度打印亦可分辨）。
     var tier = rd.usability === "usable" ? "usable"
@@ -230,8 +230,7 @@
       if (rd.tech_text) {
         out += '<p class="rv-hint">' + esc(rd.tech_text) + '</p>';
       }
-      out += '<p class="rv-hint">全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；'
-        + '此处不展示全局数字，避免与本张图混淆。</p></details>';
+      out += '</details>';
     }
     return out + '</div>';
   }
@@ -325,7 +324,6 @@
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div class="rv-verdict__text">'
       + '<p class="rv-verdict__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-verdict__note">档位与结论句直接取自后端融合层返回值，本页不做任何换算。</p>'
       + '</div></div>'
       + '<div class="ak-status-group">'
       + '<div class="ak-status ' + riskModifier(level) + '"><span class="ak-status__signal"></span>'
@@ -337,24 +335,7 @@
       + '<span class="ak-status__detail">内核成熟度 ' + esc(interp.kernel_maturity || "—")
       + (interp.guess_domain ? " · 域识别 " + esc(interp.guess_domain) : "") + '</span></div>'
       + '</div>'
-      + '<span class="rv-eyebrow rv-sub">通道分</span>'
-      + '<div class="ak-progress-stack">'
-      + '<div class="ak-progress" style="--ak-progress-value: ' + (deep.score || 0) + '%;">'
-      + '<div class="ak-progress__header"><span>DEPTH · ' + esc(deep.provider || "未执行") + '</span>'
-      + '<span class="ak-progress__value">' + esc(deep.score === null || deep.score === undefined ? "—" : deep.score) + '</span></div>'
-      + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div>'
-      + '<div class="ak-progress" style="--ak-progress-value: ' + (trad.score || 0) + '%;">'
-      + '<div class="ak-progress__header"><span>TRADITIONAL</span>'
-      + '<span class="ak-progress__value">' + esc(trad.score === null || trad.score === undefined ? "—" : trad.score) + '</span></div>'
-      + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div></div>'
-      + '<dl class="rv-kv" style="margin-top: var(--ak-space-5);">'
-      + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
-      + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
-      + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
-      + '<dt>最可疑类型</dt><dd>' + esc(typeText(f.type)) + '</dd>'
-      + '<dt>实际执行内核</dt><dd>' + esc(used || "—") + '</dd>'
-      + '<dt>适用域声明</dt><dd>' + esc(scopeNote(used)) + '</dd>'
-      + '</dl></section>';
+      + '</section>';
 
     /* —— Q2 定位证据 —— */
     html += '<section class="rv-panel"><div class="rv-panel__head">'
@@ -364,7 +345,6 @@
       + '<span class="ak-tag ak-tag--neutral">定位粒度：'
       + (deep && deep.meta && deep.meta.grid ? deep.meta.grid + "x" + deep.meta.grid + " 网格块级" : "粗粒度掩膜")
       + '</span>'
-      + '<span class="ak-tag ak-tag--danger">实测 IoU 中位 0.000</span>'
       + '<span class="ak-tag">输入 ' + esc(deep && deep.meta && deep.meta.image_size || "—") + '</span>'
       + '</div></section>';
 
@@ -385,15 +365,32 @@
     html += '<section class="rv-panel rv-panel--muted" id="kernelDetailBlock"><div class="rv-panel__head">'
       + '<span class="rv-eyebrow">05 / Kernels</span><h2>定位内核明细</h2>'
       + '<p>实际执行的内核与两路通道状态</p></div>'
-      + renderKernelTable(deep, trad) + '</section>';
+      + renderKernelTable(deep, trad)
+      + '<span class="rv-eyebrow rv-sub">通道分</span>'
+      + '<div class="ak-progress-stack">'
+      + '<div class="ak-progress" style="--ak-progress-value: ' + (deep.score || 0) + '%;">'
+      + '<div class="ak-progress__header"><span>DEPTH · ' + esc(deep.provider || "未执行") + '</span>'
+      + '<span class="ak-progress__value">' + esc(deep.score === null || deep.score === undefined ? "—" : deep.score) + '</span></div>'
+      + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div>'
+      + '<div class="ak-progress" style="--ak-progress-value: ' + (trad.score || 0) + '%;">'
+      + '<div class="ak-progress__header"><span>TRADITIONAL</span>'
+      + '<span class="ak-progress__value">' + esc(trad.score === null || trad.score === undefined ? "—" : trad.score) + '</span></div>'
+      + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div></div>'
+      + '<dl class="rv-kv" style="margin-top: var(--ak-space-4);">'
+      + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
+      + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
+      + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
+      + '<dt>最可疑类型</dt><dd>' + esc(typeText(f.type)) + '</dd>'
+      + '<dt>实际执行内核</dt><dd>' + esc(used || "—") + '</dd>'
+      + '<dt>适用域声明</dt><dd>' + esc(scopeNote(used)) + '</dd>'
+      + '</dl></section>';
 
     /* —— 口径与声明 —— */
     html += '<section class="rv-panel" id="policyBlock"><div class="rv-panel__head">'
       + '<span class="rv-eyebrow">Notes</span><h2>口径与声明</h2></div>'
       + '<div class="ak-notice-stack">'
-      + noteBlock("", "口径", "风险分档：契约 §6 五档", "≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重。")
+      + noteBlock("", "口径", "风险分档（五档）", "≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重。")
       + noteBlock("success", "存证", "SHA256 已固证", img.sha256 || "—")
-      + noteBlock("", "取值", "分数、档位、结论均取自后端", "前端不自行计算分数、不改写档位、不建阈值映射表；报告编号与 SHA256 亦取后端返回值。")
       + '</div></section>';
 
     root.innerHTML = html;

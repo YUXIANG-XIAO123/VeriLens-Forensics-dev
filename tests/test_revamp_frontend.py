@@ -100,11 +100,11 @@ def test_revamp_uses_kernel_used_and_scope_note():
 
 
 def test_revamp_q3_uses_method_note_and_q4_stays_pending():
-    """口径③：Q3 用 final.method_note；Q4 维持「暂缺，不编造」。"""
+    """口径③：Q3 用 final.method_note；无内容时如实留空（2026-11-19 文案改为直述）。"""
     js = _read(REVAMP / "revamp.js")
     assert "method_note" in js
-    assert "暂缺" in js
-    assert "不编造" in js
+    assert "本次未生成篡改手法说明" in js
+    assert "本次未生成证据解读" in js
 
 
 def test_main_templates_untouched_by_revamp():
