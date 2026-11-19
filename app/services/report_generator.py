@@ -420,7 +420,7 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
     if _mb.get("available"):
         story += [
             Spacer(1, 4),
-            Paragraph("篡改手法说明（倾向性描述，非认定）", styles["cell_label"]),
+            Paragraph("篡改手法说明", styles["cell_label"]),
             Paragraph(escape(_mb.get("headline", "")), styles["body"]),
         ]
         if _mb.get("note"):
