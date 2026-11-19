@@ -58,7 +58,7 @@ def test_revamp_index_has_four_sections():
     for sid in ("upload", "pending", "archive", "source"):
         assert f'data-section="{sid}"' in src, f"缺少分区入口 {sid}"
         assert f'data-panel="{sid}"' in src, f"缺少分区容器 {sid}"
-    for text in ("上传图片", "待复核", "历史档案", "同源对比"):
+    for text in ("上传图片", "待复核", "历史档案", "版本对比"):
         assert text in src, f"缺少分区文案 {text}"
     # 2026-11-19：只匹配导航按钮，避免把 JS 里的选择器字符串（data-section="upload"）也算进顺序
     assert re.findall(r'<button[^>]*data-section="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
@@ -74,11 +74,12 @@ def test_revamp_documents_entry_data_sources():
     （`/api/review/queue` + `uploads/_review_queue.json`）—— 原断言 sessionStorage 已不适用。
     """
     src = _read(REVAMP / "index.html")
-    assert "/api/cases" in src, "历史档案未标注数据来源"
-    assert "/api/review/queue" in src, "待复核未标注数据来源（后端队列接口）"
+    # 2026-11-19：界面不再展示接口路径与存储位置（用户不看），改用人话说明；
+    # 断言改为「是否讲清了依据与收录口径」+ 无数据兜底。
+    assert "按图片内容判断" in src, "版本对比未说明归组依据"
+    assert "只保留最新一条" in src, "待复核未说明收录口径"
     assert "sessionStorage" not in src, "待复核不应再依赖浏览器会话存储"
-    assert "same-source" in src, "同源对比未标注数据来源（/api/cases/<id>/same-source）"
-    for text in ("无数据时如实显示", "暂无案例", "暂无待复核记录", "暂无可比对版本"):
+    for text in ("暂无案例", "暂无待复核记录", "暂无可比对版本"):
         assert text in src, f"缺少无数据兜底文案：{text}"
 
 

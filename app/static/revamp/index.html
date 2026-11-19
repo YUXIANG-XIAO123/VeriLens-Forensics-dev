@@ -38,7 +38,7 @@
   <nav class="rv-nav" role="tablist" aria-label="功能分区">
     <button type="button" class="rv-nav__item" role="tab" data-section="upload" aria-selected="true">上传图片</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="pending" aria-selected="false">待复核<span class="rv-nav__count" id="pendingCount"></span></button>
-    <button type="button" class="rv-nav__item" role="tab" data-section="source" aria-selected="false">同源对比</button>
+    <button type="button" class="rv-nav__item" role="tab" data-section="source" aria-selected="false">版本对比</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
   </nav>
 
@@ -120,30 +120,23 @@
       <div class="rv-panel__head">
         <span class="rv-eyebrow">Pending</span>
         <h2>待复核</h2>
-        <p>风险档为「中 / 高 / 严重」的分析记录（服务端保存）</p>
+        <p>风险为「中」及以上的检测记录；同一文件重复检测只保留最新一条</p>
       </div>
-      <p class="rv-src">数据来源：<code>GET /api/review/queue</code>；存储位置：服务端
-        <code>uploads/_review_queue.json</code>（<b>不依赖浏览器会话</b>，换浏览器 / 重启后仍在）。
-        收录口径由服务端校验：仅风险档「中 / 高 / 严重」；(case_id, filename) 相同则更新而不新增。
-        点「标记已复核」调用 <code>DELETE /api/review/queue/&lt;id&gt;</code> 移出队列。</p>
       <div class="rv-items" id="pendingList"></div>
     </section>
   </section>
 
-  <!-- ============================================================ 同源对比 -->
+  <!-- ============================================================ 版本对比 -->
   <section class="rv-section" data-panel="source" hidden>
     <section class="rv-panel">
       <div class="rv-panel__head">
         <span class="rv-eyebrow">Same source</span>
-        <h2>同源对比</h2>
-        <p>同一张原图的多个篡改版本自动归组，对照各自结论</p>
+        <h2>版本对比</h2>
+        <p>同一张原图改出的多个版本，放在一起对照</p>
       </div>
-      <p class="rv-src">判定依据：图像尺寸相同 + pHash 汉明距离 ≤ 20（粗筛）+ 逐像素差异率 ≤ 2%（主判据）
-        （<code>GET /api/cases/&lt;case_id&gt;/same-source</code>，实现在
-        <code>app/services/same_source.py</code>）。三项同时满足才归为一组。
-        <b>自动判定，仅供参考</b>：宁可把同源拆成两组，也不把不相干的两张并成一组。
-        各组结论取 <code>case.json</code> 的 <code>analyses</code>（最近一次分析），
-        未分析过的版本显示「未分析」。无数据时如实显示。</p>
+      <p class="rv-src">系统按图片内容判断哪些出自同一张原图，不看文件名。同一张图的多个版本归成一组，
+        组里列出每个版本的分数与结论，方便看改了几次、每次改到什么程度。
+        判断偏保守：宁可把同一张拆成两组，也不把不相干的两张并成一组。</p>
       <div class="rv-items" id="sourceList"></div>
     </section>
   </section>

@@ -321,8 +321,8 @@
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div>'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-verdict-card__meta">' + esc(level)
-      + (usedLabel && usedLabel !== "—" ? '<span class="rv-pro"> · ' + esc(usedLabel) + '</span>' : '')
+      + '<p class="rv-verdict-card__meta rv-pro">' + esc(level)
+      + (usedLabel && usedLabel !== "—" ? " · " + esc(usedLabel) : "")
       + '</p>'
       + '</div></div>'
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
