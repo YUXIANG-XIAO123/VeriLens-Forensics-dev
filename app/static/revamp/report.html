@@ -148,7 +148,9 @@
     (!filename || cached.image.filename === filename)
   );
 
-  if (cached && (sameFile || (!caseId && !filename))) {
+  // 2026-11-19：无参数一律不展示缓存——避免新用户/新刷新看到上一次的送检结果。
+  // 报告只能通过「本次分析」或显式深链（case_id + filename）打开。
+  if (caseId && filename && cached && sameFile) {
     present(cached);
   } else if (caseId && filename) {
     showStage('<section class="rv-panel"><div class="rv-busy">会话内未命中，正在复算该文件…</div></section>');
@@ -165,8 +167,8 @@
         + RV.esc(e && e.message) + '</div></section>');
     });
   } else {
-    showStage('<section class="rv-panel"><div class="rv-empty">暂无可用分析结果：'
-      + '请先在工作台完成一次分析，或用 <code>?case_id=&amp;filename=</code> 指定案例内文件。</div></section>');
+    showStage('<section class="rv-panel"><div class="rv-empty">还没有可查看的报告。'
+      + '请先在鉴定工作台送检一张图片，分析完成后从右上角「查看报告页」进入。</div></section>');
   }
 })();
 </script>

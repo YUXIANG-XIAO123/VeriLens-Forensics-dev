@@ -27,7 +27,8 @@
       <span class="rv-brand__sub">VERILENS · FORENSICS</span>
     </div>
     <span class="rv-topbar__spacer"></span>
-    <a class="ak-button ak-button--action" id="toReport" href="/report" style="text-decoration:none">查看报告页</a>
+    <a class="ak-button ak-button--action" id="toReport" href="/report" aria-disabled="true"
+       title="送检并完成分析后可查看" style="text-decoration:none">查看报告页</a>
   </header>
 
   <nav class="rv-nav" role="tablist" aria-label="功能分区">
@@ -380,6 +381,8 @@
       }).then(refreshPendingCount);
       $("toReport").href = "/report?case_id=" + encodeURIComponent(img.case_id || "")
         + "&filename=" + encodeURIComponent(img.filename || "");
+      $("toReport").removeAttribute("aria-disabled");
+      $("toReport").removeAttribute("title");
     }).catch(function (e) {
       stopTimeline();
       $("stagePanel").hidden = true;

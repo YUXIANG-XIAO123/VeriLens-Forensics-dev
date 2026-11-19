@@ -305,8 +305,7 @@
       interpNotices += noteBlock(n.level || "", n.kind || "", n.label || "", n.message || "");
     });
     if (f.evidence_conflict) {
-      interpNotices += noteBlock("danger", "冲突", "两通道结论不同向",
-        "深度未见异常而传统线索强烈，需人工复核。");
+      interpNotices += noteBlock("danger", "冲突", "两通道结论不同向", "需要人工复核。");
     }
 
     var html = '';
@@ -324,10 +323,11 @@
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
       + '<p class="rv-verdict-card__meta">' + esc(level) + " · " + esc(usedLabel) + '</p>'
       + '</div></div>'
-      + '<p class="rv-verdict-card__hint">需要看依据时，点下面的按钮展开。</p>'
+      + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
       + '</section>';
 
     var TABS = [
+      ["overview", "总览"],
       ["conclusion", "鉴定结论"],
       ["evidence", "定位证据图"],
       ["method", "篡改手法"],
@@ -337,8 +337,9 @@
     ];
     html += '<div class="rv-tabbar" role="tablist">'
       + TABS.map(function (t) {
+        var on = t[0] === "overview";
         return '<button type="button" class="rv-tab" role="tab" data-tab="' + t[0] + '"'
-          + ' aria-selected="false">' + t[1] + '</button>';
+          + ' aria-selected="' + (on ? "true" : "false") + '">' + t[1] + '</button>';
       }).join("") + '</div>';
 
     html += '<div class="rv-details">';
@@ -422,16 +423,18 @@
 
     root.innerHTML = html;
 
-    /* 六个按钮：点开看依据，再点一次收起 */
+    /* 总览 + 六个按钮：点「总览」或再点已展开项即全部收起 */
     root.querySelectorAll(".rv-tab").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var key = btn.dataset.tab;
         var wasOpen = btn.getAttribute("aria-selected") === "true";
+        // 点「总览」或再点已展开项 → 全部收起，回到总览
+        var showKey = (key === "overview" || wasOpen) ? "" : key;
         root.querySelectorAll(".rv-tab").forEach(function (b) {
-          b.setAttribute("aria-selected", (b === btn && !wasOpen) ? "true" : "false");
+          b.setAttribute("aria-selected", b.dataset.tab === (showKey || "overview") ? "true" : "false");
         });
         root.querySelectorAll(".rv-detail").forEach(function (d) {
-          d.hidden = !(d.dataset.detail === key && !wasOpen);
+          d.hidden = d.dataset.detail !== showKey;
         });
       });
     });
