@@ -321,7 +321,9 @@
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div>'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-verdict-card__meta">' + esc(level) + " · " + esc(usedLabel) + '</p>'
+      + '<p class="rv-verdict-card__meta">' + esc(level)
+      + (usedLabel && usedLabel !== "—" ? '<span class="rv-pro"> · ' + esc(usedLabel) + '</span>' : '')
+      + '</p>'
       + '</div></div>'
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
       + '</section>';
@@ -332,7 +334,7 @@
       ["evidence", "定位证据图"],
       ["method", "篡改手法"],
       ["reading", "证据解读"],
-      ["kernels", "定位内核明细"],
+      ["kernels", "检测方法"],
       ["policy", "口径与声明"]
     ];
     html += '<div class="rv-tabbar" role="tablist">'
@@ -359,7 +361,7 @@
       + '<span class="ak-status__detail">内核成熟度 ' + esc(interp.kernel_maturity || "—")
       + (interp.guess_domain ? " · 域识别 " + esc(interp.guess_domain) : "") + '</span></div>'
       + '</div>'
-      + '<dl class="rv-kv" style="margin-top: var(--ak-space-4);">'
+      + '<dl class="rv-kv rv-pro" style="margin-top: var(--ak-space-4);">'
       + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
       + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
       + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
@@ -373,7 +375,7 @@
       + '<div class="rv-panel__head"><span class="rv-eyebrow">02 / Evidence</span>'
       + '<h2>定位证据图</h2><p>Q2 · 改在哪？</p></div>'
       + renderEvidenceImage(deep, trad, data.final)
-      + '<div class="ak-tag-group" style="margin-top: var(--ak-space-4);">'
+      + '<div class="ak-tag-group rv-pro" style="margin-top: var(--ak-space-4);">'
       + '<span class="ak-tag ak-tag--neutral">定位粒度：'
       + (deep && deep.meta && deep.meta.grid ? deep.meta.grid + "x" + deep.meta.grid + " 网格块级" : "粗粒度掩膜")
       + '</span>'
@@ -397,7 +399,7 @@
     /* —— 05 定位内核明细 —— */
     html += '<section class="rv-panel rv-panel--muted rv-detail" data-detail="kernels" hidden>'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">05 / Kernels</span>'
-      + '<h2>定位内核明细</h2><p>实际执行的内核与两路通道状态</p></div>'
+      + '<h2>检测方法</h2><p class="rv-pro">实际执行的内核与两路通道状态</p></div>'
       + renderKernelTable(deep, trad)
       + '<span class="rv-eyebrow rv-sub">通道分</span>'
       + '<div class="ak-progress-stack">'

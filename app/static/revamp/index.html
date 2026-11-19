@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
 <link rel="stylesheet" href="revamp.css">
 </head>
-<body>
+<body data-ui-mode="general">
 <div class="rv-wrap">
 
   <header class="rv-topbar">
@@ -27,6 +27,10 @@
       <span class="rv-brand__sub">VERILENS · FORENSICS</span>
     </div>
     <span class="rv-topbar__spacer"></span>
+    <div class="rv-mode" role="group" aria-label="显示模式">
+      <button type="button" class="rv-mode__btn" data-mode="general" aria-pressed="true">通用</button>
+      <button type="button" class="rv-mode__btn" data-mode="pro" aria-pressed="false">专业</button>
+    </div>
     <a class="ak-button ak-button--action" id="toReport" href="/report" aria-disabled="true"
        title="送检并完成分析后可查看" style="text-decoration:none">查看报告页</a>
   </header>
@@ -67,18 +71,17 @@
       </section>
 
       <!-- 域确认（确认门禁） -->
-      <section class="rv-panel">
+      <section class="rv-panel rv-panel--domain">
         <div class="rv-panel__head">
           <span class="rv-eyebrow">02 / Domain</span>
-          <h2>图像域与内核确认</h2>
+          <h2>图像类型确认</h2>
           <p>系统只推测、不替你决定；确认后才开始分析</p>
         </div>
         <div id="domainBox"><div class="rv-empty">请先选择图片。</div></div>
         <div class="rv-field" style="margin-top: var(--ak-space-4);">
-          <label for="kernelSelect">检测模式（内核）</label>
+          <label for="kernelSelect">检测模式</label>
           <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
         </div>
-        <p class="rv-hint" id="scopeNote">—</p>
         <div class="rv-actions">
           <!-- 2026-10-12：与主线一致，拆回两步 —— 先「确认当前路径」（域与内核），
                再「确认路径后开始分析」。一步合并会让 #123 的确认门禁只剩一道，
@@ -104,7 +107,6 @@
         <div class="rv-panel__head">
           <span class="rv-eyebrow">03 / Analysis</span>
           <h2>分析</h2>
-          <p>深度通道 + 传统线索，融合后给出结论</p>
         </div>
         <div id="stageBox"><div class="rv-empty">等待确认后开始分析。</div></div>
       </section>
@@ -216,10 +218,7 @@
     });
   }
   function updateScopeNote() {
-    var v = $("kernelSelect").value;
-    $("scopeNote").textContent = v
-      ? "适用域声明：" + RV.scopeNote(v)
-      : "适用域声明：请先选择检测模式";
+    // 2026-11-19：界面不再展示「适用域声明」小字（专业模式下也不展示）。
   }
   $("kernelSelect").addEventListener("change", updateScopeNote);
 
@@ -651,6 +650,25 @@
   var qs = new URLSearchParams(location.search);
   var deepCase = qs.get("case_id"), deepFile = qs.get("filename");
   var deepSection = qs.get("section");
+
+  /* ------------------------------------------------------- 显示模式：通用 / 专业 */
+  (function () {
+    var MODE_KEY = "vl_ui_mode";
+    var btns = document.querySelectorAll(".rv-mode__btn");
+    function applyMode(m) {
+      document.body.dataset.uiMode = m;
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].setAttribute("aria-pressed", btns[i].dataset.mode === m ? "true" : "false");
+      }
+      try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
+    }
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener("click", function () { applyMode(this.dataset.mode); });
+    }
+    var saved = "general";
+    try { saved = localStorage.getItem(MODE_KEY) || "general"; } catch (e) { /* 同上 */ }
+    applyMode(saved === "pro" ? "pro" : "general");
+  })();
 
   fillKernels().then(function () {
     refreshPendingCount();
