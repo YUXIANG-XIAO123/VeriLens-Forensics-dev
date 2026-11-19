@@ -58,10 +58,8 @@ _CLUE_HINT = {
 }
 
 # 固定免责句（不放任何数字，不指向具体工具/步骤）
-_CAVEAT = (
-    "以上为基于本次检测证据的倾向性描述，用于辅助人工复核；"
-    "不代表对具体编辑工具、操作步骤或操作顺序的认定。"
-)
+# 2026-11-19 Owner：去掉结尾的防御性免责句，结论直接说结果。
+_CAVEAT = ""
 
 # 定位粒度声明（R2）：分两种，只有网格块聚合的内核才能说「命中块数」。
 _GRANULARITY_LIMIT_GRID = (
@@ -399,14 +397,14 @@ def _describe(d: dict, t: dict, f: dict, interpretation: dict | None = None) -> 
         )
     elif no_specific_evidence:
         # 分数不低（中/高/严重）但两条通道都没给出可归因证据：如实说明，不编造手法。
-        headline = f"{prefix}存在可疑信号，但无足以归因的具体证据（倾向性）"
+        headline = f"{prefix}存在可疑信号，但无足以归因的具体证据"
         note = (
             f"综合可疑度 {score:g}/100（{risk_cn}档），但本次两条通道都没有给出可归因的具体证据："
             "深度内核未报出异常区域，传统线索中也没有面积达标的可疑连通域。"
             "因此无法指认篡改手法，如实留空具体手法，建议结合原始文件人工复核。"
         )
     elif deep_fired and tiles_reported and (max_conn or 0) >= 2:
-        headline = f"{prefix}疑似局部区域被整体替换或粘贴覆盖（倾向性）"
+        headline = f"{prefix}存在与局部区域被整体替换或粘贴覆盖一致的痕迹"
         note = (
             f"深度内核在{zone}检出连片异常信号"
             f"（命中 {int(tiles_hit)}/{int(tiles_total)} 个网格块、最大连片 {int(max_conn or 0)} 块），"
@@ -415,7 +413,7 @@ def _describe(d: dict, t: dict, f: dict, interpretation: dict | None = None) -> 
             "受定位粒度限制，无法进一步判定是替换、粘贴还是插入。"
         )
     elif deep_fired and tiles_reported:
-        headline = f"{prefix}疑似单处局部改动（倾向性）"
+        headline = f"{prefix}存在与单处局部改动一致的痕迹"
         note = (
             f"深度内核在{zone}检出局部异常信号"
             f"（命中 {int(tiles_hit)}/{int(tiles_total)} 个网格块、最大连片 {int(max_conn or 0)} 块），"
@@ -425,7 +423,7 @@ def _describe(d: dict, t: dict, f: dict, interpretation: dict | None = None) -> 
     elif deep_fired:
         # 拿不到命中块数口径（非网格块聚合的内核，如 open_vmunet / doc_unet）：
         # 不提块数、不提连片，避免编造不存在的证据。
-        headline = f"{prefix}疑似存在局部改动（倾向性）"
+        headline = f"{prefix}存在与局部改动一致的痕迹"
         note = (
             f"深度内核（{provider or '未知'}）报出异常（分数 {d_score:g}），"
             "提示画面中存在局部改动区域。本次未提供命中块数与连片口径；"
@@ -435,35 +433,35 @@ def _describe(d: dict, t: dict, f: dict, interpretation: dict | None = None) -> 
     elif trad_strong:
         # 深度未报出、仅传统较强：按主导线索给出对应的倾向性读法，避免一律说成「再压缩」。
         if dominant == "noise":
-            headline = "疑似局部内容与周边不同源（倾向性）"
+            headline = "局部内容与周边不同源"
             note = (
                 "深度内核未报出局部异常，而传统线索中噪声一致性线索较强，提示画面内存在"
                 "与周边噪声特征不一致的区域。该表现与「该区域内容并非原图自有、可能自别处引入」"
                 "相符；但未定位到明确的替换边界，建议结合原始文件人工复核。"
             )
         elif dominant == "edge":
-            headline = "疑似存在边缘结构异常（倾向性）"
+            headline = "存在边缘结构异常"
             note = (
                 "深度内核未报出局部异常，而传统线索中边缘梯度线索较强，提示画面内存在"
                 "结构边缘异常（如接缝或轮廓断裂）。该表现与「局部内容被改动后边缘不连续」"
                 "相符，但证据强度有限，建议人工复核。"
             )
         elif dominant in ("ela", "ghost"):
-            headline = "疑似整体性再压缩痕迹，未见明确局部替换（倾向性）"
+            headline = "存在整体性再压缩痕迹，未见明确局部替换"
             note = (
                 "深度内核未报出局部异常，而传统线索中以压缩相关线索为主，提示图像整体存在"
                 "与二次保存、重压缩一致的痕迹（如经过转发、截图或重新编码），"
                 "但未定位到明确的局部替换区域。建议结合原始文件与传播链路人工复核。"
             )
         else:
-            headline = "存在与二次保存或局部改动一致的痕迹（倾向性）"
+            headline = "存在与二次保存或局部改动一致的痕迹"
             note = (
                 "深度内核未报出局部异常，传统线索有一定强度但各条线索贡献接近、"
                 "没有单一主导方向，因此只能给出笼统判断：图像存在与二次保存或局部改动"
                 "相符的迹象，但证据尚不足以指认具体手法。建议人工复核。"
             )
     else:
-        headline = f"{prefix}存在局部异常迹象，但不足以指认具体手法（倾向性）"
+        headline = f"{prefix}存在局部异常迹象，但不足以指认具体手法"
         note = (
             f"本次检出的证据强度有限（综合可疑度 {score:g}/100，{risk_cn}档）："
             "深度与传统通道均只给出弱信号，不足以支撑对篡改手法的倾向性判断。"

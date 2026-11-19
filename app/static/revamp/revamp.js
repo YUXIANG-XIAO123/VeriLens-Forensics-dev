@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  var LAST_KEY = "verilens:last-analysis";   // 会话内「上次分析结果」——供报告页读取，保留
+  var LAST_KEY = "verilens:last-analysis:v2";  // v2：2026-11-19 结论句改版，旧缓存作废
   /* 2026-10-12：原 LOG_KEY（sessionStorage 会话记录）已废弃 —— 待复核改走后端队列接口 */
   var KERNEL_INDEX = {};
 
@@ -75,7 +75,7 @@
       insertion: "插入", replacement: "替换", recompress: "重压缩"
     };
     var t = typeSeg && typeSeg.type;
-    if (!t || t === "unknown") return "无法判定类型（判别式未开放）";
+    if (!t || t === "unknown") return "无法判定类型";
     var s = CN[t] || t;
     if (typeSeg && typeof typeSeg.confidence === "number") {
       s += "，置信度 " + Math.round(typeSeg.confidence * 100) + "%";
@@ -155,17 +155,16 @@
         + '<figcaption>' + esc(srcName) + ' 热力图（可疑度分布）</figcaption></figure>';
     }
     if (!out) {
-      out = '<div class="rv-empty">本次未产出证据图（内核未检出或产物缺失）；如实留空，不编造。</div>';
+      out = '<div class="rv-empty">本次未产出证据图。</div>';
     }
     return '<div class="rv-figs">' + out + '</div>';
   }
 
   function renderMethodNote(mn) {
     if (!mn || !mn.available) {
-      return '<div class="rv-empty">暂缺 / 待定：本次未生成篡改手法说明（未拿到可用证据或说明生成失败）；不编造内容。</div>';
+      return '<div class="rv-empty">本次未生成篡改手法说明。</div>';
     }
-    var out = '<p class="rv-headline"><span class="rv-headline__tag">倾向性描述 · 非认定</span>'
-      + esc(mn.headline || "—") + '</p>';
+    var out = '<p class="rv-headline">' + esc(mn.headline || "—") + '</p>';
     if (mn.note) out += '<p class="rv-note">' + esc(mn.note) + '</p>';
     if (mn.evidence && mn.evidence.length) {
       out += '<span class="rv-eyebrow">证据要点</span><ul class="rv-list">';
@@ -190,7 +189,7 @@
   //   文案全部来自后端 final.reading，前端不做任何推断或改写。
   function renderReading(rd) {
     if (!rd || !rd.headline) {
-      return '<div class="rv-empty">暂缺 / 待定：本次未生成证据解读；页面如实标注，不编造内容。</div>';
+      return '<div class="rv-empty">本次未生成证据解读。</div>';
     }
     // #200：三档用「图标 + 文字 + 边框样式」三重区分，不单靠颜色（灰度打印亦可分辨）。
     var tier = rd.usability === "usable" ? "usable"
@@ -230,8 +229,7 @@
       if (rd.tech_text) {
         out += '<p class="rv-hint">' + esc(rd.tech_text) + '</p>';
       }
-      out += '<p class="rv-hint">全局已测表现与逐条出处见仓库 docs/证据解读_Q4_v0规格_20261030.md；'
-        + '此处不展示全局数字，避免与本张图混淆。</p></details>';
+      out += '</details>';
     }
     return out + '</div>';
   }
@@ -307,26 +305,52 @@
       interpNotices += noteBlock(n.level || "", n.kind || "", n.label || "", n.message || "");
     });
     if (f.evidence_conflict) {
-      interpNotices += noteBlock("danger", "冲突", "两通道结论不同向",
-        "深度未见异常而传统线索强烈，需人工复核。");
+      interpNotices += noteBlock("danger", "冲突", "两通道结论不同向", "需要人工复核。");
     }
 
     var html = '';
 
-    /* —— Q1 鉴定结论 —— */
-    html += '<section class="rv-panel rv-panel--signal"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">01 / Conclusion</span><h2>鉴定结论</h2><p>Q1 · 改没改？</p></div>'
-      + (interpNotices ? '<div class="ak-notice-stack">' + interpNotices + '</div>' : '')
-      + '<div class="rv-verdict">'
+    /* —— 结论卡：第一屏只给结论，依据收在下面的按钮里 —— */
+    var usedLabel = used ? kernelLabel(used) : "—";
+    html += '<section class="rv-verdict-card">'
+      + '<div class="rv-verdict-card__row">'
       + '<div class="ak-gauge' + (level === "高" || level === "严重" ? " ak-gauge--warning" : "") + '"'
       + ' style="--ak-gauge-value: ' + (score === null ? 0 : score) + '%;">'
       + '<div class="ak-gauge__content"><span class="ak-gauge__label">可疑度</span>'
       + '<span class="ak-gauge__value">' + (score === null ? "—" : esc(score)) + '</span>'
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
-      + '<div class="rv-verdict__text">'
-      + '<p class="rv-verdict__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-verdict__note">档位与结论句直接取自后端融合层返回值，本页不做任何换算。</p>'
+      + '<div>'
+      + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
+      + '<p class="rv-verdict-card__meta rv-pro">' + esc(level)
+      + (usedLabel && usedLabel !== "—" ? " · " + esc(usedLabel) : "")
+      + '</p>'
       + '</div></div>'
+      + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
+      + '</section>';
+
+    var TABS = [
+      ["overview", "总览"],
+      ["conclusion", "鉴定结论"],
+      ["evidence", "定位证据图"],
+      ["method", "篡改手法"],
+      ["reading", "证据解读"],
+      ["kernels", "检测方法"],
+      ["policy", "口径与声明"]
+    ];
+    html += '<div class="rv-tabbar" role="tablist">'
+      + TABS.map(function (t) {
+        var on = t[0] === "overview";
+        return '<button type="button" class="rv-tab" role="tab" data-tab="' + t[0] + '"'
+          + ' aria-selected="' + (on ? "true" : "false") + '">' + t[1] + '</button>';
+      }).join("") + '</div>';
+
+    html += '<div class="rv-details">';
+
+    /* —— 01 鉴定结论（专业版） —— */
+    html += '<section class="rv-panel rv-panel--signal rv-detail" data-detail="conclusion" hidden>'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">01 / Conclusion</span>'
+      + '<h2>鉴定结论</h2><p>Q1 · 改没改？</p></div>'
+      + (interpNotices ? '<div class="ak-notice-stack">' + interpNotices + '</div>' : '')
       + '<div class="ak-status-group">'
       + '<div class="ak-status ' + riskModifier(level) + '"><span class="ak-status__signal"></span>'
       + '<span class="ak-status__label">RISK · ' + esc(level) + '</span>'
@@ -337,6 +361,46 @@
       + '<span class="ak-status__detail">内核成熟度 ' + esc(interp.kernel_maturity || "—")
       + (interp.guess_domain ? " · 域识别 " + esc(interp.guess_domain) : "") + '</span></div>'
       + '</div>'
+      + '<dl class="rv-kv rv-pro" style="margin-top: var(--ak-space-4);">'
+      + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
+      + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
+      + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
+      + '<dt>最可疑类型</dt><dd>' + esc(typeText(f.type)) + '</dd>'
+      + '<dt>实际执行内核</dt><dd>' + esc(usedLabel) + '</dd>'
+      + '<dt>适用域声明</dt><dd>' + esc(scopeNote(used)) + '</dd>'
+      + '</dl></section>';
+
+    /* —— 02 定位证据图 —— */
+    html += '<section class="rv-panel rv-detail" data-detail="evidence" hidden>'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">02 / Evidence</span>'
+      + '<h2>定位证据图</h2><p>Q2 · 改在哪？</p></div>'
+      + renderEvidenceImage(deep, trad, data.final)
+      + '<div class="ak-tag-group rv-pro" style="margin-top: var(--ak-space-4);">'
+      + '<span class="ak-tag ak-tag--neutral">定位粒度：'
+      + (deep && deep.meta && deep.meta.grid ? deep.meta.grid + "x" + deep.meta.grid + " 网格块级" : "粗粒度掩膜")
+      + '</span>'
+      + '<span class="ak-tag">输入 ' + esc(deep && deep.meta && deep.meta.image_size || "—") + '</span>'
+      + '</div></section>';
+
+    /* —— 03 篡改手法 —— */
+    html += '<section class="rv-panel rv-panel--action rv-detail" data-detail="method" hidden>'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">03 / Attribution</span>'
+      + '<h2>篡改手法</h2><p>Q3 · 怎么改的？</p></div>'
+      + renderMethodNote(mn) + renderClueBars(trad)
+      + '</section>';
+
+    /* —— 04 证据解读 —— */
+    html += '<section class="rv-panel rv-detail" data-detail="reading" hidden>'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">04 / Reading</span>'
+      + '<h2>证据解读</h2><p>Q4 · 这次结果能不能用？</p></div>'
+      + renderReading(f.reading)
+      + '</section>';
+
+    /* —— 05 定位内核明细 —— */
+    html += '<section class="rv-panel rv-panel--muted rv-detail" data-detail="kernels" hidden>'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">05 / Kernels</span>'
+      + '<h2>检测方法</h2><p class="rv-pro">实际执行的内核与两路通道状态</p></div>'
+      + renderKernelTable(deep, trad)
       + '<span class="rv-eyebrow rv-sub">通道分</span>'
       + '<div class="ak-progress-stack">'
       + '<div class="ak-progress" style="--ak-progress-value: ' + (deep.score || 0) + '%;">'
@@ -347,56 +411,35 @@
       + '<div class="ak-progress__header"><span>TRADITIONAL</span>'
       + '<span class="ak-progress__value">' + esc(trad.score === null || trad.score === undefined ? "—" : trad.score) + '</span></div>'
       + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div></div>'
-      + '<dl class="rv-kv" style="margin-top: var(--ak-space-5);">'
-      + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
-      + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
-      + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
-      + '<dt>最可疑类型</dt><dd>' + esc(typeText(f.type)) + '</dd>'
-      + '<dt>实际执行内核</dt><dd>' + esc(used || "—") + '</dd>'
-      + '<dt>适用域声明</dt><dd>' + esc(scopeNote(used)) + '</dd>'
-      + '</dl></section>';
-
-    /* —— Q2 定位证据 —— */
-    html += '<section class="rv-panel"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">02 / Evidence</span><h2>定位证据图</h2><p>Q2 · 改在哪？</p></div>'
-      + renderEvidenceImage(deep, trad, data.final)
-      + '<div class="ak-tag-group" style="margin-top: var(--ak-space-4);">'
-      + '<span class="ak-tag ak-tag--neutral">定位粒度：'
-      + (deep && deep.meta && deep.meta.grid ? deep.meta.grid + "x" + deep.meta.grid + " 网格块级" : "粗粒度掩膜")
-      + '</span>'
-      + '<span class="ak-tag ak-tag--danger">实测 IoU 中位 0.000</span>'
-      + '<span class="ak-tag">输入 ' + esc(deep && deep.meta && deep.meta.image_size || "—") + '</span>'
-      + '</div></section>';
-
-    /* —— Q3 篡改手法 —— */
-    html += '<section class="rv-panel rv-panel--action"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">03 / Attribution</span><h2>篡改手法</h2><p>Q3 · 怎么改的？</p></div>'
-      + renderMethodNote(mn)
-      + renderClueBars(trad)
       + '</section>';
-
-    /* —— Q4 证据解读（2026-10-30 · #188 规格 v1.2） —— */
-    html += '<section class="rv-panel"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">04 / Reading</span><h2>证据解读</h2><p>Q4 · 这次结果能不能用？</p></div>'
-      + renderReading(f.reading)
-      + '</section>';
-
-    /* —— 定位内核明细 —— */
-    html += '<section class="rv-panel rv-panel--muted" id="kernelDetailBlock"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">05 / Kernels</span><h2>定位内核明细</h2>'
-      + '<p>实际执行的内核与两路通道状态</p></div>'
-      + renderKernelTable(deep, trad) + '</section>';
 
     /* —— 口径与声明 —— */
-    html += '<section class="rv-panel" id="policyBlock"><div class="rv-panel__head">'
-      + '<span class="rv-eyebrow">Notes</span><h2>口径与声明</h2></div>'
+    html += '<section class="rv-panel rv-detail" data-detail="policy" hidden>'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">Notes</span><h2>口径与声明</h2></div>'
       + '<div class="ak-notice-stack">'
-      + noteBlock("", "口径", "风险分档：契约 §6 五档", "≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重。")
+      + noteBlock("", "口径", "风险分档（五档）", "≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重。")
       + noteBlock("success", "存证", "SHA256 已固证", img.sha256 || "—")
-      + noteBlock("", "取值", "分数、档位、结论均取自后端", "前端不自行计算分数、不改写档位、不建阈值映射表；报告编号与 SHA256 亦取后端返回值。")
       + '</div></section>';
 
+    html += '</div>';
+
     root.innerHTML = html;
+
+    /* 总览 + 六个按钮：点「总览」或再点已展开项即全部收起 */
+    root.querySelectorAll(".rv-tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var key = btn.dataset.tab;
+        var wasOpen = btn.getAttribute("aria-selected") === "true";
+        // 点「总览」或再点已展开项 → 全部收起，回到总览
+        var showKey = (key === "overview" || wasOpen) ? "" : key;
+        root.querySelectorAll(".rv-tab").forEach(function (b) {
+          b.setAttribute("aria-selected", b.dataset.tab === (showKey || "overview") ? "true" : "false");
+        });
+        root.querySelectorAll(".rv-detail").forEach(function (d) {
+          d.hidden = d.dataset.detail !== showKey;
+        });
+      });
+    });
   }
 
   /* ------------------------------------------------------------------ 上传与分析 */

@@ -71,7 +71,10 @@ body {
 
 /* ---------------------------------------------------------------- 分区与栅格 */
 .rv-section[hidden] { display: none; }
-.rv-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: var(--ak-space-5); align-items: start; }
+.rv-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: var(--ak-space-5); align-items: stretch; }
+/* 02 面板：顶部内容不动，操作按钮与状态提示贴底，与 01 底部齐平（2026-11-19） */
+.rv-panel--domain { display: flex; flex-direction: column; }
+.rv-panel--domain .rv-actions { margin-top: auto; padding-top: var(--ak-space-4); }
 .rv-stack > * + * { margin-top: var(--ak-space-5); }
 @media (max-width: 1080px) { .rv-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -277,6 +280,10 @@ img:not([src]), img[src=""] { display: none; }
 .rv-table th { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase; }
 .rv-table td.num { font-family: var(--ak-font-mono); text-align: right; }
 .rv-table tr:last-child td { border-bottom: 0; }
+/* 可点击的表格行（版本对比）：hover 才亮，2026-11-19 */
+.rv-row { cursor: pointer; }
+.rv-row td { transition: background .15s ease; }
+.rv-row:hover td { background: color-mix(in srgb, var(--ak-signal-info) 12%, transparent); }
 
 /* ---------------------------------------------------------------- 列表条目 */
 .rv-items { display: grid; gap: var(--ak-space-2); }
@@ -288,8 +295,14 @@ img:not([src]), img[src=""] { display: none; }
   color: var(--ak-text-primary); background: color-mix(in srgb, var(--ak-surface-inverse) 62%, transparent);
   font-family: inherit; font-size: .8125rem; text-align: left;
 }
-.rv-item--btn { cursor: pointer; }
-.rv-item--btn:hover { border-left-color: var(--ak-signal-action); }
+.rv-item--btn { cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.rv-item--btn:hover {
+  border-color: color-mix(in srgb, var(--ak-signal-info) 55%, transparent);
+  border-left-color: var(--ak-signal-action);
+  background: color-mix(in srgb, var(--ak-signal-info) 10%, transparent);
+}
+/* 当前正在的工作台步骤：导航项置灰不可点（2026-11-19） */
+.rv-nav__item[aria-disabled="true"] { opacity: .38; pointer-events: none; }
 .rv-item__t { font-family: var(--ak-font-mono); font-weight: 700; word-break: break-all; }
 .rv-item__m { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .75rem; }
 .rv-empty { padding: var(--ak-space-4); border: var(--ak-line-hairline) dashed color-mix(in srgb, var(--ak-text-primary) 26%, transparent); color: var(--ak-text-secondary); font-size: .8125rem; }
@@ -353,3 +366,125 @@ img:not([src]), img[src=""] { display: none; }
 .rv-item .ak-button { font-size: .75rem; }
 
 .rv-footer { margin-top: var(--ak-space-5); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; }
+
+/* ============================================================================
+   结果态（2026-11-19）：确认分析后收起 01 送检 / 02 域确认，顶部只留一条送检摘要，
+   结论流整体上移。点「重新送检」或切回「上传图片」标签即恢复表单。
+   ========================================================================= */
+#workbench[data-mode="result"] .rv-grid { display: none; }
+
+.rv-runbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ak-space-3);
+  flex-wrap: wrap;
+  padding: var(--ak-space-3) var(--ak-space-4);
+  border: var(--ak-line-hairline) solid var(--ak-line-hairline);
+  border-left: var(--ak-line-strong) solid var(--ak-signal-info);
+  background: var(--ak-surface-raised);
+}
+.rv-runbar[hidden] { display: none; }
+.rv-runbar__file { font-weight: 600; }
+.rv-runbar__meta { font-size: .82rem; opacity: .72; }
+.rv-runbar__action { margin-left: auto; width: auto; height: 32px; font-size: .75rem; }
+
+/* ---------------------------------------------------------------------------
+   结论优先（2026-11-19）：第一屏只给一句结论 + 六个按钮，专业分析按需展开。
+   --------------------------------------------------------------------------- */
+.rv-verdict-card {
+  padding: var(--ak-density-panel-padding);
+  border-left: var(--ak-line-strong) solid var(--ak-signal-danger);
+  background: var(--ak-surface-raised);
+  box-shadow: var(--ak-shadow-panel);
+  clip-path: polygon(0 0, calc(100% - var(--ak-cut-md)) 0, 100% var(--ak-cut-md), 100% 100%, 0 100%);
+}
+.rv-verdict-card__row { display: flex; align-items: center; gap: var(--ak-space-5); flex-wrap: wrap; }
+.rv-verdict-card__conclusion { margin: 0; font-family: var(--ak-font-serif); font-size: 1.45rem; font-weight: 900; line-height: 1.35; }
+.rv-verdict-card__meta { margin: var(--ak-space-2) 0 0; color: var(--ak-text-secondary); font-size: .8125rem; }
+.rv-verdict-card__hint { margin: var(--ak-space-3) 0 0; color: var(--ak-text-primary); font-size: .875rem; opacity: .8; }
+.rv-topbar a[aria-disabled="true"] { opacity: .32; pointer-events: none; }
+
+/* ---------------------------------------------------------------------------
+   显示模式（2026-11-19）：默认「通用」只给结论与建议；「专业」才显示技术字段。
+   .rv-pro = 仅专业模式可见；.rv-gen = 仅通用模式可见。
+   ------------------------------------------------------------------------- */
+.rv-mode {
+  display: inline-flex;
+  padding: 2px;
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ak-surface-inverse) 46%, transparent);
+}
+.rv-mode__btn {
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-sans);
+  font-size: .75rem;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.rv-mode__btn:hover { color: var(--ak-text-primary); }
+.rv-mode__btn[aria-pressed="true"] {
+  background: var(--ak-signal-info);
+  color: #07141d;
+  font-weight: 700;
+}
+body[data-ui-mode="general"] .rv-pro { display: none !important; }
+body[data-ui-mode="pro"] .rv-gen { display: none !important; }
+
+/* ---------------------------------------------------------------------------
+   显示模式（2026-11-19）：默认「通用」只给结论与建议；「专业」才显示技术字段。
+   .rv-pro = 仅专业模式可见；.rv-gen = 仅通用模式可见。
+   ------------------------------------------------------------------------- */
+.rv-mode {
+  display: inline-flex;
+  padding: 2px;
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ak-surface-inverse) 46%, transparent);
+}
+.rv-mode__btn {
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-sans);
+  font-size: .75rem;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.rv-mode__btn:hover { color: var(--ak-text-primary); }
+.rv-mode__btn[aria-pressed="true"] {
+  background: var(--ak-signal-info);
+  color: #07141d;
+  font-weight: 700;
+}
+body[data-ui-mode="general"] .rv-pro { display: none !important; }
+body[data-ui-mode="pro"] .rv-gen { display: none !important; }
+
+.rv-tabbar { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin: var(--ak-space-4) 0 var(--ak-space-4); }
+/* 2026-11-19：默认不抢眼，鼠标指向才亮；只有当前展开的那一项保持高亮 */
+.rv-tab {
+  padding: 6px var(--ak-space-4);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 9%, transparent);
+  color: var(--ak-text-secondary);
+  background: transparent;
+  font-family: var(--ak-font-sans); font-size: .8125rem; cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.rv-tab:hover {
+  border-color: color-mix(in srgb, var(--ak-signal-info) 65%, transparent);
+  color: var(--ak-text-primary);
+  background: color-mix(in srgb, var(--ak-signal-info) 7%, transparent);
+}
+.rv-tab[aria-selected="true"] {
+  border-color: var(--ak-signal-info);
+  background: color-mix(in srgb, var(--ak-signal-info) 18%, transparent);
+  color: var(--ak-text-primary);
+  font-weight: 700;
+}
+.rv-detail[hidden] { display: none; }

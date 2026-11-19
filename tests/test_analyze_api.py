@@ -150,7 +150,9 @@ def test_analyze_json_mode_uses_attested_file(fake_providers, tmp_path):
     # 深度 10 (<15) 且传统 50 (>=40) → 冲突路径（§6 同向性检查）
     assert data["final"]["evidence_conflict"] is True
     assert data["final"]["score"] == 50.0
-    assert "人工复核" in data["final"]["conclusion"]
+    # 2026-11-19：结论按分数档位直述，冲突只体现在 evidence_conflict 与建议里
+    assert data["final"]["conclusion"] == "存在明显改动。"
+    assert "建议" in data["final"]["advice"]
 
 
 # ------------------------------------------------- 内核切换（#9「双内核各跑一遍」）

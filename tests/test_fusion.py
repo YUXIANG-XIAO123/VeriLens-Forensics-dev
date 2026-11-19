@@ -15,7 +15,6 @@
 import numpy as np
 import pytest
 from forensics.fusion import (
-    CONFLICT_CONCLUSION,
     W_DEEP,
     W_TRAD,
     fuse,
@@ -80,8 +79,9 @@ def test_conflict_uses_traditional_and_flags():
     r = fuse(_kernel(score=10.0), _trad(score=50.0))
     assert r["score"] == 50.0
     assert r["evidence_conflict"] is True
-    assert r["conclusion"] == CONFLICT_CONCLUSION
-    assert "人工复核" in r["conclusion"]
+    # 2026-11-19：结论句只由分数档位决定，冲突不再替换成技术描述句
+    assert r["conclusion"] == "存在明显改动。"
+    assert r["advice"] == "建议不作为直接凭证。"
     assert r["mode"] == "deep"
     assert r["risk_level"] == "高"            # 45 < 50 <= 70
     assert any("证据冲突" in n for n in r["detail"]["notes"])
@@ -346,7 +346,7 @@ def test_domain_gate_keeps_conflict_flag_but_does_not_override():
     r = fuse(_kernel(score=10.0), _trad(score=50.0), domain_gate=True)
     assert r["evidence_conflict"] is True
     assert r["score"] == 7                          # 0.7 × 10，未被 50 覆盖
-    assert r["conclusion"] == CONFLICT_CONCLUSION
+    assert r["conclusion"] == "未发现篡改痕迹。"      # 7 分属低档；冲突不改变结论句
 
 
 def test_domain_gate_ui_unet_allows_conflict_override():
