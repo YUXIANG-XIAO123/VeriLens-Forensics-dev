@@ -56,7 +56,6 @@
         <label class="rv-drop" id="drop" for="fileInput" tabindex="0">
           <span class="rv-drop__hint">
             <strong>点击选择图片，或拖拽到此处</strong>
-            <small>图片将在服务端固证 SHA256 后再分析</small>
           </span>
           <!-- 选中后由此图「盖住」整个送检框（object-fit: cover），不再另起一个预览框 -->
           <img id="preview" class="rv-drop__img" alt="待检图片预览" hidden>
@@ -77,7 +76,7 @@
           <h2>图像类型确认</h2>
           <p>系统只推测、不替你决定；确认后才开始分析</p>
         </div>
-        <div id="domainBox"><div class="rv-empty">请先选择图片。</div></div>
+        <div id="domainBox"></div>
         <div class="rv-field" style="margin-top: var(--ak-space-4);">
           <label for="kernelSelect">检测模式</label>
           <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
@@ -182,6 +181,9 @@
     navItems.forEach(function (b) {
       b.setAttribute("aria-selected", b.dataset.section === name ? "true" : "false");
     });
+    // 结果态且当前就在工作台时，「上传图片」作为当前步骤置灰；离开则恢复为入口
+    if (name === "upload") setUploadNavLocked($("workbench").dataset.mode === "result");
+    else setUploadNavLocked(false);
     document.querySelectorAll(".rv-section").forEach(function (p) {
       p.hidden = (p.dataset.panel !== name);
     });
@@ -191,7 +193,7 @@
   }
   navItems.forEach(function (b) {
     b.addEventListener("click", function () {
-      if (b.dataset.section === "upload") exitResultMode();
+      if (b.getAttribute("aria-disabled") === "true") return;
       showSection(b.dataset.section);
     });
   });
@@ -327,8 +329,16 @@
     return function stop() { clearInterval(timer); };
   }
 
+  var uploadNav = document.querySelector('.rv-nav__item[data-section="upload"]');
+  function setUploadNavLocked(locked) {
+    if (!uploadNav) return;
+    if (locked) uploadNav.setAttribute("aria-disabled", "true");
+    else uploadNav.removeAttribute("aria-disabled");
+  }
+
   function enterResultMode(label, meta) {
     $("workbench").dataset.mode = "result";
+    setUploadNavLocked(true);
     $("runBar").hidden = false;
     $("rbFile").textContent = label;
     $("rbMeta").textContent = meta || "";
@@ -337,6 +347,7 @@
     $("workbench").dataset.mode = "";
     $("runBar").hidden = true;
     $("stagePanel").hidden = false;
+    setUploadNavLocked(false);
   }
 
   function runAnalysis(payload) {
@@ -376,7 +387,8 @@
       // 2026-10-12：改走后端队列 —— 服务端按风险档（中/高/严重）校验后收录
       RV.addReview({
         case_id: img.case_id, filename: img.filename, original_name: img.original_name,
-        sha256: img.sha256, score: f.score, risk_level: f.risk_level, conclusion: f.conclusion
+        sha256: img.sha256, score: f.score, risk_level: f.risk_level, conclusion: f.conclusion,
+        kernel_used: data.kernel_used || ""
       }).then(refreshPendingCount);
       $("toReport").href = "/report?case_id=" + encodeURIComponent(img.case_id || "")
         + "&filename=" + encodeURIComponent(img.filename || "");
@@ -433,7 +445,7 @@
     img.hidden = true;
     drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
-    $("domainBox").innerHTML = '<div class="rv-empty">请先选择图片。</div>';
+    $("domainBox").innerHTML = "";
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
@@ -471,18 +483,29 @@
         return;
       }
       box.innerHTML = rows.map(function (r) {
-        return '<div class="rv-item"><span class="rv-item__t">' + RV.esc(r.filename) + '</span>'
+        return '<div class="rv-item rv-item--btn" data-open="' + RV.esc(r.id) + '"'
+          + ' data-case="' + RV.esc(r.case_id || "") + '" data-file="' + RV.esc(r.filename) + '"'
+          + ' data-kernel="' + RV.esc(r.kernel_used || "") + '" title="点击查看这次送检的结果">'
+          + '<span class="rv-item__t">' + RV.esc(r.filename) + '</span>'
           + '<span class="ak-tag ak-tag--advanced">' + RV.esc(r.risk_level) + '</span>'
-          + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · ' + RV.esc(r.conclusion || "")
-          + ' · ' + RV.esc(r.updated_at || "") + '</span>'
+          + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · '
+          + RV.esc(r.updated_at || "") + '</span>'
           + '<button type="button" class="ak-button ak-button--outline" data-done="'
           + RV.esc(r.id) + '">标记已复核</button></div>';
       }).join("");
       box.querySelectorAll("[data-done]").forEach(function (el) {
-        el.addEventListener("click", function () {
+        el.addEventListener("click", function (ev) {
+          ev.stopPropagation();
           RV.removeReview(el.dataset.done).then(function () {
             renderPending(); refreshPendingCount();
           });
+        });
+      });
+      box.querySelectorAll("[data-open]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          showSection("upload");
+          runAnalysis({ caseId: el.dataset.case, filename: el.dataset.file,
+                        kernel: el.dataset.kernel || "auto" });
         });
       });
     });

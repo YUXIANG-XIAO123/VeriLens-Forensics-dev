@@ -60,7 +60,8 @@ def test_revamp_index_has_four_sections():
         assert f'data-panel="{sid}"' in src, f"缺少分区容器 {sid}"
     for text in ("上传图片", "待复核", "历史档案", "同源对比"):
         assert text in src, f"缺少分区文案 {text}"
-    assert re.findall(r'data-section="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
+    # 2026-11-19：只匹配导航按钮，避免把 JS 里的选择器字符串（data-section="upload"）也算进顺序
+    assert re.findall(r'<button[^>]*data-section="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
         "导航顺序应为 上传图片 → 待复核 → 同源对比 → 历史档案"
     assert re.findall(r'data-panel="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
         "分区容器顺序应与导航一致"

@@ -291,8 +291,14 @@ img:not([src]), img[src=""] { display: none; }
   color: var(--ak-text-primary); background: color-mix(in srgb, var(--ak-surface-inverse) 62%, transparent);
   font-family: inherit; font-size: .8125rem; text-align: left;
 }
-.rv-item--btn { cursor: pointer; }
-.rv-item--btn:hover { border-left-color: var(--ak-signal-action); }
+.rv-item--btn { cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.rv-item--btn:hover {
+  border-color: color-mix(in srgb, var(--ak-signal-info) 55%, transparent);
+  border-left-color: var(--ak-signal-action);
+  background: color-mix(in srgb, var(--ak-signal-info) 10%, transparent);
+}
+/* 当前正在的工作台步骤：导航项置灰不可点（2026-11-19） */
+.rv-nav__item[aria-disabled="true"] { opacity: .38; pointer-events: none; }
 .rv-item__t { font-family: var(--ak-font-mono); font-weight: 700; word-break: break-all; }
 .rv-item__m { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .75rem; }
 .rv-empty { padding: var(--ak-space-4); border: var(--ak-line-hairline) dashed color-mix(in srgb, var(--ak-text-primary) 26%, transparent); color: var(--ak-text-secondary); font-size: .8125rem; }

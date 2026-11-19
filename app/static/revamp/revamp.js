@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  var LAST_KEY = "verilens:last-analysis";   // 会话内「上次分析结果」——供报告页读取，保留
+  var LAST_KEY = "verilens:last-analysis:v2";  // v2：2026-11-19 结论句改版，旧缓存作废
   /* 2026-10-12：原 LOG_KEY（sessionStorage 会话记录）已废弃 —— 待复核改走后端队列接口 */
   var KERNEL_INDEX = {};
 
