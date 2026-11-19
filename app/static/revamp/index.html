@@ -581,18 +581,23 @@
     return (v.pixel_diff_rate * 100).toFixed(2) + "%";
   }
 
-  function groupTable(g) {
-    var html = '<h3 class="rv-subtitle">同源组 ' + g.group_id + ' · ' + g.count + ' 个版本 · '
+  function groupTable(g, caseId) {
+    var html = '<h3 class="rv-subtitle">第 ' + g.group_id + ' 组 · ' + g.count + ' 个版本 · '
       + g.width + '×' + g.height + '</h3>'
       + '<table class="rv-table"><thead><tr><th>文件</th><th class="num">与基准差异</th>'
-      + '<th class="num">分数</th><th>档位</th><th>内核</th><th>分析时间</th></tr></thead><tbody>';
+      + '<th class="num">分数</th><th>档位</th><th>检测方法</th><th>分析时间</th></tr></thead><tbody>';
     g.versions.forEach(function (v) {
       var a = v.analysis || null;
       var score = (a && a.score !== null && a.score !== undefined) ? a.score : "—";
       var band = a ? (a.risk_level || "—") : "未分析";
-      var kernel = a ? (a.kernel_used || "—") : "—";
+      var rawKernel = a ? (a.kernel_used || "") : "";
+      var kernel = rawKernel ? RV.kernelLabel(rawKernel) : "—";
       var when = (a && a.analyzed_at) ? a.analyzed_at : "—";
-      html += '<tr><td>' + RV.esc(v.filename)
+      // 2026-11-19：整行可点，点击复看这张图的检测结果（与待复核条目同一套交互）
+      html += '<tr class="rv-row" data-case="' + RV.esc(caseId || "") + '"'
+        + ' data-file="' + RV.esc(v.filename) + '"'
+        + ' data-kernel="' + RV.esc(rawKernel) + '"'
+        + ' title="点击查看这张图的检测结果"><td>' + RV.esc(v.filename)
         + (v.is_base ? ' <span class="ak-tag">基准</span>' : '') + '</td>'
         + '<td class="num">' + RV.esc(rateText(v)) + '</td>'
         + '<td class="num">' + RV.esc(score) + '</td>'
@@ -631,11 +636,13 @@
 
           /* 2026-11-07 Owner：案例块改用「历史档案」条目同款配色 —— 深底 + 左竖线 + 一行头 */
           var verTotal = groups.reduce(function (n, g) { return n + g.count; }, 0);
+          var grouped = groups.reduce(function (n, g) { return n + Math.max(0, g.count - (g.is_alone ? 0 : 1)); }, 0);
+          var caseLabel = (one.caseId === "default") ? "默认案例" : one.caseId;
           html += '<section class="rv-case">'
             + '<div class="rv-case__head">'
-            + '<span class="rv-case__name">' + RV.esc(one.caseId) + '</span>'
-            + (verTotal ? '<span class="ak-tag">' + verTotal + ' 个版本</span>' : '')
-            + (singles.length ? '<span class="ak-tag">未归组 ' + singles.length + ' 张</span>' : '')
+            + '<span class="rv-case__name">' + RV.esc(caseLabel) + '</span>'
+            + (verTotal ? '<span class="ak-tag">共 ' + verTotal + ' 张</span>' : '')
+            + (singles.length ? '<span class="ak-tag">' + singles.length + ' 张单独</span>' : '')
             + (one.createdAt ? '<span class="rv-item__m">' + RV.esc(one.createdAt) + '</span>' : '')
             + '</div>';
 
@@ -648,7 +655,7 @@
               + (distinct.length > 1
                 ? '<span class="ak-tag ak-tag--advanced">组内结论不一致：' + RV.esc(distinct.join(" / ")) + '</span>'
                 : '<span class="ak-tag">组内结论一致</span>')
-              + '</div>' + groupTable(g);
+              + '</div>' + groupTable(g, one.caseId);
           });
 
           if (singles.length) {
@@ -657,6 +664,13 @@
           html += '</section>';
         });
         box.innerHTML = html || '<div class="rv-empty">暂无可比对版本（案例内没有可读取的图片）。</div>';
+        box.querySelectorAll(".rv-row[data-file]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            showSection("upload");
+            runAnalysis({ caseId: el.dataset.case, filename: el.dataset.file,
+                          kernel: el.dataset.kernel || "auto" });
+          });
+        });
         return anyGroup;
       });
     }).catch(function () { box.innerHTML = '<div class="rv-empty">加载失败。</div>'; });
