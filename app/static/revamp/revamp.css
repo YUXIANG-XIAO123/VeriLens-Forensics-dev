@@ -505,6 +505,9 @@ img:not([src]), img[src=""] { display: none; }
   background-position: 0 4px, 11px 14px;
   animation: rv-drift 3.4s linear infinite;
   opacity: .55;
+  /* 中间一条让开文字，避免粒子压字 */
+  -webkit-mask-image: linear-gradient(90deg, #000 0 24%, transparent 34% 66%, #000 76% 100%);
+  mask-image: linear-gradient(90deg, #000 0 24%, transparent 34% 66%, #000 76% 100%);
   pointer-events: none;
 }
 @keyframes rv-drift {
