@@ -13,7 +13,7 @@
   口径：分数/档位/结论/报告编号/SHA256 一律取后端返回值。
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120k">
+<link rel="stylesheet" href="revamp.css?v=20261120l">
 </head>
 <body>
 <div class="rv-wrap">
@@ -76,15 +76,19 @@
   <p class="rv-footer">本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120k"></script>
+<script src="revamp.js?v=20261120l"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var current = null;
 
-  function showStage(html) { $("stageBox").innerHTML = html; }
-  function clearStage() { $("stageBox").innerHTML = ""; }
+  function showStage(html, loading) {
+    var box = $("stageBox");
+    box.innerHTML = html;
+    box.classList.toggle("is-loading", !!loading);
+  }
+  function clearStage() { $("stageBox").innerHTML = ""; $("stageBox").classList.remove("is-loading"); }
 
   function fillImage(data) {
     var img = (data && data.image) || {};
@@ -117,7 +121,7 @@
   $("pdfBtn").addEventListener("click", function () {
     if (!current) return;
     $("pdfBtn").disabled = true;
-    showStage('<section class="rv-panel"><div class="rv-busy">正在生成 PDF 报告…</div></section>');
+    showStage('<section class="rv-panel"><div class="rv-busy">正在生成 PDF 报告…</div></section>', true);
     // 提交结构与 /api/analyze 的 data 一致（后端 _normalize 兼容该形态）
     RV.postJSON("/api/report/generate", current).then(function (d) {
       clearStage();
@@ -160,7 +164,7 @@
   if (caseId && filename && cached && sameFile) {
     present(cached);
   } else if (caseId && filename) {
-    showStage('<section class="rv-panel"><div class="rv-busy">会话内未命中，正在复算该文件…</div></section>');
+    showStage('<section class="rv-panel"><div class="rv-busy">会话内未命中，正在复算该文件…</div></section>', true);
     RV.analyzeArchived(caseId, filename, "auto").then(function (res) {
       if (!res || !res.success) {
         showStage('<section class="rv-panel"><div class="rv-empty">分析失败：'
