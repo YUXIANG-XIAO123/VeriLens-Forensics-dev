@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120t">
+<link rel="stylesheet" href="revamp.css?v=20261120v">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -139,8 +139,13 @@
     <div class="rv-runbar" id="runBar" hidden>
       <span class="rv-runbar__file" id="rbFile">—</span>
       <span class="rv-runbar__meta" id="rbMeta"></span>
-      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-pro" id="exportBtn">导出 JSON</button>
-      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-pro" id="copyBtn">复制摘要</button>
+      <div class="rv-export rv-pro">
+        <button type="button" class="ak-button ak-button--outline rv-actbtn" id="exportBtn" aria-expanded="false">导出</button>
+        <div class="rv-export__menu" id="exportMenu" hidden>
+          <button type="button" data-export="copy">复制摘要<span>纯净文本，可直接粘贴</span></button>
+          <button type="button" data-export="json">下载结果 JSON<span>含内部路径与权重，勿外发</span></button>
+        </div>
+      </div>
       <button type="button" class="ak-button ak-button--outline rv-actbtn rv-runbar__action" id="rbReset">重新送检</button>
     </div>
 
@@ -220,7 +225,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120t"></script>
+<script src="revamp.js?v=20261120v"></script>
 <script>
 (function () {
   "use strict";
@@ -997,23 +1002,40 @@
   });
 
   /* 专业模式的产出动作：导出 JSON / 复制摘要（2026-11-20） */
-  $("exportBtn").addEventListener("click", function () {
-    var d = state.last || RV.readAnalysis();
-    if (!RV.exportJSON(d)) {
-      var b = $("exportBtn"); var t0 = b.textContent;
-      b.textContent = "暂无结果";
-      setTimeout(function () { b.textContent = t0; }, 1500);
+  /* 导出菜单（2026-11-20）：一个按钮两项；JSON 含内部路径与权重，标注勿外发 */
+  (function () {
+    var btn = $("exportBtn"), menu = $("exportMenu");
+    if (!btn || !menu) return;
+    function close() {
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
     }
-  });
-  $("copyBtn").addEventListener("click", function () {
-    var d = state.last || RV.readAnalysis();
-    var b = $("copyBtn");
-    RV.copyText(RV.summaryText(d)).then(function (ok) {
-      var t0 = b.textContent;
-      b.textContent = ok ? "已复制" : "复制失败";
-      setTimeout(function () { b.textContent = t0; }, 1500);
+    btn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var willOpen = menu.hidden;
+      menu.hidden = !willOpen;
+      btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     });
-  });
+    document.addEventListener("click", function (ev) {
+      if (!menu.hidden && !menu.contains(ev.target) && ev.target !== btn) close();
+    });
+    menu.querySelectorAll("[data-export]").forEach(function (item) {
+      item.addEventListener("click", function () {
+        var d = state.last || RV.readAnalysis();
+        if (item.dataset.export === "copy") {
+          RV.copyText(RV.summaryText(d)).then(function (ok) {
+            var tip = item.querySelector("span");
+            var old = tip.textContent;
+            tip.textContent = ok ? "已复制到剪贴板" : "复制失败";
+            setTimeout(function () { tip.textContent = old; close(); }, 900);
+          });
+        } else {
+          RV.exportJSON(d);
+          close();
+        }
+      });
+    });
+  })();
 
   /* 分区头部刷新按钮（2026-11-20）：四个分区右侧都有动作，不再只有上传页有 */
   $("pendingRefresh").addEventListener("click", function () { refreshPendingCount(); renderPending(); });
