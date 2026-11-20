@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120l">
+<link rel="stylesheet" href="revamp.css?v=20261120n">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -43,6 +43,26 @@
     <button type="button" class="rv-nav__item" role="tab" data-section="source" aria-selected="false">版本对比</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
   </nav>
+
+  <div class="rv-body">
+  <aside class="rv-rail rv-pro" aria-label="专业导航">
+    <button type="button" class="rv-rail__new" id="railNew">＋ 新建送检</button>
+    <div class="rv-rail__group">
+      <span class="rv-rail__label">工作区</span>
+      <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="pending" aria-selected="false">队列<span class="rv-nav__count" id="railPendingCount"></span></button>
+      <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="archive" aria-selected="false">档案</button>
+      <button type="button" class="rv-nav__item rv-rail__item rv-rail__item--sub" role="tab" data-section="source" aria-selected="false">· 版本对比</button>
+    </div>
+    <div class="rv-rail__session">
+      <span class="rv-rail__label">本次会话</span>
+      <p class="rv-rail__empty" id="railEmpty">还没有送检</p>
+      <dl class="rv-rail__kv" id="railKv" hidden>
+        <dt>文件</dt><dd id="railFile">—</dd>
+        <dt>结论</dt><dd id="railScore">—</dd>
+        <dt>内核</dt><dd id="railKernel">—</dd>
+      </dl>
+    </div>
+  </aside>
 
   <!-- ============================================================ 上传图片 -->
   <section class="rv-section" data-panel="upload">
@@ -176,10 +196,12 @@
     </section>
   </section>
 
+  </div><!-- /.rv-body -->
+
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120l"></script>
+<script src="revamp.js?v=20261120n"></script>
 <script>
 (function () {
   "use strict";
@@ -437,6 +459,7 @@
         + '<span class="ak-status__label">DONE</span>'
         + '<span class="ak-status__detail">分析完成，结果见下方四问</span></div>';
       RV.renderResult($("resultBox"), data, state.lockedMode);
+      updateRailSession(data);
       RV.pushHistory(data);
       RV.storeAnalysis(data);
       state.last = data;
@@ -509,6 +532,7 @@
     drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
     $("domainBox").innerHTML = "";
+    updateRailSession(null);
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
@@ -533,9 +557,31 @@
   $("resetBtn").addEventListener("click", resetUpload);
 
   /* ---------------------------------------------------------------- 待复核 */
+  /* 左栏的「本次会话」摘要（2026-11-20） */
+  function updateRailSession(data) {
+    var kv = $("railKv"), empty = $("railEmpty");
+    if (!kv || !empty) return;
+    if (!data) {
+      kv.style.display = "none";
+      empty.style.display = "";
+      empty.textContent = "还没有送检";
+      return;
+    }
+    var img = data.image || {}, f = data.final || {};
+    empty.style.display = "none";
+    kv.style.display = "grid";
+    $("railFile").textContent = img.original_name || img.filename || "—";
+    $("railScore").textContent = (f.score === null || f.score === undefined ? "—" : f.score)
+      + " / " + (f.risk_level || "—");
+    $("railKernel").textContent = data.kernel_used ? RV.kernelLabel(data.kernel_used) : "—";
+  }
+
   function refreshPendingCount() {
     RV.listReview().then(function (rows) {
-      $("pendingCount").textContent = rows.length ? " (" + rows.length + ")" : "";
+      var txt = rows.length ? " (" + rows.length + ")" : "";
+      $("pendingCount").textContent = txt;
+      var rc = $("railPendingCount");
+      if (rc) rc.textContent = txt;
     });
   }
   function renderPending() {
@@ -776,6 +822,13 @@
     applyMode(saved === "pro" ? "pro" : "general");
   })();
 
+  /* 专业左栏：新建送检 = 清空本次结果并回到上传分区（2026-11-20） */
+  $("railNew").addEventListener("click", function () {
+    resetUpload();
+    showSection("upload");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   /* 专业模式的产出动作：导出 JSON / 复制摘要（2026-11-20） */
   $("exportBtn").addEventListener("click", function () {
     var d = state.last || RV.readAnalysis();
@@ -809,6 +862,7 @@
   });
 
   renderStageIdle();
+  updateRailSession(RV.readAnalysis());
 
   fillKernels().then(function () {
     refreshPendingCount();
