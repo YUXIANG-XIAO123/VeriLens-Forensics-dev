@@ -106,7 +106,23 @@ body {
 .rv-panel--signal { border-left-color: var(--ak-signal-danger); }
 .rv-panel--action { border-left-color: var(--ak-signal-action); }
 .rv-panel--muted { border-left-color: var(--ak-signal-disabled); }
-.rv-panel__head { margin-bottom: var(--ak-space-4); }
+.rv-panel__head { position: relative; margin-bottom: var(--ak-space-4); }
+/* 四个分区的头部右上角动作（2026-11-20）：上传是「重新送检」，其余三个是刷新 */
+.rv-panel__act {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: auto;
+  height: 32px;
+  padding: 0 var(--ak-space-4);
+  font-size: .75rem;
+}
+@media (max-width: 620px) {
+  .rv-panel__act { position: static; margin-top: var(--ak-space-3); }
+}
+/* 有右上角按钮时，说明文字让出位置，避免长句压到按钮下面 */
+.rv-panel__head--act p { padding-right: 11rem; }
+@media (max-width: 620px) { .rv-panel__head--act p { padding-right: 0; } }
 .rv-panel__head h2 { margin: 0; font-family: var(--ak-font-serif); font-size: 1.2rem; font-weight: 900; }
 .rv-panel__head p { margin: var(--ak-space-1) 0 0; color: var(--ak-text-secondary); font-size: .8125rem; }
 .rv-eyebrow {

@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120g">
+<link rel="stylesheet" href="revamp.css?v=20261120h">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -125,10 +125,11 @@
   <!-- ============================================================ 待复核 -->
   <section class="rv-section" data-panel="pending" hidden>
     <section class="rv-panel">
-      <div class="rv-panel__head">
+      <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Pending</span>
         <h2>待复核</h2>
         <p>风险为「中」及以上的检测记录；同一文件重复检测只保留最新一条</p>
+        <button type="button" class="ak-button ak-button--outline rv-panel__act" id="pendingRefresh">刷新列表</button>
       </div>
       <div class="rv-items" id="pendingList"></div>
     </section>
@@ -137,10 +138,11 @@
   <!-- ============================================================ 版本对比 -->
   <section class="rv-section" data-panel="source" hidden>
     <section class="rv-panel">
-      <div class="rv-panel__head">
+      <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Same source</span>
         <h2>版本对比</h2>
         <p>同一张原图改出的多个版本，放在一起对照</p>
+        <button type="button" class="ak-button ak-button--outline rv-panel__act" id="sourceRefresh">刷新比对</button>
       </div>
       <p class="rv-src">系统按图片内容判断哪些出自同一张原图，不看文件名。同一张图的多个版本归成一组，
         组里列出每个版本的分数与结论，方便看改了几次、每次改到什么程度。
@@ -152,10 +154,11 @@
   <!-- ============================================================ 历史档案 -->
   <section class="rv-section" data-panel="archive" hidden>
     <section class="rv-panel">
-      <div class="rv-panel__head">
+      <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Archive</span>
         <h2>历史档案</h2>
         <p>按案例查看已存证文件与最近一次检测结论（点击案例展开）</p>
+        <button type="button" class="ak-button ak-button--outline rv-panel__act" id="archiveRefresh">刷新档案</button>
       </div>
       <div class="rv-items" id="archiveList"></div>
     </section>
@@ -164,7 +167,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120g"></script>
+<script src="revamp.js?v=20261120h"></script>
 <script>
 (function () {
   "use strict";
@@ -759,6 +762,11 @@
     try { saved = localStorage.getItem(MODE_KEY) || "general"; } catch (e) { /* 同上 */ }
     applyMode(saved === "pro" ? "pro" : "general");
   })();
+
+  /* 分区头部刷新按钮（2026-11-20）：四个分区右侧都有动作，不再只有上传页有 */
+  $("pendingRefresh").addEventListener("click", function () { refreshPendingCount(); renderPending(); });
+  $("sourceRefresh").addEventListener("click", renderSameSource);
+  $("archiveRefresh").addEventListener("click", renderArchive);
 
   renderStageIdle();
 
