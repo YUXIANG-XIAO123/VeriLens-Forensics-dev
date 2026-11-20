@@ -39,6 +39,17 @@ def _sha256_of(path: Path) -> str | None:
         return None
 
 
+def _pixel_size(path: Path) -> tuple[int | None, int | None]:
+    """宽高（供结果页给 <img> 预留位置，避免图加载完成后版面跳动）。读不到返回 (None, None)。"""
+    try:
+        from PIL import Image
+
+        with Image.open(str(path)) as im:
+            return int(im.width), int(im.height)
+    except Exception:
+        return None, None
+
+
 def _resolve_by_file(dry_run: bool = False) -> tuple[dict | None, tuple | None]:
     """file 模式：先存证（#3），返回 (存证信息, 错误响应)。
 
@@ -155,8 +166,12 @@ def api_analyze():
         })
     except Exception:  # noqa: BLE001 —— 档案记录失败不应让分析请求失败
         pass
+    img_w, img_h = _pixel_size(Path(image["path"])) if image.get("path") else (None, None)
     payload = {
-        "image": {k: image[k] for k in ("case_id", "filename", "original_name", "sha256", "size")},
+        "image": dict(
+            {k: image[k] for k in ("case_id", "filename", "original_name", "sha256", "size")},
+            width=img_w, height=img_h,
+        ),
         "kernel": result["kernel"],
         # 2026-09-19 Owner：实际执行的内核（与「用户选择的模式」区分开）——
         #   供结果页/报告页显示「到底跑了什么」，不再靠前端硬编码猜。

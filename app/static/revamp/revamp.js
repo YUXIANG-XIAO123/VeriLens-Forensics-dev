@@ -156,9 +156,13 @@
     var heat = mediaUrl(primary.heatmap_path)
       || mediaUrl(deep && deep.heatmap_path) || mediaUrl(trad && trad.heatmap_path);
     var out = '';
-    /* 2026-11-20：在原图上把「最可能改动的区域」框出来，普通人不用看掩膜也看得懂 */
+    /* 2026-11-20：原图上把「最可能改动的区域」框出来，普通人不用看掩膜也看得懂 */
     var boxes = (loc && loc.boxes) || [];
     var orig = origUrl(img);
+    /* 宽高由后端给出，给 <img> 预留位置，图加载完不再把版面顶下去 */
+    var dim = (img && img.width && img.height)
+      ? ' width="' + esc(img.width) + '" height="' + esc(img.height) + '"'
+      : '';
     if (orig && boxes.length) {
       var rects = boxes.map(function (b) {
         return '<rect x="' + (Number(b.x) || 0) + '" y="' + (Number(b.y) || 0)
@@ -166,17 +170,17 @@
           + '" vector-effect="non-scaling-stroke"></rect>';
       }).join("");
       out += '<figure class="rv-fig--wide"><div class="rv-frame rv-frame--marked">'
-        + '<img src="' + esc(orig) + '" alt="原图（红框标出可能改动的区域）">'
+        + '<img src="' + esc(orig) + '"' + dim + ' alt="原图（红框标出可能改动的区域）">'
         + '<svg class="rv-marks" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">'
         + rects + '</svg></div>'
         + '<figcaption>原图 · 红框为系统认为最可能被改动的区域（按可能性排序）</figcaption></figure>';
     }
     if (mask) {
-      out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '" alt="掩膜定位图"></div>'
+      out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '"' + dim + ' alt="掩膜定位图"></div>'
         + '<figcaption>' + esc(srcName) + ' 掩膜（Q2 · 定位证据）</figcaption></figure>';
     }
     if (heat) {
-      out += '<figure><div class="rv-frame"><img src="' + esc(heat) + '" alt="热力图"></div>'
+      out += '<figure><div class="rv-frame"><img src="' + esc(heat) + '"' + dim + ' alt="热力图"></div>'
         + '<figcaption>' + esc(srcName) + ' 热力图（可疑度分布）</figcaption></figure>';
     }
     if (!out) {
