@@ -97,6 +97,88 @@
   function storeAnalysis(data) {
     try { sessionStorage.setItem(LAST_KEY, JSON.stringify(data)); } catch (e) { /* 忽略配额异常 */ }
   }
+
+  /* ------------------------------------------------------------------ 运行历史（本地）
+     2026-11-20：专业模式要「本次 vs 上次」。只存摘要、按 sha256 归组、最多 30 条，
+     不写服务端、不参与判分，删掉浏览器数据即清空。 */
+  var HIST_KEY = "verilens:run-history:v1";
+  var HIST_MAX = 30;
+
+  function readHistory() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function prevRun(sha) {
+    if (!sha) return null;
+    var arr = readHistory();
+    for (var i = arr.length - 1; i >= 0; i--) {
+      if (arr[i] && arr[i].sha === sha) return arr[i];
+    }
+    return null;
+  }
+
+  function pushHistory(data) {
+    var img = (data && data.image) || {};
+    var f = (data && data.final) || {};
+    if (!img.sha256) return;
+    var arr = readHistory();
+    arr.push({
+      sha: img.sha256, score: f.score, band: f.risk_level,
+      channel: f.final_channel, kernel: data && data.kernel_used, ts: Date.now()
+    });
+    if (arr.length > HIST_MAX) arr = arr.slice(arr.length - HIST_MAX);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr)); } catch (e) { /* 忽略 */ }
+  }
+
+  /* 导出本次结果（JSON）与摘要文本（复制到剪贴板用） */
+  function exportJSON(data) {
+    if (!data) return false;
+    var img = data.image || {};
+    var name = "verilens-" + String(img.sha256 || "result").slice(0, 8) + ".json";
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    return true;
+  }
+
+  function summaryText(data) {
+    if (!data) return "";
+    var f = data.final || {}, img = data.image || {};
+    var CH = { deep: "模型检测", fused: "综合判断", traditional: "规则检测" };
+    var lines = [
+      "明鉴 VeriLens · 检测摘要",
+      "文件：" + (img.original_name || img.filename || "—"),
+      "可疑度：" + (f.score == null ? "—" : f.score) + " / 100（" + (f.risk_level || "—") + "）",
+      "结论：" + (f.conclusion || "—"),
+      "检测方法：" + (CH[f.final_channel] || "—"),
+      "建议：" + (f.advice || "—"),
+      "SHA256：" + (img.sha256 || "—")
+    ];
+    return lines.join("\n");
+  }
+
+  function copyText(text) {
+    if (!text) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; })
+        .catch(function () { return false; });
+    }
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Promise.resolve(ok);
+    } catch (e) { return Promise.resolve(false); }
+  }
   function readAnalysis() {
     try { return JSON.parse(sessionStorage.getItem(LAST_KEY) || "null"); } catch (e) { return null; }
   }
@@ -519,6 +601,13 @@
     if (isPro) {
       /* 专业视图的遥测条：一眼看出「这次是谁判的、怎么判的」（2026-11-20） */
       var msTotal = (Number(deep.elapsed_ms) || 0) + (Number(trad.elapsed_ms) || 0);
+      /* 本次 vs 上次：同一 sha256 的上一轮记录（本地历史） */
+      var prev = prevRun(img.sha256);
+      var cmpText = "首次";
+      if (prev && prev.score !== null && prev.score !== undefined && score !== null) {
+        var dlt = Math.round((score - Number(prev.score)) * 10) / 10;
+        cmpText = prev.score + " → " + score + "（" + (dlt === 0 ? "持平" : (dlt > 0 ? "+" + dlt : String(dlt))) + "）";
+      }
       var proItems = [
         ["内核", usedLabel],
         ["权重", weights ? ("深 " + weights.deep + " / 传 " + weights.traditional) : "—"],
@@ -526,6 +615,7 @@
         ["传统分", (trad.score === null || trad.score === undefined) ? "—" : trad.score],
         ["通道", CHANNEL_TEXT[f.final_channel] || "—"],
         ["定位", locSrc],
+        ["上次", cmpText],
         ["耗时", msTotal ? (msTotal / 1000).toFixed(2) + " s" : "—"],
         ["SHA", img.sha256 ? String(img.sha256).slice(0, 8) : "—"]
       ];
@@ -593,6 +683,8 @@
     mediaUrl: mediaUrl, origUrl: origUrl,
     riskModifier: riskModifier, typeText: typeText,
     storeAnalysis: storeAnalysis, readAnalysis: readAnalysis,
+    pushHistory: pushHistory, prevRun: prevRun,
+    exportJSON: exportJSON, summaryText: summaryText, copyText: copyText,
     addReview: addReview, listReview: listReview, removeReview: removeReview, LAST_KEY: LAST_KEY,
     loadKernels: loadKernels, kernelLabel: kernelLabel, scopeNote: scopeNote,
     renderResult: renderResult, renderMethodNote: renderMethodNote,

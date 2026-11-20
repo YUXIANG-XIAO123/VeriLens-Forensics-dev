@@ -443,6 +443,14 @@ img:not([src]), img[src=""] { display: none; }
   font-family: var(--ak-font-mono); font-size: .75rem;
 }
 .rv-prog__pct { color: var(--ak-text-primary); font-weight: 700; }
+/* 专业模式下这两处也换成紫青，避免黄色高亮和整体色调打架 */
+body[data-ui-mode="pro"] .rv-steps__item.is-now {
+  border-left-color: #7B61FF;
+  background: rgba(123, 97, 255, .1);
+}
+body[data-ui-mode="pro"] .rv-prog__bar > span {
+  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 100%);
+}
 
 /* ============================================================================
    字号收口（2026-10-09）

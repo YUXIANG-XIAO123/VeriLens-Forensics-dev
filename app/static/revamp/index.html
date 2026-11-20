@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120j">
+<link rel="stylesheet" href="revamp.css?v=20261120k">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -106,6 +106,8 @@
     <div class="rv-runbar" id="runBar" hidden>
       <span class="rv-runbar__file" id="rbFile">—</span>
       <span class="rv-runbar__meta" id="rbMeta"></span>
+      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-pro" id="exportBtn">导出 JSON</button>
+      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-pro" id="copyBtn">复制摘要</button>
       <button type="button" class="ak-button ak-button--outline rv-actbtn rv-runbar__action" id="rbReset">重新送检</button>
     </div>
 
@@ -177,7 +179,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120j"></script>
+<script src="revamp.js?v=20261120k"></script>
 <script>
 (function () {
   "use strict";
@@ -435,6 +437,7 @@
         + '<span class="ak-status__label">DONE</span>'
         + '<span class="ak-status__detail">分析完成，结果见下方四问</span></div>';
       RV.renderResult($("resultBox"), data, state.lockedMode);
+      RV.pushHistory(data);
       RV.storeAnalysis(data);
       state.last = data;
       $("stagePanel").hidden = true;
@@ -772,6 +775,25 @@
     try { saved = localStorage.getItem(MODE_KEY) || "general"; } catch (e) { /* 同上 */ }
     applyMode(saved === "pro" ? "pro" : "general");
   })();
+
+  /* 专业模式的产出动作：导出 JSON / 复制摘要（2026-11-20） */
+  $("exportBtn").addEventListener("click", function () {
+    var d = state.last || RV.readAnalysis();
+    if (!RV.exportJSON(d)) {
+      var b = $("exportBtn"); var t0 = b.textContent;
+      b.textContent = "暂无结果";
+      setTimeout(function () { b.textContent = t0; }, 1500);
+    }
+  });
+  $("copyBtn").addEventListener("click", function () {
+    var d = state.last || RV.readAnalysis();
+    var b = $("copyBtn");
+    RV.copyText(RV.summaryText(d)).then(function (ok) {
+      var t0 = b.textContent;
+      b.textContent = ok ? "已复制" : "复制失败";
+      setTimeout(function () { b.textContent = t0; }, 1500);
+    });
+  });
 
   /* 分区头部刷新按钮（2026-11-20）：四个分区右侧都有动作，不再只有上传页有 */
   $("pendingRefresh").addEventListener("click", function () { refreshPendingCount(); renderPending(); });
