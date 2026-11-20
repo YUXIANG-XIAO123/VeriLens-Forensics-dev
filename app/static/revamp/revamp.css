@@ -560,6 +560,10 @@ body[data-ui-mode="pro"] .rv-prog__bar > span {
    专业模式（2026-11-20）：01 两列（结论 / 判定依据），04 通道明细。
    ------------------------------------------------------------------------- */
 .rv-concl { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: var(--ak-space-5); }
+/* 参数台占掉右栏后，结论区两列收窄，把判定依据的列拉宽一点 */
+.rv-lab .rv-concl { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
+/* 参数台占掉右栏后，结论区两列收窄，把判定依据的列拉宽一点 */
+.rv-lab .rv-concl { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
 /* 通用模式没有右列（判定依据是 .rv-pro），单列铺满 */
 body[data-ui-mode="general"] .rv-concl { grid-template-columns: minmax(0, 1fr); }
 /* 通用模式左列独占整幅，提示卡放宽一点，避免右侧空一大块 */
@@ -571,7 +575,7 @@ body[data-ui-mode="general"] .rv-concl__main .ak-notice-stack { width: min(52rem
   border-left: var(--ak-line-hairline) solid color-mix(in srgb, #7B61FF 45%, transparent);
 }
 .rv-kv--side { grid-template-columns: 7rem minmax(0, 1fr); font-size: .8125rem; }
-.rv-kv--side dd { color: var(--ak-text-primary); overflow-wrap: anywhere; }
+.rv-kv--side dd { color: var(--ak-text-primary); overflow-wrap: break-word; }
 @media (max-width: 900px) {
   .rv-concl { grid-template-columns: minmax(0, 1fr); }
   .rv-concl__side { padding-left: 0; border-left: 0; padding-top: var(--ak-space-4); border-top: var(--ak-line-hairline) solid color-mix(in srgb, #7B61FF 45%, transparent); }
@@ -1173,3 +1177,75 @@ body[data-ui-mode="pro"] #previewBox { display: none !important; }
 }
 .rv-batch__count { margin-right: auto; color: #B9ABFF; font-family: var(--ak-font-mono); font-size: .75rem; }
 .rv-batch__pick { width: 16px; height: 16px; accent-color: #7B61FF; cursor: pointer; }
+
+/* ---------------------------------------------------------------------------
+   判读参数台（2026-11-20，仅专业）：右侧常驻，拖滑块实时重算分数与档位。
+   ------------------------------------------------------------------------- */
+.rv-lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 258px;
+  gap: var(--ak-space-5);
+  align-items: start;
+  margin-top: var(--ak-space-4);
+}
+.rv-lab > .rv-main { min-width: 0; }
+.rv-params {
+  position: sticky;
+  top: 88px;
+  padding: var(--ak-space-4);
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .32);
+  background: color-mix(in srgb, var(--ak-surface-raised) 52%, transparent);
+}
+.rv-params.is-changed { border-color: #7B61FF; box-shadow: 0 0 0 1px rgba(123, 97, 255, .35); }
+.rv-params__head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: var(--ak-space-3);
+}
+.rv-params__reset {
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .45);
+  background: transparent;
+  color: #B9ABFF;
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.rv-params__reset:hover { background: rgba(123, 97, 255, .18); color: #EDEAFF; }
+.rv-param { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-bottom: 2px; }
+.rv-param__k { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .75rem; }
+.rv-param__v { color: #EDEAFF; font-family: var(--ak-font-mono); font-size: .75rem; font-weight: 700; }
+.rv-param input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #7B61FF;
+  margin: 2px 0 0;
+}
+.rv-param input[type="range"][disabled] { opacity: .35; }
+.rv-param__note {
+  margin: 2px 0 var(--ak-space-3);
+  color: var(--ak-text-secondary);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+.rv-params__out {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 4px 8px;
+  margin: var(--ak-space-3) 0 0;
+  padding-top: var(--ak-space-3);
+  border-top: var(--ak-line-hairline) solid rgba(123, 97, 255, .22);
+  font-size: .75rem;
+}
+.rv-params__out dt { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); }
+.rv-params__out dd { margin: 0; color: var(--ak-text-primary); font-family: var(--ak-font-mono); }
+.rv-params__out dd#paramNow { color: #B9ABFF; font-weight: 700; }
+.rv-params__hint {
+  margin: var(--ak-space-3) 0 0;
+  color: var(--ak-text-secondary);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+@media (max-width: 1180px) {
+  .rv-lab { grid-template-columns: minmax(0, 1fr); }
+  .rv-params { position: static; }
+}

@@ -448,6 +448,105 @@
    * data = /api/analyze 的 data（含 image/final/deep/traditional/interpretation/kernel_used）
    * 纪律：分数、档位、结论、报告编号、SHA256 一律取后端返回值，本函数不做任何换算。
    */
+  /* ---------------------------------------------------------------- 判读参数台
+     2026-11-20：专业视图的交互层。拖权重 / 复核线，实时重算分数与档位，
+     只改当前视图，不改归档结论（页面里明写）。 */
+  function renderParamPanel(f, deep, trad) {
+    var w0 = 0.7;
+    if (f && f.detail && f.detail.weights && f.detail.weights.deep !== undefined) {
+      w0 = Number(f.detail.weights.deep);
+    }
+    var ch = f && f.final_channel;
+    var wOn = (ch === "fused" || ch === "deep");
+    return '<aside class="rv-params rv-pro" id="paramPanel">'
+      + '<div class="rv-params__head"><span class="rv-eyebrow rv-sub">判读参数</span>'
+      + '<button type="button" class="rv-params__reset" id="paramReset">复位</button></div>'
+      + '<label class="rv-param"><span class="rv-param__k">深度权重</span>'
+      + '<span class="rv-param__v" id="paramWv">' + w0.toFixed(2) + '</span>'
+      + '<input type="range" id="paramW" min="0.5" max="1" step="0.05" value="' + w0 + '"'
+      + (wOn ? "" : " disabled") + '></label>'
+      + '<p class="rv-param__note">'
+      + (wOn ? "调整深度与传统在最终分里的占比"
+        : "本图判定走传统通道，权重不参与；可拖复核线")
+      + '</p>'
+      + '<label class="rv-param"><span class="rv-param__k">复核线</span>'
+      + '<span class="rv-param__v" id="paramCv">45</span>'
+      + '<input type="range" id="paramC" min="30" max="70" step="1" value="45"></label>'
+      + '<dl class="rv-params__out"><dt>当前</dt><dd id="paramNow">—</dd>'
+      + '<dt>原始</dt><dd id="paramOrig">—</dd></dl>'
+      + '<p class="rv-params__hint">参数只作用于当前视图，归档结论与 PDF 报告不变。</p>'
+      + '</aside>';
+  }
+
+  function bandOf(score, cut) {
+    if (score === null || score === undefined) return "未知";
+    var v = Number(score);
+    if (v <= 12) return "低";
+    if (v <= 25) return "轻度";
+    if (v <= cut) return "中";
+    if (v <= 70) return "高";
+    return "严重";
+  }
+
+  function bindParamPanel(f, deep, trad) {
+    var panel = document.getElementById("paramPanel");
+    if (!panel) return;
+    var d = (deep && deep.score !== undefined && deep.score !== null) ? Number(deep.score) : null;
+    var t = (trad && trad.score !== undefined && trad.score !== null) ? Number(trad.score) : null;
+    var ch = f.final_channel;
+    var s0 = (f.score === null || f.score === undefined) ? null : Number(f.score);
+    var lv0 = f.risk_level || bandOf(s0, 45);
+
+    function scoreOf(w) {
+      if (ch === "fused" && d !== null && t !== null) {
+        return Math.round((d * w + t * (1 - w)) * 10) / 10;
+      }
+      if (ch === "deep" && d !== null) {
+        return Math.round(d * w * 10) / 10;
+      }
+      return s0;
+    }
+
+    function apply() {
+      var w = Number(document.getElementById("paramW").value);
+      var cut = Number(document.getElementById("paramC").value);
+      var s = scoreOf(w);
+      var lv = bandOf(s, cut);
+      document.getElementById("paramWv").textContent = w.toFixed(2);
+      document.getElementById("paramCv").textContent = String(cut);
+      document.getElementById("paramNow").textContent = (s === null ? "—" : s) + " · " + lv;
+      document.getElementById("paramOrig").textContent = (s0 === null ? "—" : s0) + " · " + lv0;
+
+      var gv = document.getElementById("gaugeVal");
+      var gw = document.getElementById("gaugeWrap");
+      var kr = document.getElementById("kpiRisk");
+      var rl = document.getElementById("riskLabel");
+      if (gv) gv.textContent = (s === null ? "—" : s);
+      if (gw) {
+        gw.style.setProperty("--ak-gauge-value", (s === null ? 0 : s) + "%");
+        gw.classList.toggle("ak-gauge--warning", lv === "高" || lv === "严重");
+      }
+      if (kr) kr.textContent = lv;
+      if (rl) rl.textContent = "RISK · " + lv;
+
+      panel.classList.toggle("is-changed", (s !== s0) || (lv !== lv0));
+    }
+
+    ["paramW", "paramC"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("input", apply);
+    });
+    var reset = document.getElementById("paramReset");
+    if (reset) reset.addEventListener("click", function () {
+      document.getElementById("paramW").value = String(
+        (f.detail && f.detail.weights && f.detail.weights.deep !== undefined) ? f.detail.weights.deep : 0.7
+      );
+      document.getElementById("paramC").value = "45";
+      apply();
+    });
+    apply();
+  }
+
   function renderResult(root, data, mode) {
     if (!root) return;
     var f = (data && data.final) || {};
@@ -490,15 +589,15 @@
     html += '<section class="rv-verdict-card">'
       + '<div class="rv-verdict-card__row">'
       + '<div class="ak-gauge' + (level === "高" || level === "严重" ? " ak-gauge--warning" : "") + '"'
-      + ' style="--ak-gauge-value: ' + (score === null ? 0 : score) + '%;">'
+      + ' id="gaugeWrap" style="--ak-gauge-value: ' + (score === null ? 0 : score) + '%;">'
       + '<div class="ak-gauge__content"><span class="ak-gauge__label">可疑度</span>'
-      + '<span class="ak-gauge__value">' + (score === null ? "—" : esc(score)) + '</span>'
+      + '<span class="ak-gauge__value" id="gaugeVal">' + (score === null ? "—" : esc(score)) + '</span>'
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div class="rv-verdict-card__body">'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
       + '<div class="rv-kpis">'
       + '<span class="rv-kpi"><span class="rv-kpi__label">风险档</span>'
-      + '<span class="rv-kpi__value">' + esc(level) + '</span></span>'
+      + '<span class="rv-kpi__value" id="kpiRisk">' + esc(level) + '</span></span>'
       + '<span class="rv-kpi"><span class="rv-kpi__label">检测方法</span>'
       + '<span class="rv-kpi__value">' + esc(usedLabel || "—") + '</span></span>'
       + '<span class="rv-kpi"><span class="rv-kpi__label">模型分</span>'
@@ -563,7 +662,7 @@
       + (interpNotices ? '<div class="ak-notice-stack">' + interpNotices + '</div>' : '')
       + '<div class="ak-status-group">'
       + '<div class="ak-status ' + riskModifier(level) + '"><span class="ak-status__signal"></span>'
-      + '<span class="ak-status__label">RISK · ' + esc(level) + '</span>'
+      + '<span class="ak-status__label" id="riskLabel">RISK · ' + esc(level) + '</span>'
       + '<span class="ak-status__detail">' + esc(f.risk_text || f.risk_level || "—") + '</span></div>'
       + '<div class="ak-status ' + (interp.status === "normal" ? "" : "ak-status--warning") + '">'
       + '<span class="ak-status__signal"></span>'
@@ -624,8 +723,9 @@
           + '</span><span class="rv-probar__v">' + esc(kv[1]) + '</span></span>';
       }).join("") + '</div>';
       /* 专业模式：三块常显 + 通道明细 */
-      html += '<div class="rv-main">' + bConclusion + bEvidence + bReading
-        + renderChannels(deep, trad, f, interp) + '</div>';
+      html += '<div class="rv-lab"><div class="rv-main">' + bConclusion + bEvidence + bReading
+        + renderChannels(deep, trad, f, interp) + '</div>'
+        + renderParamPanel(f, deep, trad) + '</div>';
     } else {
       /* 通用模式：三块收起，按钮展开；只有结论卡常显 */
       html += '<div class="rv-tabbar rv-tabbar--general" role="tablist">'
@@ -644,6 +744,9 @@
     }
 
     root.innerHTML = html;
+
+    /* 专业模式：绑定判读参数台（2026-11-20） */
+    if (isPro) bindParamPanel(f, deep, trad);
 
     /* 通用模式：点按钮展开一块，再点收起 */
     root.querySelectorAll(".rv-gtab").forEach(function (btn) {
