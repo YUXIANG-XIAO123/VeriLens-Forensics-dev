@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120n">
+<link rel="stylesheet" href="revamp.css?v=20261120p">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -89,6 +89,14 @@
             <span class="ak-counter ak-counter--compact"><span class="ak-counter__prefix">大小</span><span class="ak-counter__content" id="mSize">—</span></span>
           </div>
         </div>
+        <!-- 专业视图：文件台账（2026-11-20） -->
+        <dl class="rv-intake rv-pro">
+          <div class="rv-intake__row"><dt>文件</dt><dd id="inName">—</dd></div>
+          <div class="rv-intake__row"><dt>大小</dt><dd id="inSize">—</dd></div>
+          <div class="rv-intake__row"><dt>尺寸</dt><dd id="inDim">—</dd></div>
+          <div class="rv-intake__row"><dt>格式</dt><dd id="inType">—</dd></div>
+          <div class="rv-intake__row"><dt>SHA-256</dt><dd id="inSha">—</dd></div>
+        </dl>
       </section>
 
       <!-- 域确认（确认门禁） -->
@@ -99,12 +107,17 @@
           <p>系统只推测、不替你决定；确认后才开始分析</p>
         </div>
         <div id="domainBox"></div>
-        <div class="rv-field" style="margin-top: var(--ak-space-4);">
+        <div class="rv-field rv-gen" style="margin-top: var(--ak-space-4);">
           <label for="kernelSelect">检测模式</label>
           <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
         </div>
+        <!-- 专业视图：内核按卡片选，带适用域（2026-11-20） -->
+        <div class="rv-pro rv-kernels">
+          <span class="rv-eyebrow rv-sub">执行内核</span>
+          <div class="rv-kernels__grid" id="proKernels"></div>
+        </div>
         <!-- 2026-11-20：右列此前下半段全空，补一条「怎么读这次结果」的口径说明 -->
-        <dl class="rv-scale">
+        <dl class="rv-scale rv-gen">
           <div class="rv-scale__row"><dt>可疑度</dt><dd>0–100，分数越高表示越可能存在改动</dd></div>
           <div class="rv-scale__row"><dt>复核线</dt><dd>45 分以上判为达到复核判据</dd></div>
           <div class="rv-scale__row"><dt>结论性质</dt><dd>技术线索，不替代人工认定</dd></div>
@@ -157,6 +170,12 @@
           <button type="button" class="ak-button ak-button--outline rv-actbtn" data-resub>重新送检</button>
         </div>
       </div>
+      <div class="rv-batch rv-pro" id="pendingBatch">
+        <label class="rv-batch__all"><input type="checkbox" id="pendingAll"> 全选</label>
+        <span class="rv-batch__count" id="pendingSel">已选 0</span>
+        <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingDoneSel" disabled>批量标记已复核</button>
+        <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingCsv">导出 CSV</button>
+      </div>
       <div class="rv-items" id="pendingList"></div>
     </section>
   </section>
@@ -201,7 +220,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120n"></script>
+<script src="revamp.js?v=20261120p"></script>
 <script>
 (function () {
   "use strict";
@@ -250,6 +269,7 @@
         o.disabled = !k.available;
         sel.appendChild(o);
       });
+      renderProKernels();
       updateScopeNote();
     });
   }
@@ -260,6 +280,68 @@
 
   /* ---------------------------------------------------------------- 选图 + 域识别 */
   var drop = $("drop"), fileInput = $("fileInput");
+
+  /* 专业视图的文件台账（2026-11-20）：名称/大小/尺寸/格式/SHA-256，SHA 在本地算 */
+  function fillIntake(file) {
+    $("inName").textContent = file ? file.name : "—";
+    $("inSize").textContent = file ? RV.fmtSize(file.size) : "—";
+    $("inType").textContent = file ? (file.type || (file.name.split(".").pop() || "").toUpperCase()) : "—";
+    $("inDim").textContent = "—";
+    $("inSha").textContent = file ? "计算中…" : "—";
+    if (!file) return;
+    var objUrl = URL.createObjectURL(file);
+    var probe = new Image();
+    probe.onload = function () {
+      $("inDim").textContent = probe.naturalWidth + " × " + probe.naturalHeight;
+      URL.revokeObjectURL(objUrl);
+    };
+    probe.onerror = function () { URL.revokeObjectURL(objUrl); };
+    probe.src = objUrl;
+    if (!(window.crypto && crypto.subtle && file.arrayBuffer)) {
+      $("inSha").textContent = "浏览器不支持本地计算";
+      return;
+    }
+    file.arrayBuffer().then(function (buf) {
+      return crypto.subtle.digest("SHA-256", buf);
+    }).then(function (dig) {
+      var hex = Array.prototype.map.call(new Uint8Array(dig), function (b) {
+        return ("0" + b.toString(16)).slice(-2);
+      }).join("");
+      $("inSha").textContent = hex;
+      $("inSha").title = hex;
+    }).catch(function () { $("inSha").textContent = "计算失败"; });
+  }
+
+  /* 专业视图的内核卡片（2026-11-20）：按适用域选，不再用下拉 */
+  function renderProKernels() {
+    var box = $("proKernels");
+    if (!box) return;
+    var list = (state.kernels || []).filter(function (k) { return k.selectable !== false; });
+    if (!list.length) { box.innerHTML = '<div class="rv-empty">内核清单未就绪</div>'; return; }
+    box.innerHTML = list.map(function (k) {
+      return '<button type="button" class="rv-kernel" data-provider="' + RV.esc(k.provider) + '"'
+        + (k.available ? "" : " disabled") + ' title="' + RV.esc(k.scope_note || "") + '">'
+        + '<span class="rv-kernel__name">' + RV.esc(k.label) + '</span>'
+        + '<span class="rv-kernel__code">' + RV.esc(k.provider) + (k.available ? "" : " · 未就绪") + '</span>'
+        + '<span class="rv-kernel__scope">' + RV.esc(k.scope_note || "") + '</span>'
+        + '</button>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".rv-kernel"), function (b) {
+      b.addEventListener("click", function () {
+        $("kernelSelect").value = b.dataset.provider;
+        syncProKernels();
+        updateScopeNote();
+      });
+    });
+    syncProKernels();
+  }
+
+  function syncProKernels() {
+    var v = $("kernelSelect").value;
+    Array.prototype.forEach.call(document.querySelectorAll(".rv-kernel"), function (b) {
+      b.classList.toggle("is-on", b.dataset.provider === v);
+    });
+  }
 
   function pickFile(file) {
     if (!file) return;
@@ -281,6 +363,7 @@
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
     renderStageIdle();
+    fillIntake(file);
 
     var form = new FormData();
     form.append("file", file, file.name);
@@ -359,17 +442,32 @@
     ];
     var done = (hasFile ? 1 : 0) + (confirmed ? 1 : 0);
     var pct = Math.round(done / 3 * 100);
+    var statusText = confirmed ? "可以开始分析了" : (hasFile ? "确认检测模式后开始" : "先选一张图");
+    var proc = null;
+    try { proc = localStorage.getItem("vl_ui_mode") || document.body.dataset.uiMode; } catch (e) {
+      proc = document.body.dataset.uiMode;
+    }
+    var bar = '<div class="rv-prog rv-prog--idle"><div class="rv-prog__bar">'
+      + '<span style="width:' + pct + '%"></span></div>'
+      + '<div class="rv-prog__meta"><span class="rv-prog__stage">' + statusText
+      + '</span><span class="rv-prog__pct">' + pct + '%</span></div></div>';
+    if (proc === "pro") {
+      /* 专业视图：阶段按表格列，跟通用的清单区分开（2026-11-20） */
+      $("stageBox").innerHTML = bar
+        + '<table class="rv-stage-table"><thead><tr><th class="num">#</th><th>阶段</th><th>状态</th></tr></thead><tbody>'
+        + steps.map(function (s, k) {
+          var cls = s[2] === "is-done" ? "is-done" : (s[2] === "is-now" ? "is-now" : "");
+          return '<tr class="' + cls + '"><td class="num">' + String(k + 1).padStart(2, "0") + '</td>'
+            + '<td>' + RV.esc(s[0]) + '</td><td>' + RV.esc(s[1]) + '</td></tr>';
+        }).join("") + '</tbody></table>';
+      return;
+    }
     $("stageBox").innerHTML = '<ol class="rv-steps">' + steps.map(function (s, k) {
       return '<li class="rv-steps__item ' + s[2] + '">'
         + '<span class="rv-steps__no">' + String(k + 1).padStart(2, "0") + '</span>'
         + '<span class="rv-steps__text">' + RV.esc(s[0]) + '</span>'
         + '<span class="rv-steps__state">' + RV.esc(s[1]) + '</span></li>';
-    }).join("") + '</ol>'
-      + '<div class="rv-prog rv-prog--idle"><div class="rv-prog__bar">'
-      + '<span style="width:' + pct + '%"></span></div>'
-      + '<div class="rv-prog__meta"><span class="rv-prog__stage">'
-      + (confirmed ? "可以开始分析了" : (hasFile ? "确认检测模式后开始" : "先选一张图"))
-      + '</span><span class="rv-prog__pct">' + pct + '%</span></div></div>';
+    }).join("") + '</ol>' + bar;
   }
 
   function startStageTimeline() {
@@ -532,6 +630,7 @@
     drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
     $("domainBox").innerHTML = "";
+    fillIntake(null);
     updateRailSession(null);
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
@@ -555,6 +654,7 @@
   });
 
   $("resetBtn").addEventListener("click", resetUpload);
+  $("kernelSelect").addEventListener("change", syncProKernels);
 
   /* ---------------------------------------------------------------- 待复核 */
   /* 左栏的「本次会话」摘要（2026-11-20） */
@@ -584,6 +684,64 @@
       if (rc) rc.textContent = txt;
     });
   }
+  /* 待复核的批量操作（专业视图，2026-11-20） */
+  var pendingRows = [];
+  function batchPicked() {
+    return Array.prototype.slice.call(document.querySelectorAll(".rv-batch__pick:checked"))
+      .map(function (el) { return el.dataset.pick; });
+  }
+  function refreshBatchCount() {
+    var n = batchPicked().length;
+    var sel = $("pendingSel");
+    if (sel) sel.textContent = "已选 " + n;
+    var btn = $("pendingDoneSel");
+    if (btn) btn.disabled = !n;
+    var all = $("pendingAll");
+    if (all) all.checked = n > 0 && n === document.querySelectorAll(".rv-batch__pick").length;
+  }
+  function bindBatch() {
+    var all = $("pendingAll");
+    if (all && !all.dataset.bound) {
+      all.dataset.bound = "1";
+      all.addEventListener("change", function () {
+        Array.prototype.forEach.call(document.querySelectorAll(".rv-batch__pick"), function (el) {
+          el.checked = all.checked;
+        });
+        refreshBatchCount();
+      });
+      $("pendingDoneSel").addEventListener("click", function () {
+        var ids = batchPicked();
+        if (!ids.length) return;
+        Promise.all(ids.map(function (id) { return RV.removeReview(id); })).then(function () {
+          renderPending(); refreshPendingCount();
+        });
+      });
+      $("pendingCsv").addEventListener("click", function () {
+        var picked = batchPicked();
+        var rows = picked.length
+          ? pendingRows.filter(function (r) { return picked.indexOf(r.id) >= 0; })
+          : pendingRows;
+        var head = ["文件名", "风险档", "分数", "时间", "案件"];
+        var lines = [head.join(",")].concat(rows.map(function (r) {
+          return [r.filename, r.risk_level, r.score, r.updated_at || "", r.case_id || ""]
+            .map(function (v) { return '"' + String(v === null || v === undefined ? "" : v).replace(/"/g, '""') + '"'; })
+            .join(",");
+        }));
+        var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "verilens-review-" + new Date().toISOString().slice(0, 10) + ".csv";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll(".rv-batch__pick"), function (el) {
+      if (el.dataset.bound) return;
+      el.dataset.bound = "1";
+      el.addEventListener("change", refreshBatchCount);
+    });
+    refreshBatchCount();
+  }
+
   function renderPending() {
     var box = $("pendingList");
     box.innerHTML = '<div class="rv-busy">加载中…</div>';
@@ -593,6 +751,8 @@
           + '风险档为「中 / 高 / 严重」的记录会出现在这里（记录在服务端，换浏览器也在）。</div>';
         return;
       }
+      var isPro = document.body.dataset.uiMode === "pro";
+      pendingRows = rows;
       box.innerHTML = rows.map(function (r) {
         return '<div class="rv-item rv-item--btn" data-open="' + RV.esc(r.id) + '"'
           + ' data-case="' + RV.esc(r.case_id || "") + '" data-file="' + RV.esc(r.filename) + '"'
@@ -602,7 +762,10 @@
           + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · '
           + RV.esc(r.updated_at || "") + '</span>'
           + '<button type="button" class="ak-button ak-button--outline" data-done="'
-          + RV.esc(r.id) + '">标记已复核</button></div>';
+          + RV.esc(r.id) + '">标记已复核</button>'
+          + (isPro ? '<input type="checkbox" class="rv-batch__pick" data-pick="'
+            + RV.esc(r.id) + '" aria-label="选择该条">' : '')
+          + '</div>';
       }).join("");
       box.querySelectorAll("[data-done]").forEach(function (el) {
         el.addEventListener("click", function (ev) {
@@ -612,6 +775,7 @@
           });
         });
       });
+      if (isPro) bindBatch();
       box.querySelectorAll("[data-open]").forEach(function (el) {
         el.addEventListener("click", function () {
           showSection("upload");
@@ -813,6 +977,9 @@
       // 结果页的技术细节：专业模式自动展开，通用模式收起
       var tech = document.getElementById("techDetails");
       if (tech) tech.open = (m === "pro");
+      // 分析面板空闲时按新模式重画（运行中不动，避免覆盖进度）
+      var live = document.querySelector("#stageBox .rv-prog:not(.rv-prog--idle)");
+      if (!live) { try { renderStageIdle(); } catch (e) { /* 启动早期可能未就绪 */ } }
     }
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener("click", function () { applyMode(this.dataset.mode); });
