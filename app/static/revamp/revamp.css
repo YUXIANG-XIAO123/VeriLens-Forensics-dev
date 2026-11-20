@@ -139,26 +139,30 @@ body {
    仅超长竖图用 max-height 设上限，此时以 contain 居中 —— 宁可有留白，也不裁切原图。 */
 .rv-drop {
   position: relative; display: block; overflow: hidden;
-  min-height: 360px; padding: 0;
+  /* 2026-11-20：固定高度。空态 360px、选图后也 360px（图片 contain 居中），
+     否则空态与有图的高度差会让整页上下跳。 */
+  height: 360px; padding: 0;
   border: var(--ak-line-hairline) dashed color-mix(in srgb, var(--ak-text-primary) 30%, transparent);
   color: var(--ak-text-secondary); background: color-mix(in srgb, var(--ak-surface-inverse) 70%, transparent);
   cursor: pointer; text-align: center;
 }
 .rv-drop.is-over { border-color: var(--ak-signal-action); color: var(--ak-text-primary); }
-.rv-drop__hint { display: grid; gap: var(--ak-space-2); place-items: center; padding: var(--ak-space-6) var(--ak-space-5); }
+#previewBox { min-height: 30px; }
+#previewBox[hidden] { display: block; visibility: hidden; }
+.rv-drop__hint { display: grid; gap: var(--ak-space-2); place-items: center; height: 100%; padding: 0 var(--ak-space-5); }
 .rv-drop strong { color: var(--ak-text-primary); font-family: var(--ak-font-serif); font-size: 1rem; }
 .rv-drop small { font-family: var(--ak-font-mono); font-size: .875rem; }
-.rv-drop__img { display: block; width: 100%; height: auto; max-height: 480px; object-fit: contain; }
+.rv-drop__img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* 2026-10-12：修首屏破图 —— .rv-drop__img 的 display:block 会覆盖 HTML 的 [hidden]，
    导致未选图时无 src 的预览 img 一直显示成破图。补显式规则（与 .rv-section[hidden] 同构）。 */
 .rv-drop__img[hidden] { display: none; }
 /* 2026-10-12：兜底 —— 没有有效 src 的图片不应显示成破图图标。
    覆盖两处：.rv-drop__img（工作台预览，未选图时）与报告页 #origImg（未取到原图地址时）。 */
 img:not([src]), img[src=""] { display: none; }
-.rv-drop.is-filled { min-height: 0; border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
+.rv-drop.is-filled { border-style: solid; border-color: color-mix(in srgb, var(--ak-text-primary) 18%, transparent); }
 .rv-drop.is-filled .rv-drop__hint { display: none; }
 @media (max-width: 1080px) {
-  .rv-drop { min-height: 280px; }
+  .rv-drop { height: 280px; }
   .rv-drop.is-filled { min-height: 0; }
   .rv-drop__img { max-height: 420px; }
 }
