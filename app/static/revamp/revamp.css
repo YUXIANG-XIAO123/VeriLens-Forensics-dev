@@ -537,9 +537,9 @@ body[data-ui-mode="pro"] .rv-panel::before {
 }
 body[data-ui-mode="pro"] .rv-mode__thumb {
   transform: translateX(100%);
-  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 50%, #7B61FF 100%) !important;
-  background-size: 200% 100% !important;
-  box-shadow: 0 0 16px rgba(123,97,255,.75) !important;
+  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 50%, #7B61FF 100%);
+  background-size: 200% 100%;
+  box-shadow: 0 0 16px rgba(123,97,255,.75);
   animation: rv-slide 5s linear infinite;
 }
 /* 紫青渐变缓慢流动，让专业态一直有动态，而不是切换一瞬 */
@@ -590,6 +590,12 @@ body[data-ui-mode="pro"] .rv-eyebrow { color: #9C8CFF; }
   border-color: var(--ak-signal-info);
   background: color-mix(in srgb, var(--ak-signal-info) 18%, transparent);
   font-weight: 700;
+}
+/* 专业模式下选中按钮同用紫青渐变（2026-11-20） */
+body[data-ui-mode="pro"] .rv-gtab[aria-selected="true"] {
+  border-color: transparent;
+  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 100%);
+  color: #07141d;
 }
 .rv-gate[hidden] { display: none; }
 body[data-ui-mode="general"] .rv-pro { display: none !important; }
