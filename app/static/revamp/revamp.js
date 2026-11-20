@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  var LAST_KEY = "verilens:last-analysis:v2";  // v2：2026-11-19 结论句改版，旧缓存作废
+  var LAST_KEY = "verilens:last-analysis:v3";  // v3：2026-11-20 解读与提示文案再改，旧缓存作废
   /* 2026-10-12：原 LOG_KEY（sessionStorage 会话记录）已废弃 —— 待复核改走后端队列接口 */
   var KERNEL_INDEX = {};
 
@@ -147,7 +147,7 @@
       + '<p class="ak-notice__message">' + esc(message) + '</p></div></div>';
   }
 
-  function renderEvidenceImage(deep, trad, fin) {
+  function renderEvidenceImage(deep, trad, fin, img) {
     /* 2026-10-30（#186）：定位与判分同源 —— final 由传统分决定时，证据图取传统通道 */
     var loc = (fin && fin.localization) || null;
     var srcName = (loc && loc.source === "traditional") ? "传统线索" : "深度内核";
@@ -156,6 +156,21 @@
     var heat = mediaUrl(primary.heatmap_path)
       || mediaUrl(deep && deep.heatmap_path) || mediaUrl(trad && trad.heatmap_path);
     var out = '';
+    /* 2026-11-20：在原图上把「最可能改动的区域」框出来，普通人不用看掩膜也看得懂 */
+    var boxes = (loc && loc.boxes) || [];
+    var orig = origUrl(img);
+    if (orig && boxes.length) {
+      var rects = boxes.map(function (b) {
+        return '<rect x="' + (Number(b.x) || 0) + '" y="' + (Number(b.y) || 0)
+          + '" width="' + (Number(b.w) || 0) + '" height="' + (Number(b.h) || 0)
+          + '" vector-effect="non-scaling-stroke"></rect>';
+      }).join("");
+      out += '<figure class="rv-fig--wide"><div class="rv-frame rv-frame--marked">'
+        + '<img src="' + esc(orig) + '" alt="原图（红框标出可能改动的区域）">'
+        + '<svg class="rv-marks" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">'
+        + rects + '</svg></div>'
+        + '<figcaption>原图 · 红框为系统认为最可能被改动的区域（按可能性排序）</figcaption></figure>';
+    }
     if (mask) {
       out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '" alt="掩膜定位图"></div>'
         + '<figcaption>' + esc(srcName) + ' 掩膜（Q2 · 定位证据）</figcaption></figure>';
@@ -220,14 +235,14 @@
       + '<p class="rv-read__next"><span class="rv-read__label">下一步</span><span>'
       + esc(rd.next_step) + '</span></p>';
     if (rd.limits && rd.limits.length) {
-      out += '<div class="rv-read__limits"><span class="rv-read__label">不能推出</span><ul>';
+      out += '<div class="rv-read__limits rv-pro"><span class="rv-read__label">不能推出</span><ul>';
       rd.limits.forEach(function (s) {
         out += '<li>' + esc(s) + '</li>';
       });
       out += '</ul></div>';
     }
     if (rd.basis && rd.basis.length) {
-      out += '<details class="rv-read__basis">'
+      out += '<details class="rv-read__basis rv-pro">'
         + '<summary>技术依据（本次）<span class="rv-read__basis-hint"></span></summary>'
         + '<ul class="rv-list">';
       rd.basis.forEach(function (s, i) {
@@ -315,8 +330,8 @@
       interpNotices += noteBlock(n.level || "", n.kind || "", n.label || "", n.message || "");
     });
     if (f.evidence_conflict) {
-      interpNotices += noteBlock("danger", "不一致", "两种检测结果不一致",
-        "一种认为有改动，另一种没有。建议人工复核。");
+      interpNotices += noteBlock("danger", "不一致", "两个检测结果对不上",
+        "一个说有改动，另一个说没发现。系统不替你下结论，建议人工核对原图。");
     }
 
     var html = '';
@@ -392,7 +407,7 @@
     var bEvidence = '<section class="rv-panel">'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">02 / Evidence</span>'
       + '<h2>定位证据图</h2><p>改在哪？</p></div>'
-      + renderEvidenceImage(deep, trad, data.final)
+      + renderEvidenceImage(deep, trad, data.final, img)
       + '<p class="rv-legend">颜色越深，表示该区域被改动的可能性越高；没有标色表示未检出。</p>'
       + '<div class="ak-tag-group rv-pro" style="margin-top: var(--ak-space-3);">'
       + '<span class="ak-tag ak-tag--neutral">定位粒度：'

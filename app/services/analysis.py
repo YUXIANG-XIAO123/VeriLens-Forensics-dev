@@ -204,6 +204,60 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
     }
 
 
+def _localization_boxes(mask_path, max_boxes: int = 3,
+                        grid: int = 32, cell_density: float = 0.12) -> list[dict]:
+    """从掩膜算「最可能被改动的区域」外接框（归一化 0-1），供结果页在原图上标注。
+
+    像素级掩膜零散且常连成细长的整幅轮廓，直接取连通域会框住大半张图。
+    做法：先把掩膜降采样成 32 列的密度网格，格内命中像素占比 ≥ cell_density
+    才算「这一格有问题」，再在网格上取连通域 → 框紧致、位置可读。
+
+    返回 [{x, y, w, h, area}]，按格数从大到小，最多 max_boxes 个；
+    读不到掩膜或无命中时返回空列表。
+    """
+    if not isinstance(mask_path, str) or not mask_path:
+        return []
+    try:
+        import cv2
+        import numpy as np
+
+        from forensics.traditional.io_utils import read_image_gray
+
+        m = read_image_gray(mask_path)   # 走 Unicode 安全读图（cv2.imread 读不了中文路径）
+        if m is None:
+            return []
+        h, w = m.shape[:2]
+        fg = (m > 127).astype(np.float32)
+        if not fg.any():
+            return []
+        gw = max(8, int(grid))
+        gh = max(1, int(round(gw * h / float(w))))
+        dens = cv2.resize(fg, (gw, gh), interpolation=cv2.INTER_AREA)
+        hit = (dens >= cell_density).astype(np.uint8)
+        if not hit.any():
+            return []
+        n, _lab, stats, _cent = cv2.connectedComponentsWithStats(hit, connectivity=8)
+        found = []
+        for i in range(1, n):
+            cx, cy, cw, ch, cells = stats[i]
+            if cells < 2:            # 单格当作噪声
+                continue
+            found.append((int(cells), int(cx), int(cy), int(cw), int(ch)))
+        found.sort(key=lambda t: (-t[0], t[1]))
+        out = []
+        for cells, cx, cy, cw, ch in found[:max_boxes]:
+            out.append({
+                "x": round(cx / float(gw), 4),
+                "y": round(cy / float(gh), 4),
+                "w": round(cw / float(gw), 4),
+                "h": round(ch / float(gh), 4),
+                "area": round(cells / float(gw * gh), 4),
+            })
+        return out
+    except Exception:
+        return []
+
+
 def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     """挑定位产物：与 final 同源（2026-10-30 · #186 诊断）。
 
@@ -239,6 +293,8 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
         "mask_path": base.get("mask_path"),
         "heatmap_path": base.get("heatmap_path"),
         "overlay_path": base.get("overlay_path"),
+        # 2026-11-20：给结果页原图标注用；旧结果无该字段时前端自然跳过
+        "boxes": _localization_boxes(base.get("mask_path")),
         "basis": "定位取与 final 同源的通道",
     }
 
