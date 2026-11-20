@@ -330,21 +330,28 @@
       + '<div class="ak-gauge__content"><span class="ak-gauge__label">可疑度</span>'
       + '<span class="ak-gauge__value">' + (score === null ? "—" : esc(score)) + '</span>'
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
-      + '<div>'
+      + '<div class="rv-verdict-card__body">'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-verdict-card__meta">风险档：' + esc(level)
-      + (usedLabel && usedLabel !== "—" ? " · 检测方法：" + esc(usedLabel) : "")
-      + '</p>'
-      + '<p class="rv-verdict-card__meta">模型 '
+      + '<div class="rv-kpis">'
+      + '<span class="rv-kpi"><span class="rv-kpi__label">风险档</span>'
+      + '<span class="rv-kpi__value">' + esc(level) + '</span></span>'
+      + '<span class="rv-kpi"><span class="rv-kpi__label">检测方法</span>'
+      + '<span class="rv-kpi__value">' + esc(usedLabel || "—") + '</span></span>'
+      + '<span class="rv-kpi"><span class="rv-kpi__label">模型分</span>'
+      + '<span class="rv-kpi__value">'
       + esc(deep.score === null || deep.score === undefined ? "—" : deep.score)
-      + ' · 规则 '
+      + '</span></span>'
+      + '<span class="rv-kpi"><span class="rv-kpi__label">规则分</span>'
+      + '<span class="rv-kpi__value">'
       + esc(trad.score === null || trad.score === undefined ? "—" : trad.score)
-      + ' · 结果取自：' + esc(CHANNEL_TEXT[f.final_channel] || "—")
-      + '</p>'
+      + '</span></span>'
+      + '</div>'
+      + '<p class="rv-verdict-card__meta">结果取自：'
+      + esc(CHANNEL_TEXT[f.final_channel] || "—")
       + (mn && mn.headline
-        ? '<p class="rv-verdict-card__meta rv-pro">手法：' + esc(mn.headline)
-          + ' · 来源：' + esc(f.source || "—") + '</p>'
+        ? '<span class="rv-pro"> · 手法：' + esc(mn.headline) + '</span>'
         : '')
+      + '</p>'
       + '</div></div>'
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
       + (img.sha256
