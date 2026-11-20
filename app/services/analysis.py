@@ -204,6 +204,102 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
     }
 
 
+def _boxes_from_mask(mask_path) -> list[dict]:
+    """掩膜 → 归一化外接框（主路）：32 列密度网格上取连通域。"""
+    if not isinstance(mask_path, str) or not mask_path:
+        return []
+    try:
+        import cv2
+        import numpy as np
+
+        from forensics.traditional.io_utils import read_image_gray
+
+        m = read_image_gray(mask_path)   # 走 Unicode 安全读图（cv2.imread 读不了中文路径）
+        if m is None:
+            return []
+        h, w = m.shape[:2]
+        fg = (m > 127).astype(np.float32)
+        if not fg.any():
+            return []
+        gw = 32
+        gh = max(1, int(round(gw * h / float(w))))
+        dens = cv2.resize(fg, (gw, gh), interpolation=cv2.INTER_AREA)
+        return _components_to_boxes((dens >= 0.12).astype(np.uint8), gw, gh, min_cells=2)
+    except Exception:
+        return []
+
+
+def _boxes_from_heatmap(heat_path) -> list[dict]:
+    """热力图 → 归一化外接框（兜底）：掩膜为空时用，取强度最高的网格。
+
+    热图是连续值，没有天然阈值，这里取「单元格峰值的 45%」与「97 分位」中较大者；
+    产出只代表模型关注区域，不能当改动区域用 —— 前端图注按 basis 分开写。
+    """
+    if not isinstance(heat_path, str) or not heat_path:
+        return []
+    try:
+        import cv2
+        import numpy as np
+
+        from forensics.traditional.io_utils import read_image_gray
+
+        g = read_image_gray(heat_path)
+        if g is None:
+            return []
+        h, w = g.shape[:2]
+        gw = 32
+        gh = max(1, int(round(gw * h / float(w))))
+        dens = cv2.resize(g.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA)
+        peak = float(dens.max())
+        if peak <= 1e-6:
+            return []
+        thr = max(float(np.percentile(dens, 97)), peak * 0.45)
+        return _components_to_boxes((dens >= thr).astype(np.uint8), gw, gh, min_cells=1)
+    except Exception:
+        return []
+
+
+def _components_to_boxes(hit, gw: int, gh: int, min_cells: int = 1,
+                         max_boxes: int = 3) -> list[dict]:
+    import cv2
+
+    if hit is None or not hit.any():
+        return []
+    n, _lab, stats, _cent = cv2.connectedComponentsWithStats(hit, connectivity=8)
+    found = []
+    for i in range(1, n):
+        cx, cy, cw, ch, cells = stats[i]
+        if cells < min_cells:
+            continue
+        found.append((int(cells), int(cx), int(cy), int(cw), int(ch)))
+    found.sort(key=lambda t: (-t[0], t[1]))
+    out = []
+    for cells, cx, cy, cw, ch in found[:max_boxes]:
+        out.append({
+            "x": round(cx / float(gw), 4),
+            "y": round(cy / float(gh), 4),
+            "w": round(cw / float(gw), 4),
+            "h": round(ch / float(gh), 4),
+            "area": round(cells / float(gw * gh), 4),
+        })
+    return out
+
+
+def _localization_boxes(mask_path, heat_path=None) -> tuple[list[dict], str]:
+    """定位框 + 取框依据：优先掩膜，掩膜为空时退回热图（2026-11-20）。
+
+    返回 (boxes, basis)，basis ∈ {"mask", "heatmap", ""}。
+    掩膜来自判定通道，可当「改动区域」；热图兜底只能当「模型关注区域」。
+    """
+    boxes = _boxes_from_mask(mask_path)
+    if boxes:
+        return boxes, "mask"
+    boxes = _boxes_from_heatmap(heat_path)
+    if boxes:
+        return boxes, "heatmap"
+    return [], ""
+
+
 def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     """挑定位产物：与 final 同源（2026-10-30 · #186 诊断）。
 
@@ -234,11 +330,16 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     else:
         src = "deep"
     base = (trad if src == "traditional" else deep) or {}
+    # 2026-11-20：给结果页原图标注用。掩膜为空时退回热图取框，boxes_from 标明来源，
+    #   前端据此换图注（掩膜=改动区域，热图=模型关注区域）。
+    boxes, boxes_from = _localization_boxes(base.get("mask_path"), base.get("heatmap_path"))
     return {
         "source": src,
         "mask_path": base.get("mask_path"),
         "heatmap_path": base.get("heatmap_path"),
         "overlay_path": base.get("overlay_path"),
+        "boxes": boxes,
+        "boxes_from": boxes_from,
         "basis": "定位取与 final 同源的通道",
     }
 

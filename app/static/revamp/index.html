@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css">
+<link rel="stylesheet" href="revamp.css?v=20261120l">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -25,9 +25,11 @@
       <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="明鉴 图形标" width="34" height="34">
       <span class="rv-brand__mark">明鉴<sup>VL</sup></span>
       <span class="rv-brand__sub">VERILENS · FORENSICS</span>
+      <span class="rv-prochip rv-pro">PRO 视图</span>
     </div>
     <span class="rv-topbar__spacer"></span>
     <div class="rv-mode" role="group" aria-label="显示模式">
+      <span class="rv-mode__thumb" aria-hidden="true"></span>
       <button type="button" class="rv-mode__btn" data-mode="general" aria-pressed="true">通用</button>
       <button type="button" class="rv-mode__btn" data-mode="pro" aria-pressed="false">专业</button>
     </div>
@@ -81,13 +83,20 @@
           <label for="kernelSelect">检测模式</label>
           <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
         </div>
+        <!-- 2026-11-20：右列此前下半段全空，补一条「怎么读这次结果」的口径说明 -->
+        <dl class="rv-scale">
+          <div class="rv-scale__row"><dt>可疑度</dt><dd>0–100，分数越高表示越可能存在改动</dd></div>
+          <div class="rv-scale__row"><dt>复核线</dt><dd>45 分以上判为达到复核判据</dd></div>
+          <div class="rv-scale__row"><dt>结论性质</dt><dd>技术线索，不替代人工认定</dd></div>
+          <div class="rv-scale__row"><dt>适用范围</dt><dd>由所选检测模式决定，确认前会给出提示</dd></div>
+        </dl>
         <div class="rv-actions">
           <!-- 2026-10-12：与主线一致，拆回两步 —— 先「确认当前路径」（域与内核），
                再「确认路径后开始分析」。一步合并会让 #123 的确认门禁只剩一道，
                且与主线交互语义不等价（转主线门槛清单第 1 条）。 -->
           <button type="button" class="ak-button ak-button--outline" id="domainConfirmBtn" disabled>确认当前路径</button>
           <button type="button" class="ak-button ak-button--action" id="submitBtn" disabled>确认路径后开始分析</button>
-          <button type="button" class="ak-button ak-button--outline" id="resetBtn">重新选择图片</button>
+          <button type="button" class="ak-button ak-button--outline" id="resetBtn" disabled>重新选择图片</button>
         </div>
         <p class="rv-hint" id="confirmHint">识别中…</p>
       </section>
@@ -97,7 +106,9 @@
     <div class="rv-runbar" id="runBar" hidden>
       <span class="rv-runbar__file" id="rbFile">—</span>
       <span class="rv-runbar__meta" id="rbMeta"></span>
-      <button type="button" class="ak-button ak-button--outline rv-runbar__action" id="rbReset">重新送检</button>
+      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-pro" id="exportBtn">导出 JSON</button>
+      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-pro" id="copyBtn">复制摘要</button>
+      <button type="button" class="ak-button ak-button--outline rv-actbtn rv-runbar__action" id="rbReset">重新送检</button>
     </div>
 
     <!-- 分析状态与结果：整幅通栏，避免右列过长、左列留空 -->
@@ -107,7 +118,7 @@
           <span class="rv-eyebrow">03 / Analysis</span>
           <h2>分析</h2>
         </div>
-        <div id="stageBox"><div class="rv-empty">等待确认后开始分析。</div></div>
+        <div id="stageBox"></div>
       </section>
       <div id="resultBox"></div>
     </div>
@@ -117,10 +128,14 @@
   <!-- ============================================================ 待复核 -->
   <section class="rv-section" data-panel="pending" hidden>
     <section class="rv-panel">
-      <div class="rv-panel__head">
+      <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Pending</span>
         <h2>待复核</h2>
         <p>风险为「中」及以上的检测记录；同一文件重复检测只保留最新一条</p>
+        <div class="rv-panel__acts">
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingRefresh">刷新列表</button>
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" data-resub>重新送检</button>
+        </div>
       </div>
       <div class="rv-items" id="pendingList"></div>
     </section>
@@ -129,10 +144,14 @@
   <!-- ============================================================ 版本对比 -->
   <section class="rv-section" data-panel="source" hidden>
     <section class="rv-panel">
-      <div class="rv-panel__head">
+      <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Same source</span>
         <h2>版本对比</h2>
         <p>同一张原图改出的多个版本，放在一起对照</p>
+        <div class="rv-panel__acts">
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" id="sourceRefresh">刷新比对</button>
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" data-resub>重新送检</button>
+        </div>
       </div>
       <p class="rv-src">系统按图片内容判断哪些出自同一张原图，不看文件名。同一张图的多个版本归成一组，
         组里列出每个版本的分数与结论，方便看改了几次、每次改到什么程度。
@@ -144,15 +163,15 @@
   <!-- ============================================================ 历史档案 -->
   <section class="rv-section" data-panel="archive" hidden>
     <section class="rv-panel">
-      <div class="rv-panel__head">
+      <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Archive</span>
         <h2>历史档案</h2>
         <p>按案例查看已存证文件与最近一次检测结论（点击案例展开）</p>
+        <div class="rv-panel__acts">
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" id="archiveRefresh">刷新档案</button>
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" data-resub>重新送检</button>
+        </div>
       </div>
-      <p class="rv-src">数据来源：<code>GET /api/cases</code>（案例列表）与
-        <code>GET /api/cases/&lt;case_id&gt;</code>（案例内文件）；
-        存储位置：<code>uploads/&lt;case_id&gt;/</code> 与其中的 <code>case.json</code>。
-        无数据时如实显示。</p>
       <div class="rv-items" id="archiveList"></div>
     </section>
   </section>
@@ -160,7 +179,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js"></script>
+<script src="revamp.js?v=20261120l"></script>
 <script>
 (function () {
   "use strict";
@@ -233,11 +252,13 @@
     img.hidden = false;
     drop.classList.add("is-filled");
     $("previewBox").hidden = false;
+    $("resetBtn").disabled = false;
     $("domainBox").innerHTML = '<div class="rv-busy">正在识别图像域…</div>';
     $("confirmHint").textContent = "识别中…";
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
+    renderStageIdle();
 
     var form = new FormData();
     form.append("file", file, file.name);
@@ -303,14 +324,45 @@
   var STAGES = ["文件已接收", "SHA256 已固定", "正在整理证据", "深度推理中", "传统线索分析", "融合结论"];
   var STAGE_MS = 3200;
 
+  /* 2026-11-20：03 面板原来只有一句「等待确认后开始分析」，一直不动。
+     改为跟着真实流程走的三步清单 + 进度条：未选图 → 已选图 → 已确认 → 分析中。 */
+  function renderStageIdle() {
+    var hasFile = !!state.file;
+    var confirmed = !!state.confirmed;
+    var steps = [
+      ["选择图片", hasFile ? "已完成" : "待开始", hasFile ? "is-done" : "is-now"],
+      ["确认图像类型与检测模式", confirmed ? "已完成" : (hasFile ? "待确认" : "待开始"),
+        confirmed ? "is-done" : (hasFile ? "is-now" : "")],
+      ["开始分析，输出结论与证据", confirmed ? "可开始" : "待开始", confirmed ? "is-now" : ""]
+    ];
+    var done = (hasFile ? 1 : 0) + (confirmed ? 1 : 0);
+    var pct = Math.round(done / 3 * 100);
+    $("stageBox").innerHTML = '<ol class="rv-steps">' + steps.map(function (s, k) {
+      return '<li class="rv-steps__item ' + s[2] + '">'
+        + '<span class="rv-steps__no">' + String(k + 1).padStart(2, "0") + '</span>'
+        + '<span class="rv-steps__text">' + RV.esc(s[0]) + '</span>'
+        + '<span class="rv-steps__state">' + RV.esc(s[1]) + '</span></li>';
+    }).join("") + '</ol>'
+      + '<div class="rv-prog rv-prog--idle"><div class="rv-prog__bar">'
+      + '<span style="width:' + pct + '%"></span></div>'
+      + '<div class="rv-prog__meta"><span class="rv-prog__stage">'
+      + (confirmed ? "可以开始分析了" : (hasFile ? "确认检测模式后开始" : "先选一张图"))
+      + '</span><span class="rv-prog__pct">' + pct + '%</span></div></div>';
+  }
+
   function startStageTimeline() {
     var i = 0;
     var box = $("stageBox");
     function paint() {
-      box.innerHTML = '<div class="rv-stages">' + STAGES.map(function (s, k) {
-        var cls = k < i ? " is-done" : (k === i ? " is-now" : "");
-        return '<span class="rv-stage' + cls + '">' + RV.esc(s) + '</span>';
-      }).join("") + '</div>'
+      var pct = Math.round((i + 1) / STAGES.length * 100);
+      box.innerHTML = '<div class="rv-prog"><div class="rv-prog__bar">'
+        + '<span style="width:' + pct + '%"></span></div>'
+        + '<div class="rv-prog__meta"><span class="rv-prog__stage">' + RV.esc(STAGES[i])
+        + '</span><span class="rv-prog__pct">' + pct + '%</span></div></div>'
+        + '<div class="rv-stages">' + STAGES.map(function (s, k) {
+          var cls = k < i ? " is-done" : (k === i ? " is-now" : "");
+          return '<span class="rv-stage' + cls + '">' + RV.esc(s) + '</span>';
+        }).join("") + '</div>'
         + '<p class="rv-hint">阶段提示为估算，不是服务端真实进度（当前为同步请求）。'
         + '首张图需加载模型，通常数秒（实测 2–12 秒，视是否并发而定）；'
         + '模型热态约 1.5–2.5 秒。</p>';
@@ -329,6 +381,18 @@
     else uploadNav.removeAttribute("aria-disabled");
   }
 
+  function setModeSwitchLocked(locked) {
+    var box = document.querySelector(".rv-mode");
+    if (!box) return;
+    if (locked) {
+      box.classList.add("is-locked");
+      box.title = "本次送检已选定模式，重新送检后可切换";
+    } else {
+      box.classList.remove("is-locked");
+      box.removeAttribute("title");
+    }
+  }
+
   function enterResultMode(label, meta) {
     $("workbench").dataset.mode = "result";
     setUploadNavLocked(true);
@@ -341,10 +405,14 @@
     $("runBar").hidden = true;
     $("stagePanel").hidden = false;
     setUploadNavLocked(false);
+    setModeSwitchLocked(false);
+    state.lockedMode = null;
   }
 
   function runAnalysis(payload) {
     var pick = $("kernelSelect").value;
+    state.lockedMode = document.body.dataset.uiMode === "pro" ? "pro" : "general";
+    setModeSwitchLocked(true);
     enterResultMode(
       payload.file ? payload.file.name : (payload.filename || "已存证文件"),
       "内核：" + (pick ? RV.kernelLabel(pick) : "自动") + " · 分析中…");
@@ -368,7 +436,8 @@
       $("stageBox").innerHTML = '<div class="ak-status"><span class="ak-status__signal"></span>'
         + '<span class="ak-status__label">DONE</span>'
         + '<span class="ak-status__detail">分析完成，结果见下方四问</span></div>';
-      RV.renderResult($("resultBox"), data);
+      RV.renderResult($("resultBox"), data, state.lockedMode);
+      RV.pushHistory(data);
       RV.storeAnalysis(data);
       state.last = data;
       $("stagePanel").hidden = true;
@@ -408,6 +477,7 @@
     $("confirmHint").textContent = "已确认当前路径（内核："
       + RV.kernelLabel($("kernelSelect").value)
       + "）。确认无误后点「确认路径后开始分析」。";
+    renderStageIdle();
   });
 
   // 第二步：开始分析
@@ -442,8 +512,10 @@
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
+    $("resetBtn").disabled = true;
     $("confirmHint").textContent = "识别中…";
-    $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
+    $("stageBox").innerHTML = "";
+    renderStageIdle();
     $("resultBox").innerHTML = "";
     exitResultMode();
   }
@@ -691,6 +763,10 @@
         btns[i].setAttribute("aria-pressed", btns[i].dataset.mode === m ? "true" : "false");
       }
       try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
+      // 2026-11-20：配色与位移全部由 body[data-ui-mode] 的 CSS 控制，不再写行内样式
+      // 结果页的技术细节：专业模式自动展开，通用模式收起
+      var tech = document.getElementById("techDetails");
+      if (tech) tech.open = (m === "pro");
     }
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener("click", function () { applyMode(this.dataset.mode); });
@@ -699,6 +775,40 @@
     try { saved = localStorage.getItem(MODE_KEY) || "general"; } catch (e) { /* 同上 */ }
     applyMode(saved === "pro" ? "pro" : "general");
   })();
+
+  /* 专业模式的产出动作：导出 JSON / 复制摘要（2026-11-20） */
+  $("exportBtn").addEventListener("click", function () {
+    var d = state.last || RV.readAnalysis();
+    if (!RV.exportJSON(d)) {
+      var b = $("exportBtn"); var t0 = b.textContent;
+      b.textContent = "暂无结果";
+      setTimeout(function () { b.textContent = t0; }, 1500);
+    }
+  });
+  $("copyBtn").addEventListener("click", function () {
+    var d = state.last || RV.readAnalysis();
+    var b = $("copyBtn");
+    RV.copyText(RV.summaryText(d)).then(function (ok) {
+      var t0 = b.textContent;
+      b.textContent = ok ? "已复制" : "复制失败";
+      setTimeout(function () { b.textContent = t0; }, 1500);
+    });
+  });
+
+  /* 分区头部刷新按钮（2026-11-20）：四个分区右侧都有动作，不再只有上传页有 */
+  $("pendingRefresh").addEventListener("click", function () { refreshPendingCount(); renderPending(); });
+  $("sourceRefresh").addEventListener("click", renderSameSource);
+  $("archiveRefresh").addEventListener("click", renderArchive);
+  // 后三个分区的「重新送检」：清空本次结果并回到送检表单
+  document.querySelectorAll("[data-resub]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      resetUpload();
+      showSection("upload");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  renderStageIdle();
 
   fillKernels().then(function () {
     refreshPendingCount();

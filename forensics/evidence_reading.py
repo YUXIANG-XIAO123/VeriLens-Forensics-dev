@@ -52,7 +52,7 @@ _SCOPE_NOTE = ("「可用」仅表示本次结果可用于辅助判断是否需�
 
 # 索取凭证的标准动作（复核人员视角，不提「向提交方再要一张截图」——
 # 平台留存的首次上传件才有独立核验价值）
-_ASK_EVIDENCE = ("建议核对平台留存的首次上传文件及订单 / 支付记录，与标注区域比对；"
+_ASK_EVIDENCE = ("建议拿原始文件与标出的区域对照核对；"
                  "本结果不能单独认定图像被修改。")
 
 
@@ -135,11 +135,11 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "unusable",
-            "headline": "当前域识别与所选内核不匹配",
-            "next_step": ("该图被判为「%s」%s，当前执行的内核与其适用域不一致；"
-                          "请改选适配内核重测，或按人工核验处理。" % (dom, conf)),
-            "limits": ["不要依据本次分数作篡改判断。"],
-            "basis": ["域识别结果与内核实跑不一致，本次分数不构成证据。"],
+            "headline": "所选检测方法不适合这张图",
+            "next_step": ("系统判断这张图属于「%s」%s，与所用方法不匹配。"
+                          "请改选对应的检测方法重测，或直接人工核验。" % (dom, conf)),
+            "limits": ["这次的分数不能用来判断是否改过。"],
+            "basis": ["图片类型与所用检测方法不一致，分数不构成证据。"],
             "tech": tech,
         }
 
@@ -148,9 +148,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "图像域识别把握不足，结果解释受限",
-            "next_step": "可改选内核重测以取得更明确的解释框架；本次结果仅作参考。",
-            "limits": ["域不确定时，分数的适用范围无法保证。"],
+            "headline": "无法确定这张图属于哪一类，结论只能作参考",
+            "next_step": "换一种更匹配的检测方法重测，结果会更可靠；这次先当参考。",
+            "limits": ["图片类型不确定，分数可能偏高或偏低。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -160,9 +160,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "该内核仍处实验阶段，结果解释受限",
-            "next_step": "结果仅作参考，不单独作为处置依据；如需结论，请配合原始凭证人工核验。",
-            "limits": ["该内核的评测证据尚不足以对外承诺检出与误报水平。"],
+            "headline": "这套方法还在试验阶段，结论只能作参考",
+            "next_step": "只能当参考，不能单独拿来处理；要下结论请人工核对原始凭证。",
+            "limits": ["这套方法还没有足够的测试数据来保证准不准。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -172,9 +172,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "传统通道本次不可用，仅单通道出分",
-            "next_step": "结果仅作参考；如需交叉印证，请在环境恢复后重跑，或按人工核验处理。",
-            "limits": ["单通道结果缺少交叉印证，分数的解释框架不完整。"],
+            "headline": "传统通道本次不可用，只有单通道出分",
+            "next_step": "先当参考；需要交叉印证的话，等环境恢复后重跑，或直接人工核对。",
+            "limits": ["单通道结果缺少交叉印证，分数不能单独作为判断依据。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -198,7 +198,7 @@ def build_reading(final: dict, deep: dict | None = None,
             "usability": "limited",
             "headline": "两条通道线索不一致，最终分采用传统线索",
             "next_step": _ASK_EVIDENCE,
-            "limits": ["深度通道未达到提示线；最终分不代表模型「看到了」改动。"],
+            "limits": ["模型没看到明显改动，最终分是规则给的。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -209,8 +209,8 @@ def build_reading(final: dict, deep: dict | None = None,
             "available": True,
             "usability": "limited",
             "headline": "两条通道线索不一致，最终分未采用传统线索",
-            "next_step": "建议人工复核两条通道的证据图，并结合原始凭证判断。",
-            "limits": ["冲突仅为提示，本次最终分不是由传统线索决定的。"],
+            "next_step": "两条线索对不上，建议人工对照证据图看一眼。",
+            "limits": ["对不上只是提示，最终分不是规则给的。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -221,9 +221,9 @@ def build_reading(final: dict, deep: dict | None = None,
             "available": True,
             "usability": "usable",
             "headline": "达到本系统 45 分复核判据的图像线索",
-            "next_step": ("建议索取平台留存的首次上传文件及订单 / 支付记录，与标注区域比对；"
-                          "本结果支持「需要进一步核查」，不支持「已确认修改」。"),
-            "limits": ["技术线索不等于改图事实，最终认定需人工复核。", _SCOPE_NOTE],
+            "next_step": ("建议拿原始文件与标出的区域对照核查；"
+                          "本结果说明「需要进一步核查」，不等于「已确认修改」。"),
+            "limits": ["技术线索不等于改图事实，最终认定需人工核对。", _SCOPE_NOTE],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -235,7 +235,7 @@ def build_reading(final: dict, deep: dict | None = None,
             "available": True,
             "usability": "limited",
             "headline": "存在线索，未达复核判据（当前档位：%s）" % band,
-            "next_step": "与原始凭证交叉核对后再判断；复核动作不因争议金额大小而调整。",
+            "next_step": "拿原始凭证对照看一眼再判断；没到判据线，不构成处理依据。",
             "limits": ["未达判据，不构成处置依据。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
@@ -246,7 +246,7 @@ def build_reading(final: dict, deep: dict | None = None,
         "available": True,
         "usability": "usable",
         "headline": "未发现达到判据的技术线索",
-        "next_step": "可结合其他证据判断；如需确认，请索取原始文件。",
+        "next_step": "可以结合其他证据判断；要确认的话，请调取原始文件。",
         "limits": [
             "未检出不等于未修改。在一组 12 对真实 PS 改价样本中，形成有效区分的结果为 11/12；"
             "其中一张原图本身已过线，故不计入有效检出（该批 12 张改图均过线，不存在被漏检的改图）。"
