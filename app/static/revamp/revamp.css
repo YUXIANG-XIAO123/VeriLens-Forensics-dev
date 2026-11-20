@@ -8,7 +8,12 @@
 /* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，改根字号即整体等比缩放。
    2026-10-09 两轮调整后的取值：根 15px（较浏览器默认 16px 略收），正文 14px；
    按钮文字另行单独压小（见 .rv-actions .ak-button），以拉开与正文的层级。 */
-html { font-size: 15px; }
+html {
+  font-size: 15px;
+  /* 2026-11-20：始终预留滚动条槽。四个分区内容高度差异大，切换时滚动条出现/消失会让整页左右抖 */
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -62,7 +67,7 @@ body {
   color: var(--ak-text-secondary);
   background: color-mix(in srgb, var(--ak-surface-raised) 70%, transparent);
   cursor: pointer;
-  font-family: var(--ak-font-mono); font-size: .6875rem; font-weight: 800; letter-spacing: .08em;
+  font-family: var(--ak-font-serif); font-size: .8125rem; font-weight: 700; letter-spacing: .02em;
   clip-path: polygon(0 0, calc(100% - var(--ak-cut-sm)) 0, 100% var(--ak-cut-sm), 100% 100%, 0 100%);
 }
 .rv-nav__item:hover { color: var(--ak-text-primary); }
@@ -544,8 +549,8 @@ body[data-ui-mode="pro"] .rv-mode__thumb {
   border-radius: 999px;
   background: transparent;
   color: var(--ak-text-secondary);
-  font-family: var(--ak-font-sans);
-  font-size: .75rem;
+  font-family: var(--ak-font-serif);   /* 与面板标题统一（2026-11-20） */
+  font-size: .8125rem;
   cursor: pointer;
   transition: color .2s ease;
 }
@@ -558,10 +563,7 @@ body[data-ui-mode="pro"] .rv-mode__thumb {
 /* 专业模式：冷色 + 等宽标题，与通用模式的暖蓝区分 */
 body[data-ui-mode="pro"] .rv-panel { border-left-color: #7B61FF; }
 body[data-ui-mode="pro"] .rv-verdict-card { border-left-color: #7B61FF; }
-body[data-ui-mode="pro"] .rv-panel__head h2 {
-  font-family: var(--ak-font-mono);
-  letter-spacing: .01em;
-}
+/* 2026-11-20：标题字体两模式统一（此前专业模式改成等宽，与通用不一致） */
 body[data-ui-mode="pro"] .rv-eyebrow { color: #9C8CFF; }
 
 /* 通用模式的三块：按钮展开（2026-11-20） */
@@ -571,7 +573,7 @@ body[data-ui-mode="pro"] .rv-eyebrow { color: #9C8CFF; }
   border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
   background: color-mix(in srgb, var(--ak-surface-inverse) 40%, transparent);
   color: var(--ak-text-primary);
-  font-family: var(--ak-font-sans);
+  font-family: var(--ak-font-serif);
   font-size: .875rem;
   cursor: pointer;
   transition: border-color .15s ease, background .15s ease;
@@ -687,3 +689,5 @@ body[data-ui-mode="pro"] .rv-gen { display: none !important; }
   line-height: 1.5;
 }
 
+/* 2026-11-20：按钮字体与标题统一（此前 ak-button 用界面无衬线，与 serif 标题混排） */
+.rv-wrap .ak-button { font-family: var(--ak-font-serif); }
