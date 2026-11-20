@@ -493,23 +493,23 @@ img:not([src]), img[src=""] { display: none; }
   pointer-events: none;
   overflow: hidden;
 }
-/* 细粒子：选中态药丸里持续横向漂移 */
+/* 粒子：大颗柔光点，稀疏漂移（2026-11-20 按上一版观感回调，不再用密集小点） */
 .rv-mode__thumb::before {
   content: "";
   position: absolute;
-  inset: -4px -10px;
+  inset: -6px -16px;
   background-image:
-    radial-gradient(circle, rgba(255, 255, 255, .85) .9px, transparent 1.5px),
-    radial-gradient(circle, rgba(255, 255, 255, .5) .7px, transparent 1.2px);
-  background-size: 30px 22px, 19px 15px;
-  background-position: 0 3px, 9px 11px;
-  animation: rv-drift 3.2s linear infinite;
-  opacity: .42;
+    radial-gradient(circle, rgba(255, 255, 255, .95) 1.6px, transparent 2.8px),
+    radial-gradient(circle, rgba(255, 255, 255, .7) 1.1px, transparent 2px);
+  background-size: 38px 26px, 23px 18px;
+  background-position: 0 4px, 11px 14px;
+  animation: rv-drift 3.4s linear infinite;
+  opacity: .55;
   pointer-events: none;
 }
 @keyframes rv-drift {
-  from { background-position: 0 3px, 9px 11px; }
-  to   { background-position: 30px 3px, -10px 11px; }
+  from { background-position: 0 4px, 11px 14px; }
+  to   { background-position: 38px 4px, -12px 14px; }
 }
 /* 高光：一道斜向白光缓慢扫过，取代原来的整条变色 */
 .rv-mode__thumb::after {
@@ -553,20 +553,20 @@ body[data-ui-mode="pro"] .rv-mode__thumb {
   box-shadow: 0 0 18px rgba(123, 97, 255, .8), 0 0 34px rgba(34, 211, 238, .22),
               inset 0 1px 0 rgba(255, 255, 255, .4);
 }
-/* 专业态粒子加一层、更密更快，选中态一进来就有明显流向 */
+/* 专业态：亮度提高、更亮，加大号柔光斑点缀，密度仍保持稀疏 */
 body[data-ui-mode="pro"] .rv-mode__thumb::before {
-  opacity: .85;
+  opacity: .95;
   background-image:
-    radial-gradient(circle, rgba(255, 255, 255, .95) .9px, transparent 1.5px),
-    radial-gradient(circle, rgba(255, 255, 255, .7) .75px, transparent 1.2px),
-    radial-gradient(circle, rgba(255, 255, 255, .5) .6px, transparent 1px);
-  background-size: 22px 16px, 14px 11px, 11px 8px;
-  background-position: 0 3px, 7px 9px, 4px 4px;
-  animation: rv-drift-dense 2.4s linear infinite;
+    radial-gradient(circle, rgba(255, 255, 255, .9) 2.8px, transparent 4.6px),
+    radial-gradient(circle, rgba(255, 255, 255, .9) 1.6px, transparent 2.8px),
+    radial-gradient(circle, rgba(255, 255, 255, .6) 1.1px, transparent 2px);
+  background-size: 54px 40px, 36px 26px, 24px 18px;
+  background-position: 0 6px, 10px 13px, 6px 6px;
+  animation: rv-drift-pro 3.8s linear infinite;
 }
-@keyframes rv-drift-dense {
-  from { background-position: 0 3px, 7px 9px, 4px 4px; }
-  to   { background-position: 22px 3px, -7px 9px, 15px 4px; }
+@keyframes rv-drift-pro {
+  from { background-position: 0 6px, 10px 13px, 6px 6px; }
+  to   { background-position: 54px 6px, 46px 13px, 30px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   body[data-ui-mode="pro"] .rv-mode__thumb::before,

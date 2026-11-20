@@ -88,7 +88,7 @@
                且与主线交互语义不等价（转主线门槛清单第 1 条）。 -->
           <button type="button" class="ak-button ak-button--outline" id="domainConfirmBtn" disabled>确认当前路径</button>
           <button type="button" class="ak-button ak-button--action" id="submitBtn" disabled>确认路径后开始分析</button>
-          <button type="button" class="ak-button ak-button--outline" id="resetBtn">重新选择图片</button>
+          <button type="button" class="ak-button ak-button--outline" id="resetBtn" disabled>重新选择图片</button>
         </div>
         <p class="rv-hint" id="confirmHint">识别中…</p>
       </section>
@@ -234,6 +234,7 @@
     img.hidden = false;
     drop.classList.add("is-filled");
     $("previewBox").hidden = false;
+    $("resetBtn").disabled = false;
     $("domainBox").innerHTML = '<div class="rv-busy">正在识别图像域…</div>';
     $("confirmHint").textContent = "识别中…";
     state.confirmed = false;
@@ -454,6 +455,7 @@
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
+    $("resetBtn").disabled = true;
     $("confirmHint").textContent = "识别中…";
     $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
     $("resultBox").innerHTML = "";
