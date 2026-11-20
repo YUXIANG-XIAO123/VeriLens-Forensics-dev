@@ -135,11 +135,11 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "unusable",
-            "headline": "当前域识别与所选内核不匹配",
-            "next_step": ("该图被判为「%s」%s，当前执行的内核与其适用域不一致；"
-                          "请改选适配内核重测，或按人工核验处理。" % (dom, conf)),
-            "limits": ["不要依据本次分数作篡改判断。"],
-            "basis": ["域识别结果与内核实跑不一致，本次分数不构成证据。"],
+            "headline": "所选检测方法不适合这张图",
+            "next_step": ("系统判断这张图属于「%s」%s，与所用方法不匹配。"
+                          "请改选对应的检测方法重测，或直接人工核验。" % (dom, conf)),
+            "limits": ["这次的分数不能用来判断是否改过。"],
+            "basis": ["图片类型与所用检测方法不一致，分数不构成证据。"],
             "tech": tech,
         }
 
@@ -148,9 +148,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "图像域识别把握不足，结果解释受限",
-            "next_step": "可改选内核重测以取得更明确的解释框架；本次结果仅作参考。",
-            "limits": ["域不确定时，分数的适用范围无法保证。"],
+            "headline": "无法确定这张图属于哪一类，结论仅供参考",
+            "next_step": "可以改选检测方法重测，结果会更明确；这次只能作参考。",
+            "limits": ["图片类型不确定，分数可能偏高或偏低。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -160,9 +160,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "该内核仍处实验阶段，结果解释受限",
-            "next_step": "结果仅作参考，不单独作为处置依据；如需结论，请配合原始凭证人工核验。",
-            "limits": ["该内核的评测证据尚不足以对外承诺检出与误报水平。"],
+            "headline": "所用方法还在试验阶段，结论仅供参考",
+            "next_step": "结果只能作参考，不能单独作为处理依据；需要结论请配合原始凭证人工核验。",
+            "limits": ["这套方法还没有足够的测试数据来保证准不准。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }

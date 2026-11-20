@@ -71,7 +71,7 @@ def test_describe_interpretation_returns_label_and_message():
     assert mismatched["label"] == NOTICE_COPY["mismatched"]["label"]
     assert mismatched["message"] == NOTICE_COPY["mismatched"]["message"]
     # 文案给的操作用户做得到：改的是域确认那步选的内核，不是图片类型
-    assert "请改用适配当前图像域的内核重新检测" in mismatched["message"]
+    assert "请改选与图片类型匹配的检测方法重新检测" in mismatched["message"]
     assert "更换图像类型" not in mismatched["message"]
 
     # 域不确定 → experimental；与「内核成熟度不足」共用同一句标准文案

@@ -409,13 +409,37 @@ img:not([src]), img[src=""] { display: none; }
    .rv-pro = 仅专业模式可见；.rv-gen = 仅通用模式可见。
    ------------------------------------------------------------------------- */
 .rv-mode {
+  position: relative;
   display: inline-flex;
   padding: 2px;
   border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--ak-surface-inverse) 46%, transparent);
 }
+.rv-mode.is-locked { opacity: .45; pointer-events: none; }
+/* 滑块：通用为蓝，专业为紫青渐变；切换时横向滑动（2026-11-20） */
+.rv-mode__thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4AABEA 0%, #5B8DEF 100%);
+  box-shadow: 0 0 12px color-mix(in srgb, #4AABEA 45%, transparent);
+  transition: transform .34s cubic-bezier(.34, 1.25, .64, 1), background .34s ease,
+              box-shadow .34s ease;
+  pointer-events: none;
+}
+body[data-ui-mode="pro"] .rv-mode__thumb {
+  transform: translateX(100%);
+  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 100%);
+  box-shadow: 0 0 14px color-mix(in srgb, #7B61FF 55%, transparent);
+}
 .rv-mode__btn {
+  position: relative;
+  z-index: 1;
+  min-width: 62px;
   padding: 4px 14px;
   border: 0;
   border-radius: 999px;
@@ -424,14 +448,42 @@ img:not([src]), img[src=""] { display: none; }
   font-family: var(--ak-font-sans);
   font-size: .75rem;
   cursor: pointer;
-  transition: background .15s ease, color .15s ease;
+  transition: color .2s ease;
 }
 .rv-mode__btn:hover { color: var(--ak-text-primary); }
 .rv-mode__btn[aria-pressed="true"] {
-  background: var(--ak-signal-info);
   color: #07141d;
   font-weight: 700;
 }
+
+/* 专业模式：冷色 + 等宽标题，与通用模式的暖蓝区分 */
+body[data-ui-mode="pro"] .rv-panel { border-left-color: #7B61FF; }
+body[data-ui-mode="pro"] .rv-verdict-card { border-left-color: #7B61FF; }
+body[data-ui-mode="pro"] .rv-panel__head h2 {
+  font-family: var(--ak-font-mono);
+  letter-spacing: .01em;
+}
+body[data-ui-mode="pro"] .rv-eyebrow { color: #9C8CFF; }
+
+/* 通用模式的三块：按钮展开（2026-11-20） */
+.rv-tabbar--general { margin: var(--ak-space-4) 0 var(--ak-space-3); }
+.rv-gtab {
+  padding: 7px var(--ak-space-5);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 40%, transparent);
+  color: var(--ak-text-primary);
+  font-family: var(--ak-font-sans);
+  font-size: .875rem;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.rv-gtab:hover { border-color: var(--ak-signal-info); }
+.rv-gtab[aria-selected="true"] {
+  border-color: var(--ak-signal-info);
+  background: color-mix(in srgb, var(--ak-signal-info) 18%, transparent);
+  font-weight: 700;
+}
+.rv-gate[hidden] { display: none; }
 body[data-ui-mode="general"] .rv-pro { display: none !important; }
 body[data-ui-mode="pro"] .rv-gen { display: none !important; }
 

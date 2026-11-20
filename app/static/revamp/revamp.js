@@ -83,6 +83,16 @@
     return s;
   }
 
+  /* 方法与图像类型的中文说法（2026-11-20：界面上不再出现 stable / ui 这类内部值） */
+  function maturityText(m) {
+    var CN = { stable: "方法成熟度：稳定", experimental: "方法成熟度：试验中", beta: "方法成熟度：测试中" };
+    return CN[m] || "方法成熟度：—";
+  }
+  function domainText(d) {
+    var CN = { ui: "截图", doc: "文档", photo: "自然照片", splice: "拼接图" };
+    return CN[d] || d || "—";
+  }
+
   /* ------------------------------------------------------------------ 会话 */
   function storeAnalysis(data) {
     try { sessionStorage.setItem(LAST_KEY, JSON.stringify(data)); } catch (e) { /* 忽略配额异常 */ }
@@ -274,7 +284,7 @@
    * data = /api/analyze 的 data（含 image/final/deep/traditional/interpretation/kernel_used）
    * 纪律：分数、档位、结论、报告编号、SHA256 一律取后端返回值，本函数不做任何换算。
    */
-  function renderResult(root, data) {
+  function renderResult(root, data, mode) {
     if (!root) return;
     var f = (data && data.final) || {};
     var deep = (data && data.deep) || {};
@@ -305,7 +315,8 @@
       interpNotices += noteBlock(n.level || "", n.kind || "", n.label || "", n.message || "");
     });
     if (f.evidence_conflict) {
-      interpNotices += noteBlock("danger", "冲突", "两通道结论不同向", "需要人工复核。");
+      interpNotices += noteBlock("danger", "不一致", "两种检测结果不一致",
+        "一种认为有改动，另一种没有。建议人工复核。");
     }
 
     var html = '';
@@ -330,11 +341,10 @@
 
     /* —— 主结构：三块，按用户的问题排（改没改 / 改在哪 / 能不能用）——
        2026-11-20：通用与专业共用这套结构，专业模式只在下方多展开一层技术细节。 */
-    var isPro = document.body.dataset.uiMode === "pro";
-    html += '<div class="rv-main">';
+    var isPro = (mode || document.body.dataset.uiMode) === "pro";
 
     /* 01 鉴定结论 */
-    html += '<section class="rv-panel rv-panel--signal">'
+    var bConclusion = '<section class="rv-panel rv-panel--signal">'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">01 / Conclusion</span>'
       + '<h2>鉴定结论</h2><p>改没改？</p></div>'
       + (interpNotices ? '<div class="ak-notice-stack">' + interpNotices + '</div>' : '')
@@ -345,8 +355,8 @@
       + '<div class="ak-status ' + (interp.status === "normal" ? "" : "ak-status--warning") + '">'
       + '<span class="ak-status__signal"></span>'
       + '<span class="ak-status__label">RESULT · ' + esc(interp.label || interp.status || "未知") + '</span>'
-      + '<span class="ak-status__detail">内核成熟度 ' + esc(interp.kernel_maturity || "—")
-      + (interp.guess_domain ? " · 域识别 " + esc(interp.guess_domain) : "") + '</span></div>'
+      + '<span class="ak-status__detail">' + esc(maturityText(interp.kernel_maturity))
+      + (interp.guess_domain ? " · 图像类型：" + esc(domainText(interp.guess_domain)) : "") + '</span></div>'
       + '</div>'
       + '<dl class="rv-kv rv-pro" style="margin-top: var(--ak-space-4);">'
       + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
@@ -358,7 +368,7 @@
       + '</dl></section>';
 
     /* 02 定位证据图 */
-    html += '<section class="rv-panel">'
+    var bEvidence = '<section class="rv-panel">'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">02 / Evidence</span>'
       + '<h2>定位证据图</h2><p>改在哪？</p></div>'
       + renderEvidenceImage(deep, trad, data.final)
@@ -371,7 +381,7 @@
       + '</div></section>';
 
     /* 03 证据解读 */
-    html += '<section class="rv-panel">'
+    var bReading = '<section class="rv-panel">'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">03 / Reading</span>'
       + '<h2>证据解读</h2><p>这次结果能不能用？</p></div>'
       + renderReading(f.reading)
@@ -380,7 +390,7 @@
     html += '</div>';
 
     /* —— 技术层：默认收起，专业模式展开 —— */
-    html += '<details class="rv-tech" id="techDetails"' + (isPro ? ' open' : '') + '>'
+    var bTech = '<details class="rv-tech" id="techDetails"' + (isPro ? ' open' : '') + '>'
       + '<summary class="rv-tech__summary">技术细节'
       + '<span class="rv-tech__hint">检测方法 / 手法归因 / 口径与声明</span></summary>'
       + '<div class="rv-tech__body">';
@@ -419,9 +429,43 @@
       + noteBlock("success", "存证", "SHA256 已固证", img.sha256 || "—")
       + '</div></section>';
 
-    html += '</div></details>';
+    bTech += '</div></details>';
+
+    if (isPro) {
+      /* 专业模式：三块常显，技术层展开 */
+      html += '<div class="rv-main">' + bConclusion + bEvidence + bReading + '</div>' + bTech;
+    } else {
+      /* 通用模式：三块收起，按钮展开；只有结论卡常显 */
+      html += '<div class="rv-tabbar rv-tabbar--general" role="tablist">'
+        + '<button type="button" class="rv-gtab" role="tab" data-gate="conclusion"'
+        + ' aria-selected="false">鉴定结论</button>'
+        + '<button type="button" class="rv-gtab" role="tab" data-gate="evidence"'
+        + ' aria-selected="false">定位证据图</button>'
+        + '<button type="button" class="rv-gtab" role="tab" data-gate="reading"'
+        + ' aria-selected="false">证据解读</button>'
+        + '</div>'
+        + '<div class="rv-main">'
+        + '<div class="rv-gate" data-gate="conclusion" hidden>' + bConclusion + '</div>'
+        + '<div class="rv-gate" data-gate="evidence" hidden>' + bEvidence + '</div>'
+        + '<div class="rv-gate" data-gate="reading" hidden>' + bReading + '</div>'
+        + '</div>';
+    }
 
     root.innerHTML = html;
+
+    /* 通用模式：点按钮展开一块，再点收起 */
+    root.querySelectorAll(".rv-gtab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var key = btn.dataset.gate;
+        var on = btn.getAttribute("aria-selected") === "true";
+        root.querySelectorAll(".rv-gtab").forEach(function (b) {
+          b.setAttribute("aria-selected", (b === btn && !on) ? "true" : "false");
+        });
+        root.querySelectorAll(".rv-gate").forEach(function (g) {
+          g.hidden = !(g.dataset.gate === key && !on);
+        });
+      });
+    });
   }
 
   /* ------------------------------------------------------------------ 上传与分析 */

@@ -28,6 +28,7 @@
     </div>
     <span class="rv-topbar__spacer"></span>
     <div class="rv-mode" role="group" aria-label="显示模式">
+      <span class="rv-mode__thumb" aria-hidden="true"></span>
       <button type="button" class="rv-mode__btn" data-mode="general" aria-pressed="true">通用</button>
       <button type="button" class="rv-mode__btn" data-mode="pro" aria-pressed="false">专业</button>
     </div>
@@ -329,6 +330,13 @@
     else uploadNav.removeAttribute("aria-disabled");
   }
 
+  function setModeSwitchLocked(locked) {
+    var box = document.querySelector(".rv-mode");
+    if (!box) return;
+    if (locked) box.classList.add("is-locked");
+    else box.classList.remove("is-locked");
+  }
+
   function enterResultMode(label, meta) {
     $("workbench").dataset.mode = "result";
     setUploadNavLocked(true);
@@ -341,10 +349,14 @@
     $("runBar").hidden = true;
     $("stagePanel").hidden = false;
     setUploadNavLocked(false);
+    setModeSwitchLocked(false);
+    state.lockedMode = null;
   }
 
   function runAnalysis(payload) {
     var pick = $("kernelSelect").value;
+    state.lockedMode = document.body.dataset.uiMode === "pro" ? "pro" : "general";
+    setModeSwitchLocked(true);
     enterResultMode(
       payload.file ? payload.file.name : (payload.filename || "已存证文件"),
       "内核：" + (pick ? RV.kernelLabel(pick) : "自动") + " · 分析中…");
@@ -368,7 +380,7 @@
       $("stageBox").innerHTML = '<div class="ak-status"><span class="ak-status__signal"></span>'
         + '<span class="ak-status__label">DONE</span>'
         + '<span class="ak-status__detail">分析完成，结果见下方四问</span></div>';
-      RV.renderResult($("resultBox"), data);
+      RV.renderResult($("resultBox"), data, state.lockedMode);
       RV.storeAnalysis(data);
       state.last = data;
       $("stagePanel").hidden = true;

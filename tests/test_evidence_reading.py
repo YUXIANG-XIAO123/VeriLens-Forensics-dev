@@ -62,7 +62,7 @@ def test_branch2_mismatched():
     r = build_reading(_final(score=70.0), {}, {}, _interp(domain_match="mismatched"))
     _assert_shape(r)
     assert r["usability"] == "unusable"
-    assert "不匹配" in r["headline"]
+    assert "不适合" in r["headline"]
     assert "域识别置信度" in r["next_step"]
     assert not any(w in _all_text(r) for w in GUIDE_WORDS)
 
@@ -71,14 +71,14 @@ def test_branch3_uncertain():
     r = build_reading(_final(score=70.0), {}, {}, _interp(domain_match="uncertain"))
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "把握不足" in r["headline"]
+    assert "无法确定" in r["headline"]
 
 
 def test_branch4_experimental():
     r = build_reading(_final(score=70.0), {}, {}, _interp(kernel_maturity="experimental"))
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "实验" in r["headline"]
+    assert "试验" in r["headline"]
     # 无该类评测证据时不得编造数字
     assert "检出率" not in _all_text(r)
 
