@@ -493,24 +493,6 @@ img:not([src]), img[src=""] { display: none; }
   pointer-events: none;
   overflow: hidden;
 }
-/* 白色圆点：滑块的"手柄"，通用贴左、专业贴右，切换时横向移动 */
-.rv-mode__knob {
-  position: absolute;
-  top: 50%;
-  left: 5px;
-  width: 9px;
-  height: 9px;
-  margin-top: -4.5px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #FFFFFF 0%, #F4F7FF 58%, #DCE3FA 100%);
-  box-shadow: 0 0 4px rgba(255, 255, 255, .95), 0 0 10px rgba(200, 214, 255, .7);
-  transition: left .38s cubic-bezier(.34, 1.2, .64, 1), box-shadow .34s ease;
-}
-body[data-ui-mode="pro"] .rv-mode__knob {
-  left: calc(100% - 14px);
-  box-shadow: 0 0 5px rgba(255, 255, 255, 1), 0 0 12px rgba(34, 211, 238, .8),
-              0 0 20px rgba(123, 97, 255, .55);
-}
 /* 细粒子：选中态药丸里持续横向漂移 */
 .rv-mode__thumb::before {
   content: "";
@@ -571,8 +553,25 @@ body[data-ui-mode="pro"] .rv-mode__thumb {
   box-shadow: 0 0 18px rgba(123, 97, 255, .8), 0 0 34px rgba(34, 211, 238, .22),
               inset 0 1px 0 rgba(255, 255, 255, .4);
 }
-/* 专业态粒子更密、扫光更快，选中态一进来就有明显流向 */
-body[data-ui-mode="pro"] .rv-mode__thumb::before { opacity: .62; animation-duration: 2.4s; }
+/* 专业态粒子加一层、更密更快，选中态一进来就有明显流向 */
+body[data-ui-mode="pro"] .rv-mode__thumb::before {
+  opacity: .85;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, .95) .9px, transparent 1.5px),
+    radial-gradient(circle, rgba(255, 255, 255, .7) .75px, transparent 1.2px),
+    radial-gradient(circle, rgba(255, 255, 255, .5) .6px, transparent 1px);
+  background-size: 22px 16px, 14px 11px, 11px 8px;
+  background-position: 0 3px, 7px 9px, 4px 4px;
+  animation: rv-drift-dense 2.4s linear infinite;
+}
+@keyframes rv-drift-dense {
+  from { background-position: 0 3px, 7px 9px, 4px 4px; }
+  to   { background-position: 22px 3px, -7px 9px, 15px 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-ui-mode="pro"] .rv-mode__thumb::before,
+  body[data-ui-mode="pro"] .rv-mode__thumb::after { animation: none; }
+}
 body[data-ui-mode="pro"] .rv-mode__thumb::after { animation-duration: 3s; }
 .rv-mode__btn {
   position: relative;
@@ -585,7 +584,8 @@ body[data-ui-mode="pro"] .rv-mode__thumb::after { animation-duration: 3s; }
   background: transparent;
   color: var(--ak-text-secondary);
   font-family: var(--ak-font-serif);   /* 与面板标题统一（2026-11-20） */
-  font-size: .8125rem;
+  font-size: .9375rem;
+  letter-spacing: .02em;
   cursor: pointer;
   transition: color .2s ease;
 }
