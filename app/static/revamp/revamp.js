@@ -332,11 +332,21 @@
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div>'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-verdict-card__meta rv-pro">' + esc(level)
-      + (usedLabel && usedLabel !== "—" ? " · " + esc(usedLabel) : "")
+      + '<p class="rv-verdict-card__meta">风险档：' + esc(level)
+      + (usedLabel && usedLabel !== "—" ? " · 检测方法：" + esc(usedLabel) : "")
+      + '</p>'
+      + '<p class="rv-verdict-card__meta rv-pro">深度 '
+      + esc(deep.score === null || deep.score === undefined ? "—" : deep.score)
+      + ' · 传统 '
+      + esc(trad.score === null || trad.score === undefined ? "—" : trad.score)
+      + ' · 结果取自：' + esc(CHANNEL_TEXT[f.final_channel] || "—")
       + '</p>'
       + '</div></div>'
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
+      + (img.sha256
+        ? '<p class="rv-verdict-card__hash">文件指纹 SHA256：'
+          + esc(String(img.sha256).slice(0, 16)) + '…</p>'
+        : '')
       + '</section>';
 
     /* —— 主结构：三块，按用户的问题排（改没改 / 改在哪 / 能不能用）——
@@ -389,51 +399,11 @@
 
     html += '</div>';
 
-    /* —— 技术层：默认收起，专业模式展开 —— */
-    var bTech = '<details class="rv-tech" id="techDetails"' + (isPro ? ' open' : '') + '>'
-      + '<summary class="rv-tech__summary">技术细节'
-      + '<span class="rv-tech__hint">检测方法 / 手法归因 / 口径与声明</span></summary>'
-      + '<div class="rv-tech__body">';
 
-    /* T1 检测方法 */
-    html += '<section class="rv-panel rv-panel--muted">'
-      + '<div class="rv-panel__head"><span class="rv-eyebrow">T1 / Kernels</span>'
-      + '<h2>检测方法</h2><p>实际执行的内核与两路通道状态</p></div>'
-      + renderKernelTable(deep, trad)
-      + '<span class="rv-eyebrow rv-sub">通道分</span>'
-      + '<div class="ak-progress-stack">'
-      + '<div class="ak-progress" style="--ak-progress-value: ' + (deep.score || 0) + '%;">'
-      + '<div class="ak-progress__header"><span>DEPTH · ' + esc(deep.provider || "未执行") + '</span>'
-      + '<span class="ak-progress__value">' + esc(deep.score === null || deep.score === undefined ? "—" : deep.score) + '</span></div>'
-      + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div>'
-      + '<div class="ak-progress" style="--ak-progress-value: ' + (trad.score || 0) + '%;">'
-      + '<div class="ak-progress__header"><span>TRADITIONAL</span>'
-      + '<span class="ak-progress__value">' + esc(trad.score === null || trad.score === undefined ? "—" : trad.score) + '</span></div>'
-      + '<div class="ak-progress__track"><span class="ak-progress__fill"></span></div></div></div>'
-      + '</section>';
-
-    /* T2 手法归因 */
-    html += '<section class="rv-panel rv-panel--action">'
-      + '<div class="rv-panel__head"><span class="rv-eyebrow">T2 / Attribution</span>'
-      + '<h2>手法归因</h2>'
-      + '<p>系统根据证据形态推断，不是模型直接识别；仅作参考。</p></div>'
-      + renderMethodNote(mn) + renderClueBars(trad)
-      + '</section>';
-
-    /* T3 口径与声明 */
-    html += '<section class="rv-panel">'
-      + '<div class="rv-panel__head"><span class="rv-eyebrow">T3 / Notes</span>'
-      + '<h2>口径与声明</h2></div>'
-      + '<div class="ak-notice-stack">'
-      + noteBlock("", "口径", "风险分档（五档）", "≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重。")
-      + noteBlock("success", "存证", "SHA256 已固证", img.sha256 || "—")
-      + '</div></section>';
-
-    bTech += '</div></details>';
 
     if (isPro) {
       /* 专业模式：三块常显，技术层展开 */
-      html += '<div class="rv-main">' + bConclusion + bEvidence + bReading + '</div>' + bTech;
+      html += '<div class="rv-main">' + bConclusion + bEvidence + bReading + '</div>';
     } else {
       /* 通用模式：三块收起，按钮展开；只有结论卡常显 */
       html += '<div class="rv-tabbar rv-tabbar--general" role="tablist">'

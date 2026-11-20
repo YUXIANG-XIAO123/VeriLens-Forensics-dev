@@ -400,7 +400,15 @@ img:not([src]), img[src=""] { display: none; }
 }
 .rv-verdict-card__row { display: flex; align-items: center; gap: var(--ak-space-5); flex-wrap: wrap; }
 .rv-verdict-card__conclusion { margin: 0; font-family: var(--ak-font-serif); font-size: 1.45rem; font-weight: 900; line-height: 1.35; }
-.rv-verdict-card__meta { margin: var(--ak-space-2) 0 0; color: var(--ak-text-secondary); font-size: .8125rem; }
+.rv-verdict-card__meta { margin: var(--ak-space-2) 0 0; color: var(--ak-text-secondary); font-size: .8125rem; line-height: 1.6; }
+.rv-verdict-card__meta .rv-pro { color: var(--ak-text-secondary); }
+.rv-verdict-card__hash {
+  margin: var(--ak-space-3) 0 0;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  opacity: .72;
+}
 .rv-verdict-card__hint { margin: var(--ak-space-3) 0 0; color: var(--ak-text-primary); font-size: .875rem; opacity: .8; }
 .rv-topbar a[aria-disabled="true"] { opacity: .32; pointer-events: none; }
 
@@ -430,6 +438,29 @@ img:not([src]), img[src=""] { display: none; }
   transition: transform .34s cubic-bezier(.34, 1.25, .64, 1), background .34s ease,
               box-shadow .34s ease;
   pointer-events: none;
+  overflow: hidden;
+}
+/* 粒子：选中态药丸里漂浮的亮点（2026-11-20） */
+.rv-mode__thumb::after {
+  content: "";
+  position: absolute;
+  inset: -2px -8px;
+  background-image:
+    radial-gradient(circle at 10% 42%, rgba(255,255,255,.95) 1.2px, transparent 1.7px),
+    radial-gradient(circle at 28% 72%, rgba(255,255,255,.75) 1px, transparent 1.4px),
+    radial-gradient(circle at 46% 28%, rgba(255,255,255,.9) 1.3px, transparent 1.8px),
+    radial-gradient(circle at 63% 62%, rgba(255,255,255,.7) 1px, transparent 1.4px),
+    radial-gradient(circle at 80% 36%, rgba(255,255,255,.85) 1.1px, transparent 1.6px),
+    radial-gradient(circle at 94% 68%, rgba(255,255,255,.6) 1px, transparent 1.4px);
+  animation: rv-spark 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes rv-spark {
+  0%, 100% { opacity: .35; transform: translate3d(0, 0, 0); }
+  50%      { opacity: 1;   transform: translate3d(5px, -1px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-mode__thumb::after { animation: none; }
 }
 body[data-ui-mode="pro"] .rv-mode__thumb {
   transform: translateX(100%);
