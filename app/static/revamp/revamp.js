@@ -374,7 +374,7 @@
       + '</div></div>'
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
       + (img.sha256
-        ? '<p class="rv-verdict-card__hash">文件指纹 SHA256：'
+        ? '<p class="rv-verdict-card__hash rv-pro">文件指纹 SHA256：'
           + esc(String(img.sha256).slice(0, 16)) + '…</p>'
         : '')
       + '</section>';

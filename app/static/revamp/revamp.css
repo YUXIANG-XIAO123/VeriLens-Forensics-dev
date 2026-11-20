@@ -6,18 +6,19 @@
    ========================================================================= */
 
 /* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，改根字号即整体等比缩放。
-   2026-10-09 两轮调整后的取值：根 15px（较浏览器默认 16px 略收），正文 14px；
-   按钮文字另行单独压小（见 .rv-actions .ak-button），以拉开与正文的层级。 */
+   2026-11-20：根字号 15px → 16px（与浏览器默认一致），正文 14px 保持不变；
+   此前整体偏小，页面在大屏上显得空。按钮文字另行单独压小（见 .rv-actions .ak-button）。 */
 html {
-  font-size: 15px;
-  /* 2026-11-20：始终预留滚动条槽。四个分区内容高度差异大，切换时滚动条出现/消失会让整页左右抖 */
+  font-size: 16px;
+  /* 2026-11-20：始终预留滚动条槽（两侧都留），内容高度变化时整页不会左右抖 */
   overflow-y: scroll;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
 }
 html, body { margin: 0; padding: 0; }
 
 body {
   min-height: 100vh;
+  overflow-x: clip;
   color: var(--ak-text-primary);
   background:
     radial-gradient(120% 80% at 78% -10%, rgba(74, 171, 234, .14), transparent 60%),
@@ -51,11 +52,11 @@ body {
   backdrop-filter: blur(10px);
 }
 .rv-brand { display: flex; align-items: center; gap: var(--ak-space-3); }
-.rv-brand__logo { height: 40px; width: 40px; display: block; flex: 0 0 auto; }
+.rv-brand__logo { height: 46px; width: 46px; display: block; flex: 0 0 auto; }
 .rv-brand__logo + .rv-brand__mark { margin-left: calc(var(--ak-space-1) * -0.5); }
-.rv-brand__mark { font-family: var(--ak-font-serif); font-size: 1.65rem; font-weight: 900; line-height: 1; letter-spacing: .04em; }
-.rv-brand__mark sup { color: var(--ak-signal-action); font-size: .7rem; letter-spacing: var(--ak-type-wide); }
-.rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; letter-spacing: var(--ak-type-wide); }
+.rv-brand__mark { font-family: var(--ak-font-serif); font-size: 2rem; font-weight: 900; line-height: 1; letter-spacing: .04em; }
+.rv-brand__mark sup { color: var(--ak-signal-action); font-size: .8rem; letter-spacing: var(--ak-type-wide); }
+.rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .75rem; letter-spacing: var(--ak-type-wide); }
 .rv-topbar__spacer { flex: 1 1 auto; }
 .rv-topbar .ak-button { width: auto; height: 40px; padding: 0 var(--ak-space-5); font-size: .8125rem; }
 
@@ -111,7 +112,7 @@ body {
 .rv-eyebrow {
   display: block; margin-bottom: var(--ak-space-1);
   color: var(--ak-signal-info); font-family: var(--ak-font-mono);
-  font-size: .625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase;
+  font-size: .6875rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase;
 }
 .rv-panel--signal .rv-eyebrow { color: var(--ak-signal-danger); }
 .rv-panel--action .rv-eyebrow { color: var(--ak-signal-action); }
@@ -190,7 +191,7 @@ img:not([src]), img[src=""] { display: none; }
   font-family: var(--ak-font-serif); font-size: 1.0625rem; font-weight: 900; line-height: 1.5;
   clip-path: polygon(0 0, calc(100% - var(--ak-cut-md)) 0, 100% var(--ak-cut-md), 100% 100%, 0 100%);
 }
-.rv-headline__tag { display: block; margin-bottom: var(--ak-space-2); color: var(--ak-signal-action); font-family: var(--ak-font-mono); font-size: .625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); }
+.rv-headline__tag { display: block; margin-bottom: var(--ak-space-2); color: var(--ak-signal-action); font-family: var(--ak-font-mono); font-size: .6875rem; font-weight: 800; letter-spacing: var(--ak-type-wide); }
 .rv-note { margin: 0 0 var(--ak-space-4); color: var(--ak-text-secondary); font-size: .875rem; line-height: 1.75; }
 .rv-list { display: grid; gap: var(--ak-space-3); margin: 0 0 var(--ak-space-4); padding: 0; list-style: none; }
 .rv-list li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: var(--ak-space-3); font-size: .8125rem; line-height: 1.65; }
@@ -313,7 +314,7 @@ img:not([src]), img[src=""] { display: none; }
 .rv-case .rv-subtitle { margin-top: 0; }
 .rv-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 .rv-table th, .rv-table td { padding: var(--ak-space-3); text-align: left; border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
-.rv-table th { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .625rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase; }
+.rv-table th { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; font-weight: 800; letter-spacing: var(--ak-type-wide); text-transform: uppercase; }
 .rv-table td.num { font-family: var(--ak-font-mono); text-align: right; }
 .rv-table tr:last-child td { border-bottom: 0; }
 /* 可点击的表格行（版本对比）：hover 才亮，2026-11-19 */
@@ -347,7 +348,7 @@ img:not([src]), img[src=""] { display: none; }
 
 /* ---------------------------------------------------------------- 流程条 */
 .rv-flow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ak-space-2); margin: 0 0 var(--ak-space-4); padding: var(--ak-space-2) var(--ak-space-3); background: color-mix(in srgb, var(--ak-surface-raised) 60%, transparent); border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 12%, transparent); }
-.rv-flow__step { display: inline-flex; align-items: center; gap: var(--ak-space-2); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .625rem; letter-spacing: .06em; }
+.rv-flow__step { display: inline-flex; align-items: center; gap: var(--ak-space-2); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; letter-spacing: .06em; }
 .rv-flow__step::before { content: attr(data-step); display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 24%, transparent); border-radius: 50%; font-size: .5625rem; }
 .rv-flow__step.is-done::before { border-color: var(--ak-signal-success); color: var(--ak-signal-success); }
 .rv-flow__step.is-now { color: var(--ak-text-primary); }
@@ -454,7 +455,7 @@ img:not([src]), img[src=""] { display: none; }
   display: block;
   color: var(--ak-text-secondary);
   font-family: var(--ak-font-mono);
-  font-size: .625rem;
+  font-size: .6875rem;
   letter-spacing: var(--ak-type-wide);
 }
 .rv-kpi__value {
@@ -495,7 +496,42 @@ img:not([src]), img[src=""] { display: none; }
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .04);
   transition: border-color .3s ease, box-shadow .3s ease;
 }
-.rv-mode.is-locked { opacity: .45; pointer-events: none; }
+/* 送检后锁定：不再置灰（模式要能一眼看出是通用还是专业），改虚线框 + 禁用提示 */
+.rv-mode.is-locked {
+  pointer-events: none;
+  outline: 1px dashed color-mix(in srgb, var(--ak-text-primary) 26%, transparent);
+  outline-offset: 4px;
+}
+.rv-mode.is-locked .rv-mode__btn { cursor: not-allowed; }
+
+/* 02 面板里的读分口径（2026-11-20）：填住右列下半段的空白 */
+.rv-scale {
+  display: grid;
+  gap: var(--ak-space-3);
+  margin: var(--ak-space-4) 0 0;
+  padding: var(--ak-space-4);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 42%, transparent);
+  border-left: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-signal-info) 55%, transparent);
+}
+.rv-scale__row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: var(--ak-space-3);
+  align-items: baseline;
+}
+.rv-scale dt {
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .75rem;
+  letter-spacing: .04em;
+}
+.rv-scale dd {
+  margin: 0;
+  color: var(--ak-text-primary);
+  font-size: .875rem;
+  line-height: 1.6;
+  opacity: .82;
+}
 /* 滑块：选中的一半。通用为蓝，专业为紫青渐变 + 常驻粒子 + 白色圆点（2026-11-20） */
 .rv-mode__thumb {
   position: absolute;

@@ -1,4 +1,4 @@
-# VeriLens · 明鉴
+# VeriLens · 明鉴 <img src="app/static/revamp/assets/mark_d1.svg" width="32" height="32" alt="明鉴 图形标" align="middle">
 
 [![CI](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml)
 

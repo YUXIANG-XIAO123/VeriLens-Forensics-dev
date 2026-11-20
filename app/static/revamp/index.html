@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css">
+<link rel="stylesheet" href="revamp.css?v=20261120c">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -82,6 +82,13 @@
           <label for="kernelSelect">检测模式</label>
           <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
         </div>
+        <!-- 2026-11-20：右列此前下半段全空，补一条「怎么读这次结果」的口径说明 -->
+        <dl class="rv-scale">
+          <div class="rv-scale__row"><dt>可疑度</dt><dd>0–100，分数越高表示越可能存在改动</dd></div>
+          <div class="rv-scale__row"><dt>复核线</dt><dd>45 分以上判为达到复核判据</dd></div>
+          <div class="rv-scale__row"><dt>结论性质</dt><dd>技术线索，不替代人工认定</dd></div>
+          <div class="rv-scale__row"><dt>适用范围</dt><dd>由所选检测模式决定，确认前会给出提示</dd></div>
+        </dl>
         <div class="rv-actions">
           <!-- 2026-10-12：与主线一致，拆回两步 —— 先「确认当前路径」（域与内核），
                再「确认路径后开始分析」。一步合并会让 #123 的确认门禁只剩一道，
@@ -150,10 +157,6 @@
         <h2>历史档案</h2>
         <p>按案例查看已存证文件与最近一次检测结论（点击案例展开）</p>
       </div>
-      <p class="rv-src">数据来源：<code>GET /api/cases</code>（案例列表）与
-        <code>GET /api/cases/&lt;case_id&gt;</code>（案例内文件）；
-        存储位置：<code>uploads/&lt;case_id&gt;/</code> 与其中的 <code>case.json</code>。
-        无数据时如实显示。</p>
       <div class="rv-items" id="archiveList"></div>
     </section>
   </section>
@@ -161,7 +164,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js"></script>
+<script src="revamp.js?v=20261120c"></script>
 <script>
 (function () {
   "use strict";
@@ -334,8 +337,13 @@
   function setModeSwitchLocked(locked) {
     var box = document.querySelector(".rv-mode");
     if (!box) return;
-    if (locked) box.classList.add("is-locked");
-    else box.classList.remove("is-locked");
+    if (locked) {
+      box.classList.add("is-locked");
+      box.title = "本次送检已选定模式，重新送检后可切换";
+    } else {
+      box.classList.remove("is-locked");
+      box.removeAttribute("title");
+    }
   }
 
   function enterResultMode(label, meta) {
