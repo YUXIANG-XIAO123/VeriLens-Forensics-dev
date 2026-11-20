@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120d">
+<link rel="stylesheet" href="revamp.css?v=20261120e">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -115,7 +115,7 @@
           <span class="rv-eyebrow">03 / Analysis</span>
           <h2>分析</h2>
         </div>
-        <div id="stageBox"><div class="rv-empty">等待确认后开始分析。</div></div>
+        <div id="stageBox"></div>
       </section>
       <div id="resultBox"></div>
     </div>
@@ -164,7 +164,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120d"></script>
+<script src="revamp.js?v=20261120e"></script>
 <script>
 (function () {
   "use strict";
@@ -243,6 +243,7 @@
     state.confirmed = false;
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
+    renderStageIdle();
 
     var form = new FormData();
     form.append("file", file, file.name);
@@ -308,14 +309,45 @@
   var STAGES = ["文件已接收", "SHA256 已固定", "正在整理证据", "深度推理中", "传统线索分析", "融合结论"];
   var STAGE_MS = 3200;
 
+  /* 2026-11-20：03 面板原来只有一句「等待确认后开始分析」，一直不动。
+     改为跟着真实流程走的三步清单 + 进度条：未选图 → 已选图 → 已确认 → 分析中。 */
+  function renderStageIdle() {
+    var hasFile = !!state.file;
+    var confirmed = !!state.confirmed;
+    var steps = [
+      ["选择图片", hasFile ? "已完成" : "待开始", hasFile ? "is-done" : "is-now"],
+      ["确认图像类型与检测模式", confirmed ? "已完成" : (hasFile ? "待确认" : "待开始"),
+        confirmed ? "is-done" : (hasFile ? "is-now" : "")],
+      ["开始分析，输出结论与证据", confirmed ? "可开始" : "待开始", confirmed ? "is-now" : ""]
+    ];
+    var done = (hasFile ? 1 : 0) + (confirmed ? 1 : 0);
+    var pct = Math.round(done / 3 * 100);
+    $("stageBox").innerHTML = '<ol class="rv-steps">' + steps.map(function (s, k) {
+      return '<li class="rv-steps__item ' + s[2] + '">'
+        + '<span class="rv-steps__no">' + String(k + 1).padStart(2, "0") + '</span>'
+        + '<span class="rv-steps__text">' + RV.esc(s[0]) + '</span>'
+        + '<span class="rv-steps__state">' + RV.esc(s[1]) + '</span></li>';
+    }).join("") + '</ol>'
+      + '<div class="rv-prog rv-prog--idle"><div class="rv-prog__bar">'
+      + '<span style="width:' + pct + '%"></span></div>'
+      + '<div class="rv-prog__meta"><span class="rv-prog__stage">'
+      + (confirmed ? "可以开始分析了" : (hasFile ? "确认检测模式后开始" : "先选一张图"))
+      + '</span><span class="rv-prog__pct">' + pct + '%</span></div></div>';
+  }
+
   function startStageTimeline() {
     var i = 0;
     var box = $("stageBox");
     function paint() {
-      box.innerHTML = '<div class="rv-stages">' + STAGES.map(function (s, k) {
-        var cls = k < i ? " is-done" : (k === i ? " is-now" : "");
-        return '<span class="rv-stage' + cls + '">' + RV.esc(s) + '</span>';
-      }).join("") + '</div>'
+      var pct = Math.round((i + 1) / STAGES.length * 100);
+      box.innerHTML = '<div class="rv-prog"><div class="rv-prog__bar">'
+        + '<span style="width:' + pct + '%"></span></div>'
+        + '<div class="rv-prog__meta"><span class="rv-prog__stage">' + RV.esc(STAGES[i])
+        + '</span><span class="rv-prog__pct">' + pct + '%</span></div></div>'
+        + '<div class="rv-stages">' + STAGES.map(function (s, k) {
+          var cls = k < i ? " is-done" : (k === i ? " is-now" : "");
+          return '<span class="rv-stage' + cls + '">' + RV.esc(s) + '</span>';
+        }).join("") + '</div>'
         + '<p class="rv-hint">阶段提示为估算，不是服务端真实进度（当前为同步请求）。'
         + '首张图需加载模型，通常数秒（实测 2–12 秒，视是否并发而定）；'
         + '模型热态约 1.5–2.5 秒。</p>';
@@ -429,6 +461,7 @@
     $("confirmHint").textContent = "已确认当前路径（内核："
       + RV.kernelLabel($("kernelSelect").value)
       + "）。确认无误后点「确认路径后开始分析」。";
+    renderStageIdle();
   });
 
   // 第二步：开始分析
@@ -465,7 +498,8 @@
     $("submitBtn").disabled = true;
     $("resetBtn").disabled = true;
     $("confirmHint").textContent = "识别中…";
-    $("stageBox").innerHTML = '<div class="rv-empty">等待确认后开始分析。</div>';
+    $("stageBox").innerHTML = "";
+    renderStageIdle();
     $("resultBox").innerHTML = "";
     exitResultMode();
   }
@@ -725,6 +759,8 @@
     try { saved = localStorage.getItem(MODE_KEY) || "general"; } catch (e) { /* 同上 */ }
     applyMode(saved === "pro" ? "pro" : "general");
   })();
+
+  renderStageIdle();
 
   fillKernels().then(function () {
     refreshPendingCount();

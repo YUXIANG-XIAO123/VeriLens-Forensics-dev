@@ -269,6 +269,7 @@
     var CN = { ela: "ELA 重存误差", noise: "噪声一致性", ghost: "JPEG-ghost", edge: "边缘梯度" };
     var keys = Object.keys(contrib);
     if (!keys.length) return "";
+    keys.sort(function (a, b) { return (Number(contrib[b]) || 0) - (Number(contrib[a]) || 0); });
     var bars = keys.map(function (k) {
       var v = Number(contrib[k]) || 0;
       return '<div class="ak-progress" style="--ak-progress-value: ' + v + '%;">'
@@ -279,23 +280,67 @@
     return '<span class="rv-eyebrow rv-sub">线索贡献</span><div class="ak-progress-stack">' + bars + '</div>';
   }
 
-  function renderKernelTable(deep, trad) {
-    function row(name, r) {
-      if (!r || !r.status) {
-        return '<tr><td>' + esc(name) + '</td><td><span class="ak-tag ak-tag--neutral">未执行</span></td>'
-          + '<td class="num">—</td><td>—</td></tr>';
-      }
-      var mod = r.status === "ok" ? "ak-tag--advanced" : "ak-tag--danger";
-      return '<tr><td>' + esc(name) + '</td>'
-        + '<td><span class="ak-tag ' + mod + '">' + esc(String(r.status).toUpperCase()) + '</span></td>'
-        + '<td class="num">' + (r.score === null || r.score === undefined ? "—" : esc(r.score)) + '</td>'
-        + '<td>' + esc(r.source || "—") + '</td></tr>';
+  /* 通道明细卡片（专业模式）：一条通道的自述——内核、状态、分数、耗时、产物 */
+  var MAP_CN = { ela: "ELA", noise: "噪声", ghost: "JPEG-ghost", edge: "边缘" };
+
+  function renderChannelCard(title, role, r, extraRows) {
+    var ok = !!(r && r.status === "ok");
+    var rows = [
+      ["状态", r && r.status ? String(r.status).toUpperCase() : "未执行"],
+      ["分数", (r && r.score !== null && r.score !== undefined) ? String(r.score) : "—"],
+      ["耗时", (r && r.elapsed_ms) ? (Number(r.elapsed_ms) / 1000).toFixed(2) + " s" : "—"]
+    ].concat(extraRows || []);
+    var dl = rows.map(function (kv) {
+      return '<div class="rv-ch__row"><dt>' + esc(kv[0]) + '</dt><dd>' + esc(kv[1]) + '</dd></div>';
+    }).join("");
+    return '<div class="rv-ch' + (ok ? "" : " rv-ch--off") + '">'
+      + '<div class="rv-ch__head"><span class="rv-ch__title">' + esc(title) + '</span>'
+      + '<span class="rv-ch__role">' + esc(role) + '</span></div>'
+      + '<dl class="rv-ch__rows">' + dl + '</dl></div>';
+  }
+
+  /* 定位框表：把 SVG 里的红框变成可读坐标 */
+  function renderBoxTable(loc) {
+    var boxes = (loc && loc.boxes) || [];
+    if (!boxes.length) {
+      return '<div class="rv-empty">本次没有达到阈值的定位区域。</div>';
     }
-    return '<table class="rv-table"><thead><tr><th>内核 / 通道</th><th>状态</th>'
-      + '<th class="num">可疑度分数</th><th>结果来源</th></tr></thead><tbody>'
-      + row(kernelLabel(deep && deep.provider), deep)
-      + row("传统（ELA / 噪声 / JPEG-ghost / 边缘）", trad)
-      + '</tbody></table>';
+    var rows = boxes.map(function (b, i) {
+      return '<tr><td class="num">' + String(i + 1).padStart(2, "0") + '</td>'
+        + '<td>' + (Math.round(b.x * 1000) / 10) + '% · ' + (Math.round(b.y * 1000) / 10) + '%</td>'
+        + '<td>' + (Math.round(b.w * 1000) / 10) + '% × ' + (Math.round(b.h * 1000) / 10) + '%</td>'
+        + '<td class="num">' + (Math.round(b.area * 1000) / 10) + '%</td></tr>';
+    }).join("");
+    return '<table class="rv-table rv-boxes"><thead><tr><th class="num">#</th><th>左上角</th>'
+      + '<th>宽 × 高</th><th class="num">面积占比</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function renderChannels(deep, trad, f, interp) {
+    var maps = (trad && trad.meta && trad.meta.maps) || [];
+    var deepCard = renderChannelCard("深度通道", "像素级定位 · 出掩膜", deep, [
+      ["内核", (deep && deep.provider) ? kernelLabel(deep.provider) : "未执行"],
+      ["掩膜", (deep && deep.mask_path) ? "已产出" : "无"]
+    ]);
+    var tradCard = renderChannelCard("传统通道", "线索级定位 · 出热图", trad, [
+      ["线索", maps.length ? maps.map(function (m) { return MAP_CN[m] || m; }).join(" / ")
+        : "ELA / 噪声 / JPEG-ghost / 边缘"],
+      ["判定阈值", (trad && trad.meta && trad.meta.threshold !== undefined
+        && trad.meta.threshold !== null) ? String(trad.meta.threshold) : "—"]
+    ]);
+    var band = (f && f.detail && f.detail.band_scheme) || "";
+    return '<section class="rv-panel rv-pro">'
+      + '<div class="rv-panel__head"><span class="rv-eyebrow">04 / Channels</span>'
+      + '<h2>通道明细</h2><p>分数是谁给的？</p></div>'
+      + '<div class="rv-chs">' + deepCard + tradCard + '</div>'
+      + '<div class="rv-ch-grid">'
+      + '<div class="rv-ch-col">' + renderClueBars(trad) + '</div>'
+      + '<div class="rv-ch-col"><span class="rv-eyebrow rv-sub">定位区域</span>'
+      + renderBoxTable(f && f.localization) + '</div>'
+      + '</div>'
+      + (band ? '<p class="rv-hint rv-band">分档依据：' + esc(band) + '</p>' : '')
+      + '<div class="rv-method"><span class="rv-eyebrow rv-sub">手法归因（规则推断）</span>'
+      + renderMethodNote(f && f.method_note) + '</div>'
+      + '</section>';
   }
 
   /**
@@ -384,9 +429,37 @@
     var isPro = (mode || document.body.dataset.uiMode) === "pro";
 
     /* 01 鉴定结论 */
+    var MODE_TEXT = {
+      traditional_fallback: "深度不可用 · 回退传统",
+      traditional: "仅传统通道",
+      fused: "双通道加权",
+      deep: "深度优先",
+      auto: "自动选择"
+    };
+    var loc0 = (f.localization) || {};
+    var locSrc = loc0.source === "traditional" ? "传统线索"
+      : (loc0.source === "deep" ? "深度内核" : "—");
+    var locCount = (loc0.boxes || []).length;
+    var weights = (f.detail && f.detail.weights) || null;
+    var basisRows = [
+      ["判定通道", MODE_TEXT[f.mode] || f.mode || "—"],
+      ["最终分取自", CHANNEL_TEXT[f.final_channel] || "—"],
+      ["融合权重", weights ? ("深度 " + weights.deep + " ／ 传统 " + weights.traditional) : "—"],
+      ["定位来源", locSrc + (locCount ? " · " + locCount + " 个区域" : " · 无区域")],
+      ["最可疑类型", typeText(f.type)],
+      ["实际执行内核", usedLabel],
+      ["适用域声明", scopeNote(used)],
+      ["证据冲突", f.evidence_conflict ? "是" : "否"]
+    ];
+    var basisDl = basisRows.map(function (kv) {
+      return '<dt>' + esc(kv[0]) + '</dt><dd>' + esc(kv[1]) + '</dd>';
+    }).join("");
+
     var bConclusion = '<section class="rv-panel rv-panel--signal">'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">01 / Conclusion</span>'
       + '<h2>鉴定结论</h2><p>改没改？</p></div>'
+      + '<div class="rv-concl">'
+      + '<div class="rv-concl__main">'
       + (interpNotices ? '<div class="ak-notice-stack">' + interpNotices + '</div>' : '')
       + '<div class="ak-status-group">'
       + '<div class="ak-status ' + riskModifier(level) + '"><span class="ak-status__signal"></span>'
@@ -398,14 +471,12 @@
       + '<span class="ak-status__detail">' + esc(maturityText(interp.kernel_maturity))
       + (interp.guess_domain ? " · 图像类型：" + esc(domainText(interp.guess_domain)) : "") + '</span></div>'
       + '</div>'
-      + '<dl class="rv-kv rv-pro" style="margin-top: var(--ak-space-4);">'
-      + '<dt>判定通道</dt><dd>' + esc(f.mode || "—") + '</dd>'
-      + '<dt>最终分取自</dt><dd>' + esc(CHANNEL_TEXT[f.final_channel] || "—") + '</dd>'
-      + '<dt>结果来源</dt><dd>' + esc(f.source || "—") + '</dd>'
-      + '<dt>最可疑类型</dt><dd>' + esc(typeText(f.type)) + '</dd>'
-      + '<dt>实际执行内核</dt><dd>' + esc(usedLabel) + '</dd>'
-      + '<dt>适用域声明</dt><dd>' + esc(scopeNote(used)) + '</dd>'
-      + '</dl></section>';
+      + '</div>'
+      + '<aside class="rv-concl__side rv-pro">'
+      + '<span class="rv-eyebrow rv-sub">判定依据</span>'
+      + '<dl class="rv-kv rv-kv--side">' + basisDl + '</dl>'
+      + '</aside>'
+      + '</div></section>';
 
     /* 02 定位证据图 */
     var bEvidence = '<section class="rv-panel">'
@@ -432,8 +503,9 @@
 
 
     if (isPro) {
-      /* 专业模式：三块常显，技术层展开 */
-      html += '<div class="rv-main">' + bConclusion + bEvidence + bReading + '</div>';
+      /* 专业模式：三块常显 + 通道明细（2026-11-20） */
+      html += '<div class="rv-main">' + bConclusion + bEvidence + bReading
+        + renderChannels(deep, trad, f, interp) + '</div>';
     } else {
       /* 通用模式：三块收起，按钮展开；只有结论卡常显 */
       html += '<div class="rv-tabbar rv-tabbar--general" role="tablist">'
