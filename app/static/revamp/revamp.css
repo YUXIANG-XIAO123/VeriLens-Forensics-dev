@@ -627,6 +627,64 @@ body[data-ui-mode="general"] .rv-concl__main .ak-notice-stack { width: min(52rem
 /* 热图兜底取框：虚线，表示「关注区域」而非「改动区域」 */
 .rv-marks--ref rect { stroke-dasharray: 6 4; fill: rgba(123, 97, 255, .1); stroke: #9C8CFF; }
 
+/* ============================================================================
+   专业视图骨架（2026-11-20）：同一套配色，但导航与信息密度按「控制台」来做。
+   通用 = 方块标签 + 大字标题；专业 = 编号 + 下划线 + 等宽，两者一眼可辨。
+   ============================================================================ */
+.rv-prochip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .55);
+  color: #B9ABFF;
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  letter-spacing: .12em;
+  background: rgba(123, 97, 255, .12);
+}
+body[data-ui-mode="pro"] .rv-topbar {
+  border-bottom-color: rgba(123, 97, 255, .42);
+  box-shadow: 0 1px 0 rgba(34, 211, 238, .12);
+}
+body[data-ui-mode="pro"] .rv-nav {
+  counter-reset: rvnav;
+  gap: 0;
+  border-bottom: var(--ak-line-hairline) solid rgba(123, 97, 255, .32);
+}
+body[data-ui-mode="pro"] .rv-nav__item {
+  min-height: 42px;
+  padding: 0 var(--ak-space-5);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  clip-path: none;
+  background: transparent;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .8125rem;
+  font-weight: 400;
+  letter-spacing: .06em;
+}
+body[data-ui-mode="pro"] .rv-nav__item::before {
+  counter-increment: rvnav;
+  content: "0" counter(rvnav);
+  margin-right: 9px;
+  color: #9C8CFF;
+  font-weight: 700;
+}
+body[data-ui-mode="pro"] .rv-nav__item:hover { color: var(--ak-text-primary); background: rgba(123, 97, 255, .07); }
+body[data-ui-mode="pro"] .rv-nav__item[aria-selected="true"] {
+  color: #EDEAFF;
+  border-bottom-color: #7B61FF;
+  background: rgba(123, 97, 255, .1);
+}
+body[data-ui-mode="pro"] .rv-nav__count { color: #9C8CFF; opacity: 1; }
+/* 面板头部加一条分隔线，读起来像检测单而不是介绍页 */
+body[data-ui-mode="pro"] .rv-panel__head {
+  padding-bottom: var(--ak-space-3);
+  border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, #7B61FF 32%, transparent);
+}
+
 .rv-mode {
   position: relative;
   display: inline-flex;
