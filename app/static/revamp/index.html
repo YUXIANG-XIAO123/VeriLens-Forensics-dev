@@ -703,6 +703,19 @@
         btns[i].setAttribute("aria-pressed", btns[i].dataset.mode === m ? "true" : "false");
       }
       try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
+      // 2026-11-20：滑块配色直接写在行内，确保专业模式永久保持紫青渐变
+      var thumb = document.querySelector(".rv-mode__thumb");
+      if (thumb) {
+        thumb.style.transform = m === "pro" ? "translateX(100%)" : "translateX(0)";
+        thumb.style.background = m === "pro"
+          ? "linear-gradient(90deg, #7B61FF 0%, #22D3EE 50%, #7B61FF 100%)"
+          : "linear-gradient(90deg, #4AABEA 0%, #5B8DEF 100%)";
+        thumb.style.backgroundSize = m === "pro" ? "200% 100%" : "100% 100%";
+        thumb.style.animation = m === "pro" ? "rv-slide 5s linear infinite" : "none";
+        thumb.style.boxShadow = m === "pro"
+          ? "0 0 16px rgba(123,97,255,.75)"
+          : "0 0 12px rgba(74,171,234,.45)";
+      }
       // 结果页的技术细节：专业模式自动展开，通用模式收起
       var tech = document.getElementById("techDetails");
       if (tech) tech.open = (m === "pro");

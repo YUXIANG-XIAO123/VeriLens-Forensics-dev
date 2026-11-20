@@ -537,8 +537,15 @@ body[data-ui-mode="pro"] .rv-panel::before {
 }
 body[data-ui-mode="pro"] .rv-mode__thumb {
   transform: translateX(100%);
-  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 100%);
-  box-shadow: 0 0 14px color-mix(in srgb, #7B61FF 55%, transparent);
+  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 50%, #7B61FF 100%) !important;
+  background-size: 200% 100% !important;
+  box-shadow: 0 0 16px rgba(123,97,255,.75) !important;
+  animation: rv-slide 5s linear infinite;
+}
+/* 紫青渐变缓慢流动，让专业态一直有动态，而不是切换一瞬 */
+@keyframes rv-slide {
+  from { background-position: 0% 0; }
+  to   { background-position: 200% 0; }
 }
 .rv-mode__btn {
   position: relative;
