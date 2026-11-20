@@ -61,10 +61,19 @@ def test_revamp_index_has_four_sections():
     for text in ("上传图片", "待复核", "历史档案", "版本对比"):
         assert text in src, f"缺少分区文案 {text}"
     # 2026-11-19：只匹配导航按钮，避免把 JS 里的选择器字符串（data-section="upload"）也算进顺序
-    assert re.findall(r'<button[^>]*data-section="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
+    # 2026-11-20：专业视图新增左栏，同样带 data-section；这里只看顶部导航 <nav class="rv-nav"> 内部
+    nav_html = src.split('<nav class="rv-nav"', 1)[1].split("</nav>", 1)[0]
+    assert re.findall(r'<button[^>]*data-section="(\w+)"', nav_html) == \
+        ["upload", "pending", "source", "archive"], \
         "导航顺序应为 上传图片 → 待复核 → 同源对比 → 历史档案"
     assert re.findall(r'data-panel="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
         "分区容器顺序应与导航一致"
+
+    # 专业左栏（2026-11-20）：队列 → 档案 → 版本对比，上传降级为左栏顶部的动作按钮
+    rail_html = src.split('class="rv-rail', 1)[1].split("</aside>", 1)[0]
+    assert re.findall(r'data-section="(\w+)"', rail_html) == ["pending", "archive", "source"], \
+        "专业左栏顺序应为 队列 → 档案 → 版本对比"
+    assert 'id="railNew"' in rail_html, "专业左栏缺少「新建送检」按钮"
 
 
 def test_revamp_documents_entry_data_sources():

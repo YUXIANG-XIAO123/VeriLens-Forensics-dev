@@ -489,6 +489,8 @@ body[data-ui-mode="pro"] .rv-prog__bar > span {
 #workbench[data-mode="result"] .rv-grid { display: none; }
 
 .rv-runbar {
+  position: relative;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: var(--ak-space-3);
@@ -560,6 +562,10 @@ body[data-ui-mode="pro"] .rv-prog__bar > span {
    专业模式（2026-11-20）：01 两列（结论 / 判定依据），04 通道明细。
    ------------------------------------------------------------------------- */
 .rv-concl { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: var(--ak-space-5); }
+/* 参数台占掉右栏后，结论区两列收窄，把判定依据的列拉宽一点 */
+.rv-lab .rv-concl { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
+/* 参数台占掉右栏后，结论区两列收窄，把判定依据的列拉宽一点 */
+.rv-lab .rv-concl { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
 /* 通用模式没有右列（判定依据是 .rv-pro），单列铺满 */
 body[data-ui-mode="general"] .rv-concl { grid-template-columns: minmax(0, 1fr); }
 /* 通用模式左列独占整幅，提示卡放宽一点，避免右侧空一大块 */
@@ -571,7 +577,7 @@ body[data-ui-mode="general"] .rv-concl__main .ak-notice-stack { width: min(52rem
   border-left: var(--ak-line-hairline) solid color-mix(in srgb, #7B61FF 45%, transparent);
 }
 .rv-kv--side { grid-template-columns: 7rem minmax(0, 1fr); font-size: .8125rem; }
-.rv-kv--side dd { color: var(--ak-text-primary); overflow-wrap: anywhere; }
+.rv-kv--side dd { color: var(--ak-text-primary); overflow-wrap: break-word; }
 @media (max-width: 900px) {
   .rv-concl { grid-template-columns: minmax(0, 1fr); }
   .rv-concl__side { padding-left: 0; border-left: 0; padding-top: var(--ak-space-4); border-top: var(--ak-line-hairline) solid color-mix(in srgb, #7B61FF 45%, transparent); }
@@ -660,7 +666,7 @@ body[data-ui-mode="pro"] .rv-nav {
   gap: 0;
   border-bottom: var(--ak-line-hairline) solid rgba(123, 97, 255, .32);
 }
-body[data-ui-mode="pro"] .rv-nav__item {
+body[data-ui-mode="pro"] .rv-nav .rv-nav__item {
   min-height: 42px;
   padding: 0 var(--ak-space-5);
   border: 0;
@@ -673,20 +679,20 @@ body[data-ui-mode="pro"] .rv-nav__item {
   font-weight: 400;
   letter-spacing: .06em;
 }
-body[data-ui-mode="pro"] .rv-nav__item::before {
+body[data-ui-mode="pro"] .rv-nav .rv-nav__item::before {
   counter-increment: rvnav;
   content: "0" counter(rvnav);
   margin-right: 9px;
   color: #9C8CFF;
   font-weight: 700;
 }
-body[data-ui-mode="pro"] .rv-nav__item:hover { color: var(--ak-text-primary); background: rgba(123, 97, 255, .07); }
-body[data-ui-mode="pro"] .rv-nav__item[aria-selected="true"] {
+body[data-ui-mode="pro"] .rv-nav .rv-nav__item:hover { color: var(--ak-text-primary); background: rgba(123, 97, 255, .07); }
+body[data-ui-mode="pro"] .rv-nav .rv-nav__item[aria-selected="true"] {
   color: #EDEAFF;
   border-bottom-color: #7B61FF;
   background: rgba(123, 97, 255, .1);
 }
-body[data-ui-mode="pro"] .rv-nav__count { color: #9C8CFF; opacity: 1; }
+body[data-ui-mode="pro"] .rv-nav .rv-nav__count { color: #9C8CFF; opacity: 1; }
 /* 面板头部加一条分隔线，读起来像检测单而不是介绍页 */
 body[data-ui-mode="pro"] .rv-panel__head {
   padding-bottom: var(--ak-space-3);
@@ -978,3 +984,348 @@ body[data-ui-mode="pro"] .rv-gen { display: none !important; }
 
 /* 2026-11-20：按钮字体与标题统一（此前 ak-button 用界面无衬线，与 serif 标题混排） */
 .rv-wrap .ak-button { font-family: var(--ak-font-serif); }
+
+/* ---------------------------------------------------------------------------
+   专业视图左栏（2026-11-20）：专业不再用顶部四 tab，改成常驻左栏 + 右工作区。
+   通用模式完全不受影响（.rv-rail 带 .rv-pro，通用下被隐藏）。
+   ------------------------------------------------------------------------- */
+body[data-ui-mode="pro"] .rv-body {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: var(--ak-space-5);
+  align-items: start;
+}
+body[data-ui-mode="pro"] .rv-nav { display: none; }
+.rv-rail {
+  position: sticky;
+  top: calc(var(--ak-space-5) * 4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ak-space-4);
+  padding: var(--ak-space-4);
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .3);
+  background: color-mix(in srgb, var(--ak-surface-raised) 55%, transparent);
+}
+.rv-rail__new {
+  width: 100%;
+  height: 38px;
+  border: var(--ak-line-hairline) solid #7B61FF;
+  background: rgba(123, 97, 255, .16);
+  color: #E8E4FF;
+  font-family: var(--ak-font-mono);
+  font-size: .8125rem;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.rv-rail__new:hover { background: rgba(123, 97, 255, .28); }
+.rv-rail__label {
+  display: block;
+  margin-bottom: 6px;
+  color: #9C8CFF;
+  font-family: var(--ak-font-mono);
+  font-size: .625rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.rv-rail__item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.rv-rail__item:hover { color: var(--ak-text-primary); background: rgba(123, 97, 255, .07); }
+.rv-rail__item[aria-selected="true"] {
+  color: #EDEAFF;
+  background: rgba(123, 97, 255, .13);
+  border-left-color: #7B61FF;
+}
+.rv-rail__item--sub { padding-left: 22px; font-size: .8125rem; opacity: .92; }
+.rv-rail__session { padding-top: var(--ak-space-3); border-top: var(--ak-line-hairline) solid rgba(123, 97, 255, .22); }
+.rv-rail__empty { margin: 0; color: var(--ak-text-secondary); font-size: .8125rem; }
+.rv-rail__kv { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 4px 8px; margin: 0; font-size: .75rem; }
+.rv-rail__kv dt { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); }
+.rv-rail__kv dd {
+  margin: 0; color: var(--ak-text-primary); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+@media (max-width: 980px) {
+  body[data-ui-mode="pro"] .rv-body { display: block; }
+  body[data-ui-mode="pro"] .rv-nav { display: flex; }
+  .rv-rail { display: none !important; }
+}
+
+/* ---------------------------------------------------------------------------
+   专业视图的上传段（2026-11-20）：送检区压成横条 + 文件台账；内核改用卡片。
+   通用模式这一切都隐藏，保持原来那套大投放框 + 下拉。
+   ------------------------------------------------------------------------- */
+body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 190px; }
+body[data-ui-mode="pro"] .rv-drop__hint { padding: 0 var(--ak-space-4); }
+body[data-ui-mode="pro"] .rv-drop strong { font-size: .9375rem; }
+body[data-ui-mode="pro"] #previewBox { display: none !important; }
+
+.rv-intake {
+  display: grid;
+  gap: 0;
+  margin: var(--ak-space-4) 0 0;
+  border-top: var(--ak-line-hairline) solid rgba(123, 97, 255, .28);
+}
+.rv-intake__row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: var(--ak-space-3);
+  padding: 7px 0;
+  border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 10%, transparent);
+}
+.rv-intake dt {
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .75rem;
+  letter-spacing: .04em;
+}
+.rv-intake dd {
+  margin: 0;
+  color: var(--ak-text-primary);
+  font-family: var(--ak-font-mono);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.rv-kernels { margin-top: var(--ak-space-4); }
+.rv-kernels__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ak-space-2);
+  margin-top: var(--ak-space-2);
+}
+.rv-kernel {
+  display: grid;
+  gap: 4px;
+  padding: var(--ak-space-3);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 40%, transparent);
+  text-align: left;
+  cursor: pointer;
+}
+.rv-kernel:hover { border-color: rgba(123, 97, 255, .55); background: rgba(123, 97, 255, .07); }
+.rv-kernel.is-on {
+  border-color: #7B61FF;
+  background: rgba(123, 97, 255, .14);
+  box-shadow: inset 2px 0 0 #7B61FF;
+}
+.rv-kernel[disabled] { opacity: .45; cursor: not-allowed; }
+.rv-kernel__name { color: var(--ak-text-primary); font-family: var(--ak-serif, serif); font-size: .9375rem; font-weight: 700; }
+.rv-kernel__code { color: #9C8CFF; font-family: var(--ak-font-mono); font-size: .625rem; letter-spacing: .08em; }
+.rv-kernel__scope {
+  color: var(--ak-text-secondary);
+  font-size: .75rem;
+  line-height: 1.55;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+@media (max-width: 620px) { .rv-kernels__grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* 专业视图的阶段表（2026-11-20）：与通用的三步清单区分 */
+.rv-stage-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--ak-space-3);
+  font-size: .8125rem;
+}
+.rv-stage-table th {
+  padding: 6px 10px;
+  border-bottom: var(--ak-line-hairline) solid rgba(123, 97, 255, .3);
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .625rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-align: left;
+  font-weight: 600;
+}
+.rv-stage-table td {
+  padding: 8px 10px;
+  border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 8%, transparent);
+  color: var(--ak-text-secondary);
+}
+.rv-stage-table td.num { font-family: var(--ak-font-mono); opacity: .7; }
+.rv-stage-table tr.is-done td { color: var(--ak-text-primary); }
+.rv-stage-table tr.is-done td:last-child { color: var(--ak-signal-info); }
+.rv-stage-table tr.is-now td { color: var(--ak-text-primary); background: rgba(123, 97, 255, .1); }
+.rv-stage-table tr.is-now td:last-child { color: #B9ABFF; }
+
+/* 待复核批量工具条（仅专业，2026-11-20） */
+.rv-batch {
+  display: flex;
+  align-items: center;
+  gap: var(--ak-space-3);
+  margin-bottom: var(--ak-space-3);
+  padding: 8px 12px;
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .32);
+  background: rgba(123, 97, 255, .07);
+}
+.rv-batch__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ak-text-secondary);
+  font-size: .8125rem;
+  cursor: pointer;
+}
+.rv-batch__count { margin-right: auto; color: #B9ABFF; font-family: var(--ak-font-mono); font-size: .75rem; }
+.rv-batch__pick { width: 16px; height: 16px; accent-color: #7B61FF; cursor: pointer; }
+
+/* ---------------------------------------------------------------------------
+   判读参数台（2026-11-20，仅专业）：右侧常驻，拖滑块实时重算分数与档位。
+   ------------------------------------------------------------------------- */
+.rv-lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 258px;
+  gap: var(--ak-space-5);
+  align-items: start;
+  margin-top: var(--ak-space-4);
+}
+.rv-lab > .rv-main { min-width: 0; }
+.rv-params {
+  position: sticky;
+  top: 88px;
+  padding: var(--ak-space-4);
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .32);
+  background: color-mix(in srgb, var(--ak-surface-raised) 52%, transparent);
+}
+.rv-params.is-changed { border-color: #7B61FF; box-shadow: 0 0 0 1px rgba(123, 97, 255, .35); }
+.rv-params__head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: var(--ak-space-3);
+}
+.rv-params__reset {
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .45);
+  background: transparent;
+  color: #B9ABFF;
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.rv-params__reset:hover { background: rgba(123, 97, 255, .18); color: #EDEAFF; }
+.rv-param { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; margin-bottom: 2px; }
+.rv-param__k { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .75rem; }
+.rv-param__v { color: #EDEAFF; font-family: var(--ak-font-mono); font-size: .75rem; font-weight: 700; }
+.rv-param input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #7B61FF;
+  margin: 2px 0 0;
+}
+.rv-param input[type="range"][disabled] { opacity: .35; }
+.rv-param__note {
+  margin: 2px 0 var(--ak-space-3);
+  color: var(--ak-text-secondary);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+.rv-params__out {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 4px 8px;
+  margin: var(--ak-space-3) 0 0;
+  padding-top: var(--ak-space-3);
+  border-top: var(--ak-line-hairline) solid rgba(123, 97, 255, .22);
+  font-size: .75rem;
+}
+.rv-params__out dt { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); }
+.rv-params__out dd { margin: 0; color: var(--ak-text-primary); font-family: var(--ak-font-mono); }
+.rv-params__out dd#paramNow { color: #B9ABFF; font-weight: 700; }
+.rv-params__hint {
+  margin: var(--ak-space-3) 0 0;
+  color: var(--ak-text-secondary);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+@media (max-width: 1180px) {
+  .rv-lab { grid-template-columns: minmax(0, 1fr); }
+  .rv-params { position: static; }
+}
+
+/* ---------------------------------------------------------------------------
+   专业视图的上传段重排（2026-11-20）：不再复用通用的「左图右表」两列，
+   改成三段纵向控制台——接收（缩略图 + 台账并在）、内核（四卡横排）、运行（阶段表）。
+   ------------------------------------------------------------------------- */
+body[data-ui-mode="pro"] .rv-grid { grid-template-columns: minmax(0, 1fr); }
+body[data-ui-mode="pro"] .rv-panel--original {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--ak-space-4) var(--ak-space-5);
+  align-items: start;
+}
+body[data-ui-mode="pro"] .rv-panel--original > .rv-panel__head { grid-column: 1 / -1; }
+body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 200px; margin: 0; }
+body[data-ui-mode="pro"] .rv-panel--original .rv-intake { margin-top: 0; align-self: start; }
+body[data-ui-mode="pro"] .rv-panel--original #fileInput { display: none; }
+body[data-ui-mode="pro"] .rv-panel--domain { display: block; }
+body[data-ui-mode="pro"] .rv-kernels__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body[data-ui-mode="pro"] .rv-panel--domain .rv-actions { margin-top: var(--ak-space-4); padding-top: 0; }
+@media (max-width: 1180px) {
+  body[data-ui-mode="pro"] .rv-panel--original { grid-template-columns: minmax(0, 1fr); }
+  body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 180px; }
+  body[data-ui-mode="pro"] .rv-kernels__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 参数台：A/B 快照与顶部动作（2026-11-20） */
+.rv-params__acts { display: inline-flex; gap: 6px; }
+.rv-params__ab {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 3px 8px;
+  margin: var(--ak-space-3) 0 0;
+  padding-top: var(--ak-space-3);
+  border-top: var(--ak-line-hairline) dashed rgba(123, 97, 255, .3);
+  font-size: .6875rem;
+  font-family: var(--ak-font-mono);
+}
+.rv-params__ab dt { color: #9C8CFF; }
+.rv-params__ab dd { margin: 0; color: var(--ak-text-secondary); overflow-wrap: anywhere; }
+.rv-params__ab dd#paramDiff { color: var(--ak-text-primary); }
+/* 专业单列下，识别结果区不必再预留通用模式那份高度 */
+body[data-ui-mode="pro"] #domainBox { min-height: 3rem; }
+/* 专业单列下，识别结果区不必再预留通用模式那份高度 */
+body[data-ui-mode="pro"] #domainBox { min-height: 3rem; }
+
+/* 导出菜单（2026-11-20） */
+.rv-export { position: relative; display: inline-block; }
+.rv-export__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 248px;
+  background: #15181f;
+  border: var(--ak-line-hairline) solid rgba(123, 97, 255, .45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .45);
+}
+.rv-export__menu[hidden] { display: none; }
+.rv-export__menu button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ak-text-primary);
+  font-size: .8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+.rv-export__menu button + button { border-top: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 10%, transparent); }
+.rv-export__menu button:hover { background: rgba(123, 97, 255, .12); }
+.rv-export__menu span {
+  display: block;
+  margin-top: 2px;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+}
