@@ -460,21 +460,28 @@
     var wOn = (ch === "fused" || ch === "deep");
     return '<aside class="rv-params rv-pro" id="paramPanel">'
       + '<div class="rv-params__head"><span class="rv-eyebrow rv-sub">判读参数</span>'
-      + '<button type="button" class="rv-params__reset" id="paramReset">复位</button></div>'
+      + '<span class="rv-params__acts">'
+      + '<button type="button" class="rv-params__reset" id="paramLockA">锁定 A</button>'
+      + '<button type="button" class="rv-params__reset" id="paramReset">复位</button>'
+      + '</span></div>'
       + '<label class="rv-param"><span class="rv-param__k">深度权重</span>'
       + '<span class="rv-param__v" id="paramWv">' + w0.toFixed(2) + '</span>'
       + '<input type="range" id="paramW" min="0.5" max="1" step="0.05" value="' + w0 + '"'
       + (wOn ? "" : " disabled") + '></label>'
       + '<p class="rv-param__note">'
-      + (wOn ? "调整深度与传统在最终分里的占比"
-        : "本图判定走传统通道，权重不参与；可拖复核线")
+      + (wOn ? "深度分与传统分在最终分里的占比" : "本图判定走传统通道，权重不参与；复核线仍可拖")
       + '</p>'
       + '<label class="rv-param"><span class="rv-param__k">复核线</span>'
       + '<span class="rv-param__v" id="paramCv">45</span>'
       + '<input type="range" id="paramC" min="30" max="70" step="1" value="45"></label>'
+      + '<p class="rv-param__note">只决定档位怎么标，不改分数、不改区域</p>'
       + '<dl class="rv-params__out"><dt>当前</dt><dd id="paramNow">—</dd>'
       + '<dt>原始</dt><dd id="paramOrig">—</dd></dl>'
-      + '<p class="rv-params__hint">参数只作用于当前视图，归档结论与 PDF 报告不变。</p>'
+      + '<dl class="rv-params__ab"><dt>A</dt><dd id="paramA">未锁定</dd>'
+      + '<dt>B</dt><dd id="paramB">—</dd>'
+      + '<dt>差</dt><dd id="paramDiff">—</dd></dl>'
+      + '<p class="rv-params__hint">分数按后端同一公式重算，档位由复核线决定；'
+      + '区域、归档结论与 PDF 报告不变。</p>'
       + '</aside>';
   }
 
@@ -530,11 +537,31 @@
       if (rl) rl.textContent = "RISK · " + lv;
 
       panel.classList.toggle("is-changed", (s !== s0) || (lv !== lv0));
+
+      /* A/B：A 为上一次锁定的快照，B 为当前；差值是分数差 */
+      var bTxt = (s === null ? "—" : s) + " · " + lv;
+      document.getElementById("paramB").textContent = bTxt;
+      var ab = snapA;
+      if (ab) {
+        document.getElementById("paramA").textContent = ab.txt;
+        var dv = (s === null || ab.s === null) ? null : Math.round((s - ab.s) * 10) / 10;
+        document.getElementById("paramDiff").textContent =
+          (dv === null) ? "—" : (dv === 0 ? "0" : (dv > 0 ? "+" + dv : String(dv)));
+      }
     }
 
     ["paramW", "paramC"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.addEventListener("input", apply);
+    });
+    var snapA = null;
+    var lockA = document.getElementById("paramLockA");
+    if (lockA) lockA.addEventListener("click", function () {
+      var w = Number(document.getElementById("paramW").value);
+      var cut = Number(document.getElementById("paramC").value);
+      var s = scoreOf(w);
+      snapA = { s: s, txt: "w" + w.toFixed(2) + " · 线" + cut + " → " + (s === null ? "—" : s) + " · " + bandOf(s, cut) };
+      apply();
     });
     var reset = document.getElementById("paramReset");
     if (reset) reset.addEventListener("click", function () {
