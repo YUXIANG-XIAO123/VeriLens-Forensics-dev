@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  var LAST_KEY = "verilens:last-analysis:v3";  // v3：2026-11-20 解读与提示文案再改，旧缓存作废
+  var LAST_KEY = "verilens:last-analysis:v4";  // v4：2026-11-20 结果新增定位框坐标，旧缓存没有，作废
   /* 2026-10-12：原 LOG_KEY（sessionStorage 会话记录）已废弃 —— 待复核改走后端队列接口 */
   var KERNEL_INDEX = {};
 

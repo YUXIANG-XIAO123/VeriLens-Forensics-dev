@@ -496,13 +496,9 @@ img:not([src]), img[src=""] { display: none; }
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .04);
   transition: border-color .3s ease, box-shadow .3s ease;
 }
-/* 送检后锁定：不再置灰（模式要能一眼看出是通用还是专业），改虚线框 + 禁用提示 */
-.rv-mode.is-locked {
-  pointer-events: none;
-  outline: 1px dashed color-mix(in srgb, var(--ak-text-primary) 26%, transparent);
-  outline-offset: 4px;
-}
-.rv-mode.is-locked .rv-mode__btn { cursor: not-allowed; }
+/* 送检后锁定：不置灰、不加框，配色照常；只禁点击 + 悬停提示（2026-11-20） */
+.rv-mode.is-locked { cursor: not-allowed; }
+.rv-mode.is-locked .rv-mode__btn { pointer-events: none; }
 
 /* 02 面板里的读分口径（2026-11-20）：填住右列下半段的空白 */
 .rv-scale {
@@ -662,10 +658,12 @@ body[data-ui-mode="pro"] .rv-eyebrow { color: #9C8CFF; }
 .rv-tabbar--general { margin: var(--ak-space-4) 0 var(--ak-space-3); }
 /* 三块高度差大，切换时给一个最小高度，短块之间来回切不再改变页面高度（2026-11-20） */
 .rv-tabbar--general + .rv-main { min-height: 340px; }
-.rv-gate:not([hidden]) { animation: rv-gate-in .18s ease-out; }
+/* 三块互斥显示：不能吃到 `* + *` 的顶部外边距，否则切到第 2/3 块时整块会往下跳 24px */
+.rv-main > .rv-gate { margin-top: 0; }
+.rv-gate:not([hidden]) { animation: rv-gate-in .16s ease-out; }
 @keyframes rv-gate-in {
-  from { opacity: 0; transform: translateY(-2px); }
-  to   { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 .rv-gtab {
   padding: 7px var(--ak-space-5);
