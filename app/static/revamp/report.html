@@ -113,6 +113,11 @@
     current = data;
     fillImage(data);
     RV.renderResult($("resultBox"), data);
+    /* 2026-11-20：报告页不该让人再点按钮 —— 三块全部展开，隐藏折叠栏 */
+    var root = $("resultBox");
+    var bar = root.querySelector(".rv-tabbar--general");
+    if (bar) bar.style.display = "none";
+    root.querySelectorAll(".rv-gate").forEach(function (g) { g.hidden = false; });
     clearStage();
     $("pdfBtn").disabled = false;
   }
