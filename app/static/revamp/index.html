@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261120w">
+<link rel="stylesheet" href="revamp.css?v=20261120x">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -225,7 +225,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261120w"></script>
+<script src="revamp.js?v=20261120x"></script>
 <script>
 (function () {
   "use strict";
@@ -743,6 +743,9 @@
       if (el.dataset.bound) return;
       el.dataset.bound = "1";
       el.addEventListener("change", refreshBatchCount);
+      /* 行本身点了会打开分析，勾选必须拦住冒泡，否则一勾就跳走（2026-11-20） */
+      el.addEventListener("click", function (ev) { ev.stopPropagation(); });
+      el.addEventListener("mousedown", function (ev) { ev.stopPropagation(); });
     });
     refreshBatchCount();
   }

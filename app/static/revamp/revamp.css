@@ -1178,7 +1178,29 @@ body[data-ui-mode="pro"] #previewBox { display: none !important; }
   cursor: pointer;
 }
 .rv-batch__count { margin-right: auto; color: #B9ABFF; font-family: var(--ak-font-mono); font-size: .75rem; }
-.rv-batch__pick { width: 16px; height: 16px; accent-color: #7B61FF; cursor: pointer; }
+.rv-batch__pick {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid rgba(123, 97, 255, .65);
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+.rv-batch__pick:hover { border-color: #9C8CFF; background: rgba(123, 97, 255, .12); }
+.rv-batch__pick:checked { background: #7B61FF; border-color: #7B61FF; }
+.rv-batch__pick:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px; top: 1px;
+  width: 5px; height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
 
 /* ---------------------------------------------------------------------------
    判读参数台（2026-11-20，仅专业）：右侧常驻，拖滑块实时重算分数与档位。
