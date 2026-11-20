@@ -466,62 +466,83 @@ img:not([src]), img[src=""] { display: none; }
 .rv-mode {
   position: relative;
   display: inline-flex;
-  padding: 2px;
-  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
+  align-items: center;
+  box-sizing: border-box;
+  width: 186px;
+  height: 40px;
+  padding: 3px;
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 18%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ak-surface-inverse) 46%, transparent);
+  background: color-mix(in srgb, #05070f 76%, transparent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .04);
+  transition: border-color .3s ease, box-shadow .3s ease;
 }
 .rv-mode.is-locked { opacity: .45; pointer-events: none; }
-/* 滑块：通用为蓝，专业为紫青渐变；切换时横向滑动（2026-11-20） */
+/* 滑块：选中的一半。通用为蓝，专业为紫青渐变 + 常驻粒子 + 白色圆点（2026-11-20） */
 .rv-mode__thumb {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc(50% - 2px);
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
   border-radius: 999px;
-  background: linear-gradient(90deg, #4AABEA 0%, #5B8DEF 100%);
-  box-shadow: 0 0 12px color-mix(in srgb, #4AABEA 45%, transparent);
-  transition: transform .34s cubic-bezier(.34, 1.25, .64, 1), background .34s ease,
-              box-shadow .34s ease;
+  background: linear-gradient(115deg, #3E9BDF 0%, #6AA9F2 55%, #4AABEA 100%);
+  box-shadow: 0 0 12px rgba(74, 171, 234, .5), inset 0 1px 0 rgba(255, 255, 255, .4);
+  transition: transform .38s cubic-bezier(.34, 1.2, .64, 1), background .38s ease,
+              box-shadow .38s ease;
   pointer-events: none;
   overflow: hidden;
 }
-/* 粒子：选中态药丸里持续漂浮的亮点（2026-11-20，两层反向漂移） */
+/* 白色圆点：滑块的"手柄"，通用贴左、专业贴右，切换时横向移动 */
+.rv-mode__knob {
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #FFFFFF 0%, #F4F7FF 58%, #DCE3FA 100%);
+  box-shadow: 0 0 4px rgba(255, 255, 255, .95), 0 0 10px rgba(200, 214, 255, .7);
+  transition: left .38s cubic-bezier(.34, 1.2, .64, 1), box-shadow .34s ease;
+}
+body[data-ui-mode="pro"] .rv-mode__knob {
+  left: calc(100% - 14px);
+  box-shadow: 0 0 5px rgba(255, 255, 255, 1), 0 0 12px rgba(34, 211, 238, .8),
+              0 0 20px rgba(123, 97, 255, .55);
+}
+/* 细粒子：选中态药丸里持续横向漂移 */
 .rv-mode__thumb::before {
   content: "";
   position: absolute;
-  inset: -6px -16px;
+  inset: -4px -10px;
   background-image:
-    radial-gradient(circle, rgba(255,255,255,.95) 1.6px, transparent 2.4px),
-    radial-gradient(circle, rgba(255,255,255,.7) 1.1px, transparent 1.8px);
-  background-size: 38px 26px, 23px 18px;
-  background-position: 0 4px, 11px 14px;
-  animation: rv-drift 3.4s linear infinite;
-  opacity: .55;
+    radial-gradient(circle, rgba(255, 255, 255, .85) .9px, transparent 1.5px),
+    radial-gradient(circle, rgba(255, 255, 255, .5) .7px, transparent 1.2px);
+  background-size: 30px 22px, 19px 15px;
+  background-position: 0 3px, 9px 11px;
+  animation: rv-drift 3.2s linear infinite;
+  opacity: .42;
   pointer-events: none;
 }
 @keyframes rv-drift {
-  from { background-position: 0 4px, 11px 14px; }
-  to   { background-position: 38px 4px, -12px 14px; }
+  from { background-position: 0 3px, 9px 11px; }
+  to   { background-position: 30px 3px, -10px 11px; }
 }
+/* 高光：一道斜向白光缓慢扫过，取代原来的整条变色 */
 .rv-mode__thumb::after {
   content: "";
   position: absolute;
-  inset: -2px -8px;
-  background-image:
-    radial-gradient(circle at 10% 42%, rgba(255,255,255,.95) 1.4px, transparent 2px),
-    radial-gradient(circle at 28% 72%, rgba(255,255,255,.8) 1.1px, transparent 1.6px),
-    radial-gradient(circle at 46% 28%, rgba(255,255,255,.95) 1.5px, transparent 2.1px),
-    radial-gradient(circle at 63% 62%, rgba(255,255,255,.75) 1.1px, transparent 1.6px),
-    radial-gradient(circle at 80% 36%, rgba(255,255,255,.9) 1.3px, transparent 1.9px),
-    radial-gradient(circle at 94% 68%, rgba(255,255,255,.7) 1.1px, transparent 1.6px);
-  animation: rv-spark 2.2s ease-in-out infinite;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, .38) 47%,
+              rgba(255, 255, 255, .05) 56%, transparent 68%);
+  transform: translateX(-130%);
+  animation: rv-sheen 3.8s ease-in-out infinite;
   pointer-events: none;
 }
-@keyframes rv-spark {
-  0%, 100% { opacity: .45; transform: translate3d(0, 0, 0); }
-  50%      { opacity: 1;   transform: translate3d(6px, -2px, 0); }
+@keyframes rv-sheen {
+  0%        { transform: translateX(-130%); }
+  55%, 100% { transform: translateX(130%); }
 }
 
 /* 专业模式：同一根竖线换成流光渐变（粗细与通用模式一致） */
@@ -539,23 +560,26 @@ body[data-ui-mode="pro"] .rv-panel::before {
   .rv-mode__thumb::after,
   body[data-ui-mode="pro"] .rv-panel::before { animation: none; }
 }
+body[data-ui-mode="pro"] .rv-mode {
+  border-color: rgba(123, 97, 255, .55);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6), 0 0 0 1px rgba(34, 211, 238, .14),
+              0 0 18px rgba(123, 97, 255, .32);
+}
 body[data-ui-mode="pro"] .rv-mode__thumb {
   transform: translateX(100%);
-  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 50%, #7B61FF 100%);
-  background-size: 200% 100%;
-  box-shadow: 0 0 16px rgba(123,97,255,.75);
-  animation: rv-slide 5s linear infinite;
+  background: linear-gradient(115deg, #8B5CF6 0%, #6D4DFF 30%, #4E8CFF 60%, #22D3EE 100%);
+  box-shadow: 0 0 18px rgba(123, 97, 255, .8), 0 0 34px rgba(34, 211, 238, .22),
+              inset 0 1px 0 rgba(255, 255, 255, .4);
 }
-/* 紫青渐变缓慢流动，让专业态一直有动态，而不是切换一瞬 */
-@keyframes rv-slide {
-  from { background-position: 0% 0; }
-  to   { background-position: 200% 0; }
-}
+/* 专业态粒子更密、扫光更快，选中态一进来就有明显流向 */
+body[data-ui-mode="pro"] .rv-mode__thumb::before { opacity: .62; animation-duration: 2.4s; }
+body[data-ui-mode="pro"] .rv-mode__thumb::after { animation-duration: 3s; }
 .rv-mode__btn {
   position: relative;
   z-index: 1;
-  min-width: 62px;
-  padding: 4px 14px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -602,37 +626,6 @@ body[data-ui-mode="pro"] .rv-gtab[aria-selected="true"] {
   color: #07141d;
 }
 .rv-gate[hidden] { display: none; }
-body[data-ui-mode="general"] .rv-pro { display: none !important; }
-body[data-ui-mode="pro"] .rv-gen { display: none !important; }
-
-/* ---------------------------------------------------------------------------
-   显示模式（2026-11-19）：默认「通用」只给结论与建议；「专业」才显示技术字段。
-   .rv-pro = 仅专业模式可见；.rv-gen = 仅通用模式可见。
-   ------------------------------------------------------------------------- */
-.rv-mode {
-  display: inline-flex;
-  padding: 2px;
-  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ak-surface-inverse) 46%, transparent);
-}
-.rv-mode__btn {
-  padding: 4px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ak-text-secondary);
-  font-family: var(--ak-font-sans);
-  font-size: .75rem;
-  cursor: pointer;
-  transition: background .15s ease, color .15s ease;
-}
-.rv-mode__btn:hover { color: var(--ak-text-primary); }
-.rv-mode__btn[aria-pressed="true"] {
-  background: var(--ak-signal-info);
-  color: #07141d;
-  font-weight: 700;
-}
 body[data-ui-mode="general"] .rv-pro { display: none !important; }
 body[data-ui-mode="pro"] .rv-gen { display: none !important; }
 

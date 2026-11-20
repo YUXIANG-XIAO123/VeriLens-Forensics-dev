@@ -28,7 +28,7 @@
     </div>
     <span class="rv-topbar__spacer"></span>
     <div class="rv-mode" role="group" aria-label="显示模式">
-      <span class="rv-mode__thumb" aria-hidden="true"></span>
+      <span class="rv-mode__thumb" aria-hidden="true"><span class="rv-mode__knob"></span></span>
       <button type="button" class="rv-mode__btn" data-mode="general" aria-pressed="true">通用</button>
       <button type="button" class="rv-mode__btn" data-mode="pro" aria-pressed="false">专业</button>
     </div>
@@ -703,19 +703,7 @@
         btns[i].setAttribute("aria-pressed", btns[i].dataset.mode === m ? "true" : "false");
       }
       try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
-      // 2026-11-20：滑块配色直接写在行内，确保专业模式永久保持紫青渐变
-      var thumb = document.querySelector(".rv-mode__thumb");
-      if (thumb) {
-        thumb.style.setProperty("transform", m === "pro" ? "translateX(100%)" : "translateX(0)", "important");
-        thumb.style.setProperty("background",
-          m === "pro"
-            ? "linear-gradient(90deg, #7B61FF 0%, #22D3EE 50%, #7B61FF 100%)"
-            : "linear-gradient(90deg, #4AABEA 0%, #5B8DEF 100%)", "important");
-        thumb.style.setProperty("background-size", m === "pro" ? "200% 100%" : "100% 100%", "important");
-        thumb.style.setProperty("animation", m === "pro" ? "rv-slide 5s linear infinite" : "none", "important");
-        thumb.style.setProperty("box-shadow",
-          m === "pro" ? "0 0 16px rgba(123,97,255,.75)" : "0 0 12px rgba(74,171,234,.45)", "important");
-      }
+      // 2026-11-20：配色与位移全部由 body[data-ui-mode] 的 CSS 控制，不再写行内样式
       // 结果页的技术细节：专业模式自动展开，通用模式收起
       var tech = document.getElementById("techDetails");
       if (tech) tech.open = (m === "pro");
