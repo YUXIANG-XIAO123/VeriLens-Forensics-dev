@@ -204,17 +204,8 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
     }
 
 
-def _localization_boxes(mask_path, max_boxes: int = 3,
-                        grid: int = 32, cell_density: float = 0.12) -> list[dict]:
-    """从掩膜算「最可能被改动的区域」外接框（归一化 0-1），供结果页在原图上标注。
-
-    像素级掩膜零散且常连成细长的整幅轮廓，直接取连通域会框住大半张图。
-    做法：先把掩膜降采样成 32 列的密度网格，格内命中像素占比 ≥ cell_density
-    才算「这一格有问题」，再在网格上取连通域 → 框紧致、位置可读。
-
-    返回 [{x, y, w, h, area}]，按格数从大到小，最多 max_boxes 个；
-    读不到掩膜或无命中时返回空列表。
-    """
+def _boxes_from_mask(mask_path) -> list[dict]:
+    """掩膜 → 归一化外接框（主路）：32 列密度网格上取连通域。"""
     if not isinstance(mask_path, str) or not mask_path:
         return []
     try:
@@ -230,32 +221,83 @@ def _localization_boxes(mask_path, max_boxes: int = 3,
         fg = (m > 127).astype(np.float32)
         if not fg.any():
             return []
-        gw = max(8, int(grid))
+        gw = 32
         gh = max(1, int(round(gw * h / float(w))))
         dens = cv2.resize(fg, (gw, gh), interpolation=cv2.INTER_AREA)
-        hit = (dens >= cell_density).astype(np.uint8)
-        if not hit.any():
-            return []
-        n, _lab, stats, _cent = cv2.connectedComponentsWithStats(hit, connectivity=8)
-        found = []
-        for i in range(1, n):
-            cx, cy, cw, ch, cells = stats[i]
-            if cells < 2:            # 单格当作噪声
-                continue
-            found.append((int(cells), int(cx), int(cy), int(cw), int(ch)))
-        found.sort(key=lambda t: (-t[0], t[1]))
-        out = []
-        for cells, cx, cy, cw, ch in found[:max_boxes]:
-            out.append({
-                "x": round(cx / float(gw), 4),
-                "y": round(cy / float(gh), 4),
-                "w": round(cw / float(gw), 4),
-                "h": round(ch / float(gh), 4),
-                "area": round(cells / float(gw * gh), 4),
-            })
-        return out
+        return _components_to_boxes((dens >= 0.12).astype(np.uint8), gw, gh, min_cells=2)
     except Exception:
         return []
+
+
+def _boxes_from_heatmap(heat_path) -> list[dict]:
+    """热力图 → 归一化外接框（兜底）：掩膜为空时用，取强度最高的网格。
+
+    热图是连续值，没有天然阈值，这里取「单元格峰值的 45%」与「97 分位」中较大者；
+    产出只代表模型关注区域，不能当改动区域用 —— 前端图注按 basis 分开写。
+    """
+    if not isinstance(heat_path, str) or not heat_path:
+        return []
+    try:
+        import cv2
+        import numpy as np
+
+        from forensics.traditional.io_utils import read_image_gray
+
+        g = read_image_gray(heat_path)
+        if g is None:
+            return []
+        h, w = g.shape[:2]
+        gw = 32
+        gh = max(1, int(round(gw * h / float(w))))
+        dens = cv2.resize(g.astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA)
+        peak = float(dens.max())
+        if peak <= 1e-6:
+            return []
+        thr = max(float(np.percentile(dens, 97)), peak * 0.45)
+        return _components_to_boxes((dens >= thr).astype(np.uint8), gw, gh, min_cells=1)
+    except Exception:
+        return []
+
+
+def _components_to_boxes(hit, gw: int, gh: int, min_cells: int = 1,
+                         max_boxes: int = 3) -> list[dict]:
+    import cv2
+
+    if hit is None or not hit.any():
+        return []
+    n, _lab, stats, _cent = cv2.connectedComponentsWithStats(hit, connectivity=8)
+    found = []
+    for i in range(1, n):
+        cx, cy, cw, ch, cells = stats[i]
+        if cells < min_cells:
+            continue
+        found.append((int(cells), int(cx), int(cy), int(cw), int(ch)))
+    found.sort(key=lambda t: (-t[0], t[1]))
+    out = []
+    for cells, cx, cy, cw, ch in found[:max_boxes]:
+        out.append({
+            "x": round(cx / float(gw), 4),
+            "y": round(cy / float(gh), 4),
+            "w": round(cw / float(gw), 4),
+            "h": round(ch / float(gh), 4),
+            "area": round(cells / float(gw * gh), 4),
+        })
+    return out
+
+
+def _localization_boxes(mask_path, heat_path=None) -> tuple[list[dict], str]:
+    """定位框 + 取框依据：优先掩膜，掩膜为空时退回热图（2026-11-20）。
+
+    返回 (boxes, basis)，basis ∈ {"mask", "heatmap", ""}。
+    掩膜来自判定通道，可当「改动区域」；热图兜底只能当「模型关注区域」。
+    """
+    boxes = _boxes_from_mask(mask_path)
+    if boxes:
+        return boxes, "mask"
+    boxes = _boxes_from_heatmap(heat_path)
+    if boxes:
+        return boxes, "heatmap"
+    return [], ""
 
 
 def select_localization(final: dict, deep: dict, trad: dict) -> dict:
@@ -288,13 +330,16 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     else:
         src = "deep"
     base = (trad if src == "traditional" else deep) or {}
+    # 2026-11-20：给结果页原图标注用。掩膜为空时退回热图取框，boxes_from 标明来源，
+    #   前端据此换图注（掩膜=改动区域，热图=模型关注区域）。
+    boxes, boxes_from = _localization_boxes(base.get("mask_path"), base.get("heatmap_path"))
     return {
         "source": src,
         "mask_path": base.get("mask_path"),
         "heatmap_path": base.get("heatmap_path"),
         "overlay_path": base.get("overlay_path"),
-        # 2026-11-20：给结果页原图标注用；旧结果无该字段时前端自然跳过
-        "boxes": _localization_boxes(base.get("mask_path")),
+        "boxes": boxes,
+        "boxes_from": boxes_from,
         "basis": "定位取与 final 同源的通道",
     }
 

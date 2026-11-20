@@ -127,10 +127,21 @@
     }).catch(function () { return []; });
   }
 
+  /* 内核未登记在 /api/kernels 时的兜底显示名（避免界面出现 traditional / ui_unet 这类代码） */
+  var PROVIDER_CN = {
+    traditional: "传统线索",
+    open_vmunet: "VM-UNet",
+    ui_unet: "UI 截图内核",
+    doc_unet: "文档内核",
+    dfst: "DFST",
+    daily_image: "日常图片能力包"
+  };
+
   function kernelLabel(provider) {
     if (!provider) return "未执行";
     var k = KERNEL_INDEX[provider];
-    return k ? (k.note ? k.label + "（" + k.note + "）" : k.label) : provider;
+    if (k) return k.note ? (k.label + "（" + k.note + "）") : k.label;
+    return PROVIDER_CN[provider] || provider;
   }
 
   /* 适用域声明：一律取内核自述 scope_note；未登记时如实兜底（不硬编码映射表） */
@@ -164,16 +175,23 @@
       ? ' width="' + esc(img.width) + '" height="' + esc(img.height) + '"'
       : '';
     if (orig && boxes.length) {
+      /* 掩膜取框 = 改动区域；热图兜底取框 = 模型关注区域，用虚线区分，别混为一谈 */
+      var byHeat = (loc.boxes_from === "heatmap");
       var rects = boxes.map(function (b) {
         return '<rect x="' + (Number(b.x) || 0) + '" y="' + (Number(b.y) || 0)
           + '" width="' + (Number(b.w) || 0) + '" height="' + (Number(b.h) || 0)
           + '" vector-effect="non-scaling-stroke"></rect>';
       }).join("");
       out += '<figure class="rv-fig--wide"><div class="rv-frame rv-frame--marked">'
-        + '<img src="' + esc(orig) + '"' + dim + ' alt="原图（红框标出可能改动的区域）">'
-        + '<svg class="rv-marks" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">'
+        + '<img src="' + esc(orig) + '"' + dim + ' alt="原图（标出可能改动的区域）">'
+        + '<svg class="rv-marks' + (byHeat ? " rv-marks--ref" : "") + '" viewBox="0 0 1 1"'
+        + ' preserveAspectRatio="none" aria-hidden="true">'
         + rects + '</svg></div>'
-        + '<figcaption>原图 · 红框为系统认为最可能被改动的区域（按可能性排序）</figcaption></figure>';
+        + '<figcaption>原图 · '
+        + (byHeat
+          ? "红框为热图强度最高的区域（参考，不作为改动区域认定）"
+          : "红框为系统认为最可能被改动的区域（按可能性排序）")
+        + '</figcaption></figure>';
     }
     if (mask) {
       out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '"' + dim + ' alt="掩膜定位图"></div>'
@@ -498,12 +516,24 @@
       + renderReading(f.reading)
       + '</section>';
 
-    html += '</div>';
-
-
-
     if (isPro) {
-      /* 专业模式：三块常显 + 通道明细（2026-11-20） */
+      /* 专业视图的遥测条：一眼看出「这次是谁判的、怎么判的」（2026-11-20） */
+      var msTotal = (Number(deep.elapsed_ms) || 0) + (Number(trad.elapsed_ms) || 0);
+      var proItems = [
+        ["内核", usedLabel],
+        ["权重", weights ? ("深 " + weights.deep + " / 传 " + weights.traditional) : "—"],
+        ["深度分", (deep.score === null || deep.score === undefined) ? "—" : deep.score],
+        ["传统分", (trad.score === null || trad.score === undefined) ? "—" : trad.score],
+        ["通道", CHANNEL_TEXT[f.final_channel] || "—"],
+        ["定位", locSrc],
+        ["耗时", msTotal ? (msTotal / 1000).toFixed(2) + " s" : "—"],
+        ["SHA", img.sha256 ? String(img.sha256).slice(0, 8) : "—"]
+      ];
+      html += '<div class="rv-probar">' + proItems.map(function (kv) {
+        return '<span class="rv-probar__item"><span class="rv-probar__k">' + esc(kv[0])
+          + '</span><span class="rv-probar__v">' + esc(kv[1]) + '</span></span>';
+      }).join("") + '</div>';
+      /* 专业模式：三块常显 + 通道明细 */
       html += '<div class="rv-main">' + bConclusion + bEvidence + bReading
         + renderChannels(deep, trad, f, interp) + '</div>';
     } else {

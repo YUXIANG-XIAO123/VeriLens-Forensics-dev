@@ -569,12 +569,42 @@ body[data-ui-mode="general"] .rv-concl__main .ak-notice-stack { width: min(52rem
 .rv-ch-col { min-width: 0; }
 .rv-boxes td, .rv-boxes th { font-size: .8125rem; }
 .rv-band { margin-top: var(--ak-space-4); font-size: .75rem; opacity: .7; }
-.rv-method { margin-top: var(--ak-space-5); padding-top: var(--ak-space-4); border-top: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
-/* 手法归因里的限制卡片压紧：默认 ak-notice 是给主结论用的，尺寸偏大 */
+.rv-method { margin-top: var(--ak-space-5); padding-top: var(--ak-space-4); border-top: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }/* 手法归因里的限制卡片压紧：默认 ak-notice 是给主结论用的，尺寸偏大 */
 .rv-method .ak-notice-stack { gap: var(--ak-space-2); }
 .rv-method .ak-notice { padding: var(--ak-space-2) var(--ak-space-3); }
 .rv-method .ak-notice__message { font-size: .8125rem; line-height: 1.65; }
 .rv-method .rv-headline { font-size: 1.125rem; }
+
+/* 专业视图遥测条（2026-11-20）：内核 / 权重 / 两通道分 / 通道 / 定位 / 耗时 / SHA */
+.rv-probar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ak-space-2) var(--ak-space-5);
+  margin-top: var(--ak-space-4);
+  padding: calc(var(--ak-space-3) + 2px) var(--ak-space-4) var(--ak-space-3);
+  background: color-mix(in srgb, #7B61FF 9%, transparent);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, #7B61FF 28%, transparent);
+}
+.rv-probar::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #7B61FF 0%, #22D3EE 100%);
+}
+.rv-probar__item { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rv-probar__k {
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono); font-size: .6875rem; letter-spacing: .06em;
+}
+.rv-probar__v {
+  color: var(--ak-text-primary);
+  font-family: var(--ak-font-mono); font-size: .8125rem; font-weight: 700;
+}
+/* 热图兜底取框：虚线，表示「关注区域」而非「改动区域」 */
+.rv-marks--ref rect { stroke-dasharray: 6 4; fill: rgba(123, 97, 255, .1); stroke: #9C8CFF; }
 
 .rv-mode {
   position: relative;
