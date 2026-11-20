@@ -1,4 +1,8 @@
-# VeriLens <img src="app/static/revamp/assets/mark_d1.svg" width="32" height="32" alt="VeriLens mark" align="middle">
+<p align="center">
+  <img src="app/static/revamp/assets/mark_d1_on_dark.svg" width="88" height="88" alt="VeriLens mark">
+</p>
+
+<h1 align="center">VeriLens</h1>
 
 [![CI](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml)
 
