@@ -296,7 +296,7 @@
     var score = (typeof f.score === "number") ? f.score : null;
     var level = f.risk_level || "未知";
     // Issue #204：mode 是判定路径，final_channel 是最终分实际取自哪条通道；缺失时显式「—」
-    var CHANNEL_TEXT = { deep: "深度通道", fused: "双通道加权", traditional: "传统线索" };
+    var CHANNEL_TEXT = { deep: "模型检测", fused: "综合判断", traditional: "规则检测" };
 
     /* Issue #209：四类状态（域不匹配 / 实验性 / 降级 / 失败）的 label + message
        一律取后端 notices，前端不再硬编码文案。旧缓存没有 notices 时，仍只取
@@ -335,12 +335,16 @@
       + '<p class="rv-verdict-card__meta">风险档：' + esc(level)
       + (usedLabel && usedLabel !== "—" ? " · 检测方法：" + esc(usedLabel) : "")
       + '</p>'
-      + '<p class="rv-verdict-card__meta rv-pro">深度 '
+      + '<p class="rv-verdict-card__meta">模型 '
       + esc(deep.score === null || deep.score === undefined ? "—" : deep.score)
-      + ' · 传统 '
+      + ' · 规则 '
       + esc(trad.score === null || trad.score === undefined ? "—" : trad.score)
       + ' · 结果取自：' + esc(CHANNEL_TEXT[f.final_channel] || "—")
       + '</p>'
+      + (mn && mn.headline
+        ? '<p class="rv-verdict-card__meta rv-pro">手法：' + esc(mn.headline)
+          + ' · 来源：' + esc(f.source || "—") + '</p>'
+        : '')
       + '</div></div>'
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
       + (img.sha256
