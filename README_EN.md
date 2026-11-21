@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/static/revamp/assets/mark_d1_on_dark.svg" width="104" height="104" alt="VeriLens mark">
+  <img src="docs/assets/readme/logo.png" width="104" height="104" alt="VeriLens mark">
 </p>
 
 <h1 align="center">VeriLens</h1>

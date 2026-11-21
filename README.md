@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/static/revamp/assets/mark_d1_on_dark.svg" width="104" height="104" alt="VeriLens 图形标">
+  <img src="docs/assets/readme/logo.png" width="104" height="104" alt="VeriLens 图形标">
 </p>
 
 <h1 align="center">VeriLens · 明鉴</h1>
