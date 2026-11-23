@@ -26,9 +26,13 @@ from .status_text import copy_for
 DEEP_PROVIDER = "open_vmunet"     # 最终兜底：深度通道优先级见 kernel_provider 的 select_deep_provider()
 TRAD_PROVIDER = "traditional"
 PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（深度 + 传统，融合为单一结论）
+# 能力包类内核：内部已给出 fusion 结论，编排层不再拼双通道、不再二次融合。
+# ai_generated（2026-11-17）= 整图 AI 生成判定，不定位。
+PROFILE_PROVIDERS = (PROFILE_PROVIDER, "ai_generated")
 DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（默认 60s）
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
-VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
+VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional",
+                 "daily_image", "ai_generated")
 
 
 def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
@@ -108,16 +112,16 @@ def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
         executor.shutdown(wait=False)
 
 
-def run_profile(image_path: str) -> dict:
-    """「日常图片检测」能力包：VM 深度 + 传统，由能力包内核融合为单一结论。
+def run_profile(image_path: str, provider_name: str = PROFILE_PROVIDER) -> dict:
+    """能力包内核：内部已完成双通道 / 单通道与融合，这里只做取用与补齐。
 
-    与 `kernel="auto"` 的区别：auto 是「编排层拼两条通道」，本能力包是
-    **一个注册内核**（`daily_image`）在内部完成双通道与融合，便于把
-    「深度 + 传统」作为一个整体被选择、被复用、被单独评测。
+    与 `kernel="auto"` 的区别：auto 是「编排层拼两条通道」，能力包是
+    **一个注册内核**（`daily_image` / `ai_generated`）在内部完成判定，便于把
+    「深度 + 传统」或「整图 AI 生成」作为一个整体被选择、被复用、被单独评测。
     """
-    provider = get_provider(PROFILE_PROVIDER)
+    provider = get_provider(provider_name)
     if provider is None:
-        return {"error": f"能力包未注册（{PROFILE_PROVIDER}）——请确认 forensics.kernels 已导入"}
+        return {"error": f"能力包未注册（{provider_name}）——请确认 forensics.kernels 已导入"}
     r = provider.analyze(image_path)
     meta = r.get("meta") or {}
     final = meta.get("fusion") or {}
@@ -138,15 +142,18 @@ def run_profile(image_path: str) -> dict:
         "final": final,
         "traditional": trad,
         "deep": deep,
-        "kernel": PROFILE_PROVIDER,
+        "kernel": provider_name,
         # 2026-09-19 Owner：与 run_analysis 对齐 —— 能力包也要给出「实际执行的内核」
-        "kernel_used": PROFILE_PROVIDER,
+        "kernel_used": provider_name,
         "profile": (meta.get("profile") or {}).get("name"),
     }
 
 
 # ---------------------------------------------------------------- 解释状态
 DOMAIN_TO_KERNEL = {"ui": "ui_unet", "doc": "doc_unet", "photo": "daily_image", "splice": "traditional"}
+# 同域多内核的等价映射：photo 域的 AI 生成鉴别也算匹配，
+#   不因选了同域的另一个模型就误报「域不匹配」。
+_DOMAIN_KERNEL_ALIAS = {"ai_generated": "daily_image"}
 
 
 def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
@@ -174,12 +181,13 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
 
     # 域适用性
     expected = DOMAIN_TO_KERNEL.get(guess_domain) if guess_domain else None
+    match_kernel = _DOMAIN_KERNEL_ALIAS.get(kernel_used, kernel_used)
     if guess_conf is None or expected is None:
         domain_match = "uncertain"
     elif float(guess_conf) >= 0.85:
-        domain_match = "matched" if kernel_used == expected else "mismatched"
+        domain_match = "matched" if match_kernel == expected else "mismatched"
     elif float(guess_conf) >= 0.60:
-        domain_match = "matched" if kernel_used == expected else "uncertain"
+        domain_match = "matched" if match_kernel == expected else "uncertain"
     else:
         domain_match = "uncertain"
 
@@ -371,8 +379,8 @@ def run_analysis(image_path: str, kernel: str = "auto",
     if not ok:
         return {"error": msg}
 
-    if kernel == PROFILE_PROVIDER:
-        return run_profile(image_path)
+    if kernel in PROFILE_PROVIDERS:
+        return run_profile(image_path, kernel)
 
     trad = run_traditional(image_path)
     # traditional 模式：显式「不尝试深度通道」→ 传空 dict，融合层按 §13.2 置 source="fallback"

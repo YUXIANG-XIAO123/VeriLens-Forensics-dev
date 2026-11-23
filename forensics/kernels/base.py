@@ -19,7 +19,9 @@ _PRIORITY = ("open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 #   _PRIORITY 决定「无参 get_provider() 取谁」，_LIST_ORDER 决定「界面上列谁、按什么序」。
 # 清单里包含不作为用户入口的内部内核（selectable=False），
 #   用途是让前端能把「深度通道实际用的是谁」显示成中文标签，而不是裸 provider 名。
-_LIST_ORDER = ("dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
+# ai_generated（整图 AI 生成鉴别）排在可选项首位：与其它内核并列展示，不参与默认选择。
+_LIST_ORDER = ("ai_generated", "dfst", "open_vmunet", "doc_unet", "ui_unet",
+               "traditional", "daily_image")
 
 
 class KernelAdapter(ABC):

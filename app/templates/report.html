@@ -361,6 +361,8 @@
                     <div class="row"><span class="k">判定通道</span><span class="v" id="mode">—</span></div>
                     <div class="row"><span class="k">最终分取自</span><span class="v" id="finalChannel">—</span></div>
                     <div class="row"><span class="k">结果来源</span><span class="v" id="source">—</span></div>
+                    <!-- 2026-11-17：AI 生成图鉴别为图像级判定，概率单列一行，有才显示 -->
+                    <div class="row hidden" id="aiGenRow"><span class="k">AI 生成概率</span><span class="v" id="aiGenProb">—</span></div>
                     <div class="row"><span class="k">最可疑类型</span><span class="v" id="typeText">—</span></div>
                 </div>
 
@@ -587,6 +589,14 @@
         document.getElementById("mode").textContent = MODE_TEXT[f.mode] || f.mode || "—";
         document.getElementById("finalChannel").textContent = CHANNEL_TEXT[f.final_channel] || "—";
         document.getElementById("source").textContent = SRC_TEXT[f.source] || f.source || "—";
+        // 2026-11-17：AI 生成概率（图像级判定），有才显示
+        const aiGen = f.ai_gen || {};
+        if (aiGen.probability != null) {
+            document.getElementById("aiGenProb").textContent =
+                (Number(aiGen.probability) * 100).toFixed(1) + "%（"
+                + (aiGen.model || "") + "，整图判定）";
+            document.getElementById("aiGenRow").classList.remove("hidden");
+        }
         const t = f.type || {};
         const TYPE_CN_ROW = { copy_move: "同图复制", splice: "拼接", inpaint: "修补填充",
                               insertion: "插入", replacement: "替换", recompress: "重压缩" };

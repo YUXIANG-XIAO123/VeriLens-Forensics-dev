@@ -295,6 +295,17 @@ def build_report_payload(analysis: dict, image: dict | None = None,
             maturity = "已验证" if interpretation["kernel_maturity"] == "stable" else "实验性"
             verdict_fields.append(["内核成熟度", maturity])
 
+    _ai = final.get("ai_gen") if isinstance(final.get("ai_gen"), dict) else {}
+    if _ai.get("probability") is not None:
+        # 2026-11-17：AI 生成图鉴别为图像级判定，概率单列一行，避免与「区域篡改」混淆
+        ai_text = (f"{float(_ai['probability']) * 100:.1f}%"
+                   f"（{_ai.get('model', '')}，整图判定）")
+        if _ai.get("decision") == "camera_exif":
+            ai_text += "；检测到相机 EXIF，AI 判定不成立"
+        elif _ai.get("decision") == "inconsistent":
+            ai_text += "；原生切片结果矛盾，AI 判定不可信"
+        verdict_fields.append(["AI 生成概率", ai_text])
+
     _TYPE_CN = {
         "copy_move": "同图复制", "splice": "拼接", "inpaint": "修补填充",
         "insertion": "插入", "replacement": "替换", "recompress": "重压缩",
