@@ -13,7 +13,7 @@
   口径：分数/档位/结论/报告编号/SHA256 一律取后端返回值。
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css">
+<link rel="stylesheet" href="revamp.css?v=20261120l">
 </head>
 <body>
 <div class="rv-wrap">
@@ -67,7 +67,7 @@
     </div>
   </section>
 
-  <div id="stageBox" style="margin-bottom: var(--ak-space-5);">
+  <div id="stageBox" class="rv-report-stage" style="margin-bottom: var(--ak-space-5);">
     <section class="rv-panel"><div class="rv-busy">正在获取分析结果…</div></section>
   </div>
 
@@ -76,15 +76,19 @@
   <p class="rv-footer">本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js"></script>
+<script src="revamp.js?v=20261120l"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var current = null;
 
-  function showStage(html) { $("stageBox").innerHTML = html; }
-  function clearStage() { $("stageBox").innerHTML = ""; }
+  function showStage(html, loading) {
+    var box = $("stageBox");
+    box.innerHTML = html;
+    box.classList.toggle("is-loading", !!loading);
+  }
+  function clearStage() { $("stageBox").innerHTML = ""; $("stageBox").classList.remove("is-loading"); }
 
   function fillImage(data) {
     var img = (data && data.image) || {};
@@ -92,6 +96,11 @@
     $("imagePanel").hidden = false;
     var u = RV.origUrl(img);
     if (u) $("origImg").src = u;
+    // 2026-11-20：宽高随分析结果下发，先占位，图解码后不再把版面往下顶
+    if (img.width && img.height) {
+      $("origImg").setAttribute("width", img.width);
+      $("origImg").setAttribute("height", img.height);
+    }
     $("iName").textContent = img.original_name || img.filename || "—";
     $("iCase").textContent = img.case_id || "—";
     $("iSha").textContent = img.sha256 || "—";
@@ -104,6 +113,11 @@
     current = data;
     fillImage(data);
     RV.renderResult($("resultBox"), data);
+    /* 2026-11-20：报告页不该让人再点按钮 —— 三块全部展开，隐藏折叠栏 */
+    var root = $("resultBox");
+    var bar = root.querySelector(".rv-tabbar--general");
+    if (bar) bar.style.display = "none";
+    root.querySelectorAll(".rv-gate").forEach(function (g) { g.hidden = false; });
     clearStage();
     $("pdfBtn").disabled = false;
   }
@@ -112,7 +126,7 @@
   $("pdfBtn").addEventListener("click", function () {
     if (!current) return;
     $("pdfBtn").disabled = true;
-    showStage('<section class="rv-panel"><div class="rv-busy">正在生成 PDF 报告…</div></section>');
+    showStage('<section class="rv-panel"><div class="rv-busy">正在生成 PDF 报告…</div></section>', true);
     // 提交结构与 /api/analyze 的 data 一致（后端 _normalize 兼容该形态）
     RV.postJSON("/api/report/generate", current).then(function (d) {
       clearStage();
@@ -142,16 +156,20 @@
   var qs = new URLSearchParams(location.search);
   var caseId = qs.get("case_id");
   var filename = qs.get("filename");
+  // 2026-11-20：从工作台点「查看报告页」过来时保证从顶部开始看，不继承上一页滚动位置
+  window.scrollTo(0, 0);
   var cached = RV.readAnalysis();
   var sameFile = cached && cached.image && (
     (!caseId || cached.image.case_id === caseId) &&
     (!filename || cached.image.filename === filename)
   );
 
-  if (cached && (sameFile || (!caseId && !filename))) {
+  // 2026-11-19：无参数一律不展示缓存——避免新用户/新刷新看到上一次的送检结果。
+  // 报告只能通过「本次分析」或显式深链（case_id + filename）打开。
+  if (caseId && filename && cached && sameFile) {
     present(cached);
   } else if (caseId && filename) {
-    showStage('<section class="rv-panel"><div class="rv-busy">会话内未命中，正在复算该文件…</div></section>');
+    showStage('<section class="rv-panel"><div class="rv-busy">会话内未命中，正在复算该文件…</div></section>', true);
     RV.analyzeArchived(caseId, filename, "auto").then(function (res) {
       if (!res || !res.success) {
         showStage('<section class="rv-panel"><div class="rv-empty">分析失败：'
@@ -165,8 +183,8 @@
         + RV.esc(e && e.message) + '</div></section>');
     });
   } else {
-    showStage('<section class="rv-panel"><div class="rv-empty">暂无可用分析结果：'
-      + '请先在工作台完成一次分析，或用 <code>?case_id=&amp;filename=</code> 指定案例内文件。</div></section>');
+    showStage('<section class="rv-panel"><div class="rv-empty">还没有可查看的报告。'
+      + '请先在鉴定工作台送检一张图片，分析完成后从右上角「查看报告页」进入。</div></section>');
   }
 })();
 </script>

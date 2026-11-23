@@ -116,6 +116,8 @@ def add_item(entry: dict, upload_dir=None) -> dict:
         "risk_level": risk_level,
         "conclusion": str(entry.get("conclusion") or ""),
         "sha256": entry.get("sha256") or None,
+        "kernel_used": str(entry.get("kernel_used") or ""),  # 点击条目复算时沿用（2026-11-19）
+        "kernel_used": str(entry.get("kernel_used") or ""),  # 点击条目复算时沿用（2026-11-19）
         "added_at": (existing or {}).get("added_at") or now,
         "updated_at": now,
     }

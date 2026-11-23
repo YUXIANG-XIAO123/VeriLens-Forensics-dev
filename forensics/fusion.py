@@ -79,16 +79,28 @@ CONFLICT_DEEP_MAX = 15.0   # 深度分低于此值 = 「深度未见异常」
 CONFLICT_TRAD_MIN = 40.0   # 传统分高于此值 = 「传统线索强烈」
 
 # 风险分档（契约 §6）：(上限含端点, 档位名, 档位短语, 中文一句话结论)
+# 结论句用「不太可能 / 比较可能 / 很可能」三档陈述，不用防御性措辞（2026-11-19 Owner）。
+# 任何检测都到不了百分之百，措辞按可能性给，不写成「已认定」也不加一堆免责。
+# 结论句按分数档位直述，不用「可能 / 疑似」堆叠（2026-11-19 Owner）。
+# advice 是给使用者的下一步建议，与结论分开渲染。
 _BANDS: tuple[tuple[float, str, str, str], ...] = (
-    (12.0, "低", "低风险", "未发现明显篡改痕迹。"),
-    (25.0, "轻度", "轻度风险", "存在轻微可疑迹象，建议结合原图复核。"),
-    (45.0, "中", "中风险", "检测到局部可疑区域，建议复核。"),
-    (70.0, "高", "高风险", "检测到较明显局部可疑区域，建议复核。"),
-    (float("inf"), "严重", "严重风险", "检测到大面积高置信可疑区域，强烈建议人工复核。"),
+    (12.0, "低", "低风险", "未发现篡改痕迹。"),
+    (25.0, "轻度", "轻度风险", "存在轻微改动迹象。"),
+    (45.0, "中", "中风险", "存在局部改动。"),
+    (70.0, "高", "高风险", "存在明显改动。"),
+    (float("inf"), "严重", "严重风险", "存在大范围改动。"),
 )
 
+_ADVICE: dict[str, str] = {
+    "低": "这张图可直接使用。",
+    "轻度": "建议对照原图确认。",
+    "中": "建议人工复核。",
+    "高": "建议不作为直接凭证。",
+    "严重": "不宜作为凭证，建议人工复核。",
+}
+
 # 证据冲突结论（契约 §6 原文措辞，不自创）
-CONFLICT_CONCLUSION = "深度未见异常但传统线索强烈，需人工复核。"
+CONFLICT_CONCLUSION = "需要人工复核。"
 FAILED_CONCLUSION = "分析失败：深度与传统通道均不可用，无可用结论。"
 
 # type 枚举（契约 §2 / §11.2）
@@ -109,7 +121,8 @@ def risk_band(score: float) -> dict:
     s = float(score)
     for upper, level, text, conclusion in _BANDS:
         if s <= upper:
-            return {"risk_level": level, "risk_text": text, "conclusion": conclusion}
+            return {"risk_level": level, "risk_text": text, "conclusion": conclusion,
+                    "advice": _ADVICE[level]}
     raise AssertionError("unreachable: 末档上界为 +inf")  # pragma: no cover
 
 
@@ -292,8 +305,8 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         band = {"risk_level": "未知", "risk_text": "未知", "conclusion": FAILED_CONCLUSION}
     else:
         band = risk_band(final)
-        if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT:
-            band = dict(band, conclusion=CONFLICT_CONCLUSION)
+        # 2026-11-19 Owner：结论句只由分数档位决定；通道冲突不再替换成技术描述句，
+        # 冲突事实仍通过 evidence_conflict 与详情里的提示体现。
 
     return {
         "score": final,
@@ -311,6 +324,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         # ★ 不能由 evidence_conflict 反推来源：门控下非白名单内核冲突时，final 仍按深度出。
         "final_channel": final_channel,
         "conclusion": band["conclusion"],
+        "advice": band.get("advice") or "",  # 档位对应的下一步建议（2026-11-19）
         "type": _type_segment(k, t, notes),
         "detail": {
             "kernel": {

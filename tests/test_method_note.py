@@ -149,11 +149,11 @@ def test_spatial_zone_reflects_mask_location(tmp_path):
 
 
 def test_no_confidence_or_accuracy_claim():
+    """不宣称置信度/准确率（2026-11-19 起不再追加防御性免责句，caveat 允许为空）。"""
     out = describe_method(_deep(), _trad(), _final())
     assert "置信度" not in out["note"]
     assert "准确率" not in out["note"]
-    assert out["caveat"]
-    assert "不代表" in out["caveat"]
+    assert out["caveat"] == ""
 
 
 def test_clue_breakdown_reports_dominant_clue():
@@ -226,7 +226,7 @@ def test_non_grid_kernel_with_high_score_is_not_called_silent():
     # 不得编造该内核没有的块数/连片口径
     assert "网格块" not in joined
     assert "连片" not in joined
-    assert "疑似存在局部改动" in out["headline"]
+    assert "存在与局部改动一致的痕迹" in out["headline"]
 
 
 def test_mid_band_without_specific_evidence_does_not_claim_low():

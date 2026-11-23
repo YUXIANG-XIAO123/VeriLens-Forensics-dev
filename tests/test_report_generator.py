@@ -130,12 +130,12 @@ def test_payload_includes_interpretation_warning(tmp_path):
     }
     payload = rg.build_report_payload(analysis)
     fields = dict(payload["verdict_fields"])
-    assert fields["结果解释状态"].startswith("域不匹配")
+    assert fields["结果解释状态"].startswith("检测方法不适用")
     assert "ui（置信度 97.7%）" == fields["域识别"]
     assert fields["内核成熟度"] == "实验性"
     # Issue #209：状态说明改由 notices 统一承载；notes 只保留操作与口径说明。
     notices = " ".join(n["message"] for n in payload["notices"])
-    assert "不可直接作为篡改结论" in notices
+    assert "不能当作篡改结论" in notices
     notes = " ".join(payload["notes"])
     assert "手动选择" in notes
 

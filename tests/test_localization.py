@@ -61,3 +61,57 @@ def test_report_falls_back_when_loc_absent():
     imgs = _evidence_images(_deep(), _trad(), None)
     assert imgs[0]["path"] == "h_deep.png"
     assert imgs[1]["path"] == "m_deep.png"
+
+
+# ---------------------------------------------------------------------------
+# 2026-11-20：结果页原图标注用的外接框（_localization_boxes）
+# ---------------------------------------------------------------------------
+def test_boxes_from_mask(tmp_path):
+    import numpy as np
+
+    from app.services.analysis import _localization_boxes
+    from forensics.traditional.io_utils import imwrite_safe
+
+    m = np.zeros((200, 400), np.uint8)
+    m[40:100, 80:200] = 255          # 左上偏中的一块
+    p = tmp_path / "mask.png"
+    assert imwrite_safe(str(p), m)
+
+    boxes, basis = _localization_boxes(str(p))
+    assert basis == "mask"
+    assert len(boxes) == 1
+    b = boxes[0]
+    assert 0.15 <= b["x"] <= 0.25 and 0.15 <= b["y"] <= 0.25
+    assert 0.25 <= b["w"] <= 0.35 and 0.25 <= b["h"] <= 0.35
+
+
+def test_boxes_empty_when_mask_missing_or_blank(tmp_path):
+    import numpy as np
+
+    from app.services.analysis import _localization_boxes
+    from forensics.traditional.io_utils import imwrite_safe
+
+    assert _localization_boxes(None) == ([], "")
+
+    p = tmp_path / "blank.png"
+    assert imwrite_safe(str(p), np.zeros((80, 80), np.uint8))
+    assert _localization_boxes(str(p)) == ([], "")
+
+
+def test_boxes_fall_back_to_heatmap(tmp_path):
+    """掩膜全黑时退回热图取框，basis 标 heatmap（只作关注区域，不当改动区域）。"""
+    import numpy as np
+
+    from app.services.analysis import _localization_boxes
+    from forensics.traditional.io_utils import imwrite_safe
+
+    mask = tmp_path / "mask.png"
+    assert imwrite_safe(str(mask), np.zeros((200, 400), np.uint8))
+    heat = np.zeros((200, 400), np.uint8)
+    heat[20:70, 30:120] = 220
+    hp = tmp_path / "heat.png"
+    assert imwrite_safe(str(hp), heat)
+
+    boxes, basis = _localization_boxes(str(mask), str(hp))
+    assert basis == "heatmap"
+    assert boxes and 0.0 < boxes[0]["x"] < 0.2 and 0.05 < boxes[0]["y"] < 0.2

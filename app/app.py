@@ -85,6 +85,15 @@ def create_app() -> Flask:
             return send_from_directory(_REVAMP_DIR, "index.html")
         return render_template("index.html")
 
+    @app.after_request
+    def _no_store_html(resp):
+        """2026-11-20：页面 HTML 一律不缓存 —— 改完样式后浏览器仍显示旧页面的坑太多次了。
+        静态资源（css/js）靠 ?v= 版本号控制，这里只管 text/html。"""
+        if resp.mimetype == "text/html":
+            resp.headers["Cache-Control"] = "no-store, must-revalidate"
+            resp.headers["Pragma"] = "no-cache"
+        return resp
+
     @app.route("/main")
     def main_index():
         """强制主线首页（revamp 页面「返回主线」用；不受开关影响）。"""
