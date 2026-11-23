@@ -268,14 +268,13 @@ def test_kernels_endpoint_lists_all():
     """内核清单应覆盖全部已注册内核。
 
     演进：#66 加 doc_unet / #66 路径3 加 ui_unet / #69 加 daily_image → 6 个；
-    2026-11-16 移除 teacher 占位 → 5 个；同日加入 dfst（实验室深度内核，内部）→ 6 个；
-    2026-11-17 加 daily_photo_dfst / ai_generated / default_pipeline → 9 个。
+    2026-11-16 移除 teacher 占位 → 5 个；同日加入 dfst（实验室深度内核，内部）→ 6 个。
     """
     body = _client().get("/api/kernels").get_json()
     assert body["success"] is True
     names = {k["provider"] for k in body["data"]["kernels"]}
-    assert names == {"dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional",
-                     "daily_image", "daily_photo_dfst", "ai_generated", "default_pipeline"}
+    assert names == {"dfst", "open_vmunet", "doc_unet", "ui_unet",
+                     "traditional", "daily_image"}
     assert all("available" in k and "label" in k for k in body["data"]["kernels"])
     # Issue #84（并入 #75）：每个内核都需下发自述的适用域声明 scope_note（供前端展示，不硬编码）
     assert all(k.get("scope_note") for k in body["data"]["kernels"])

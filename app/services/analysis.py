@@ -26,15 +26,9 @@ from .status_text import copy_for
 DEEP_PROVIDER = "open_vmunet"     # 最终兜底：深度通道优先级见 kernel_provider 的 select_deep_provider()
 TRAD_PROVIDER = "traditional"
 PROFILE_PROVIDER = "daily_image"   # 「日常图片检测」能力包（深度 + 传统，融合为单一结论）
-# 能力包类内核：内部已给出 fusion 结论，编排层不再拼双通道、不再二次融合。
-# daily_photo_dfst（2026-11-17）=「日常图片 · DFST 专项」：只跑 DFST 深度，不接传统通道。
-# ai_generated（2026-11-17）= 整图 AI 生成判定，不定位。
-# default_pipeline（2026-11-17）=「默认选项」：Swin-B 先判 AI 生成，未命中再转 DFST 定位。
-PROFILE_PROVIDERS = (PROFILE_PROVIDER, "daily_photo_dfst", "ai_generated", "default_pipeline")
 DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（默认 60s）
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
-VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional",
-                 "daily_image", "daily_photo_dfst", "ai_generated", "default_pipeline")
+VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 
 
 def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
@@ -114,16 +108,16 @@ def run_deep(image_path: str, timeout: float = DEEP_TIMEOUT_SEC,
         executor.shutdown(wait=False)
 
 
-def run_profile(image_path: str, provider_name: str = PROFILE_PROVIDER) -> dict:
-    """能力包内核：内部已完成双通道 / 单通道与融合，这里只做取用与补齐。
+def run_profile(image_path: str) -> dict:
+    """「日常图片检测」能力包：VM 深度 + 传统，由能力包内核融合为单一结论。
 
-    与 `kernel="auto"` 的区别：auto 是「编排层拼两条通道」，能力包是
-    **一个注册内核**（`daily_image` / `daily_photo_dfst`）在内部完成判定，便于把
-    「深度 + 传统」或「仅深度」作为一个整体被选择、被复用、被单独评测。
+    与 `kernel="auto"` 的区别：auto 是「编排层拼两条通道」，本能力包是
+    **一个注册内核**（`daily_image`）在内部完成双通道与融合，便于把
+    「深度 + 传统」作为一个整体被选择、被复用、被单独评测。
     """
-    provider = get_provider(provider_name)
+    provider = get_provider(PROFILE_PROVIDER)
     if provider is None:
-        return {"error": f"能力包未注册（{provider_name}）——请确认 forensics.kernels 已导入"}
+        return {"error": f"能力包未注册（{PROFILE_PROVIDER}）——请确认 forensics.kernels 已导入"}
     r = provider.analyze(image_path)
     meta = r.get("meta") or {}
     final = meta.get("fusion") or {}
@@ -144,19 +138,15 @@ def run_profile(image_path: str, provider_name: str = PROFILE_PROVIDER) -> dict:
         "final": final,
         "traditional": trad,
         "deep": deep,
-        "kernel": provider_name,
+        "kernel": PROFILE_PROVIDER,
         # 2026-09-19 Owner：与 run_analysis 对齐 —— 能力包也要给出「实际执行的内核」
-        "kernel_used": provider_name,
+        "kernel_used": PROFILE_PROVIDER,
         "profile": (meta.get("profile") or {}).get("name"),
     }
 
 
 # ---------------------------------------------------------------- 解释状态
 DOMAIN_TO_KERNEL = {"ui": "ui_unet", "doc": "doc_unet", "photo": "daily_image", "splice": "traditional"}
-# 同域多内核的等价映射：photo 域的「日常图片 · DFST 专项」与「日常图片能力包」都算匹配，
-#   不因选了同域的另一个模型就误报「域不匹配」。
-_DOMAIN_KERNEL_ALIAS = {"daily_photo_dfst": "daily_image", "dfst": "daily_image",
-                        "ai_generated": "daily_image", "default_pipeline": "daily_image"}
 
 
 def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
@@ -184,13 +174,12 @@ def describe_interpretation(kernel_used: str, guess_domain, guess_conf) -> dict:
 
     # 域适用性
     expected = DOMAIN_TO_KERNEL.get(guess_domain) if guess_domain else None
-    match_kernel = _DOMAIN_KERNEL_ALIAS.get(kernel_used, kernel_used)
     if guess_conf is None or expected is None:
         domain_match = "uncertain"
     elif float(guess_conf) >= 0.85:
-        domain_match = "matched" if match_kernel == expected else "mismatched"
+        domain_match = "matched" if kernel_used == expected else "mismatched"
     elif float(guess_conf) >= 0.60:
-        domain_match = "matched" if match_kernel == expected else "uncertain"
+        domain_match = "matched" if kernel_used == expected else "uncertain"
     else:
         domain_match = "uncertain"
 
@@ -341,7 +330,6 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     else:
         src = "deep"
     base = (trad if src == "traditional" else deep) or {}
-    meta = (base.get("meta") or {}) if src == "deep" else {}
     # 2026-11-20：给结果页原图标注用。掩膜为空时退回热图取框，boxes_from 标明来源，
     #   前端据此换图注（掩膜=改动区域，热图=模型关注区域）。
     boxes, boxes_from = _localization_boxes(base.get("mask_path"), base.get("heatmap_path"))
@@ -350,9 +338,6 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
         "mask_path": base.get("mask_path"),
         "heatmap_path": base.get("heatmap_path"),
         "overlay_path": base.get("overlay_path"),
-        # 只有深度内核会给出「区域清单 + 一句人话」，传统通道没有；不编造。
-        "regions": meta.get("regions") or [],
-        "region_text": meta.get("region_text"),
         "boxes": boxes,
         "boxes_from": boxes_from,
         "basis": "定位取与 final 同源的通道",
@@ -386,8 +371,8 @@ def run_analysis(image_path: str, kernel: str = "auto",
     if not ok:
         return {"error": msg}
 
-    if kernel in PROFILE_PROVIDERS:
-        return run_profile(image_path, kernel)
+    if kernel == PROFILE_PROVIDER:
+        return run_profile(image_path)
 
     trad = run_traditional(image_path)
     # traditional 模式：显式「不尝试深度通道」→ 传空 dict，融合层按 §13.2 置 source="fallback"

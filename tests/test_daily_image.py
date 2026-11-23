@@ -145,8 +145,7 @@ def test_default_provider_unaffected_by_profile(monkeypatch):
       现显式将其余内核置为不可用，使断言与环境无关。
     """
     from forensics.kernels import base as KB
-    for name in ("open_vmunet", "doc_unet", "ui_unet", "dfst", "daily_image",
-                 "daily_photo_dfst", "ai_generated", "default_pipeline"):
+    for name in ("open_vmunet", "doc_unet", "ui_unet", "daily_image"):
         cls = KB._REGISTRY.get(name)
         if cls is not None:
             monkeypatch.setattr(cls, "available", lambda self: False)

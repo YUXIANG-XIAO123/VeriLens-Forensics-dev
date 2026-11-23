@@ -62,8 +62,7 @@ def test_default_provider_falls_back_to_traditional(tmp_path, monkeypatch):
       现显式将其他内核置为不可用，使断言与环境无关。
     """
     from forensics.kernels import base as KB
-    for name in ("open_vmunet", "doc_unet", "ui_unet", "dfst", "daily_image",
-                 "daily_photo_dfst", "ai_generated", "default_pipeline"):
+    for name in ("open_vmunet", "doc_unet", "ui_unet", "daily_image"):
         cls = KB._REGISTRY.get(name)
         if cls is not None:
             monkeypatch.setattr(cls, "available", lambda self: False)
@@ -86,29 +85,3 @@ def test_open_provider_fails_gracefully(tmp_path, no_weights):
     assert r["message"]
 
 
-def test_ai_gate_camera_exif_vetoes_high_probability():
-    """相机 EXIF 门：整图 93% 但有相机信息 → 判实拍，分数封顶 12。"""
-    from forensics.kernels.provider_ai_gen import _gate
-
-    g = _gate(0.9345, [0.0054, 0.0003, 0.9741, 0.0662, 0.0106],
-              {"make": "Xiaomi", "model": "REDMI K100 Pro"})
-    assert g["verdict"] == "camera_exif"
-    assert g["score"] <= 12
-
-
-def test_ai_gate_inconsistent_crops_capped():
-    """切片一致性门：≥2 块低于 0.10 → 判定不可信，分数封顶 45。"""
-    from forensics.kernels.provider_ai_gen import _gate
-
-    g = _gate(0.95, [0.02, 0.03, 0.90, 0.80, 0.70], None)
-    assert g["verdict"] == "inconsistent"
-    assert g["score"] <= 45
-
-
-def test_ai_gate_passes_consistent_ai_image():
-    """整图高概率且切片无强实拍证据 → 判 AI 生成，分数不封顶。"""
-    from forensics.kernels.provider_ai_gen import _gate
-
-    g = _gate(0.96, [0.21, 0.55, 0.30, 0.52, 0.83], None)
-    assert g["verdict"] == "ai"
-    assert g["score"] == 96

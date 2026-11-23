@@ -709,10 +709,6 @@
       + '<div class="rv-panel__head"><span class="rv-eyebrow">02 / Evidence</span>'
       + '<h2>定位证据图</h2><p>改在哪？</p></div>'
       + renderEvidenceImage(deep, trad, data.final, img)
-      + (data.final && data.final.localization && data.final.localization.region_text
-        ? '<p class="rv-note" style="margin-top: var(--ak-space-3);">'
-          + esc(data.final.localization.region_text) + '</p>'
-        : '')
       + '<p class="rv-legend">颜色越深，表示该区域被改动的可能性越高；没有标色表示未检出。</p>'
       + '<div class="ak-tag-group rv-pro" style="margin-top: var(--ak-space-3);">'
       + '<span class="ak-tag ak-tag--neutral">定位粒度：'

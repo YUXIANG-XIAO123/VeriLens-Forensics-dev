@@ -14,17 +14,12 @@ _REGISTRY: dict[str, type["KernelAdapter"]] = {}
 # 默认内核优先级（get_provider() 无参时按此顺序取第一个 available）。
 # daily_image（日常图片检测能力包）放在**末位**：它的 available() 只要有一个通道可用即为真，
 # 放在前面会改变无参调用的默认行为，故仅作为可选项列出、不参与默认选择。
-# 2026-11-18 合并：保留 main 的 _PRIORITY 语义（无参 get_provider() 不因新内核改变），
-#   新增的三个可选项只进入 _LIST_ORDER（下拉/标签顺序），不参与默认选择。
 _PRIORITY = ("open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 # 内核清单的展示顺序（list_providers 用）。与 _PRIORITY 分开：
 #   _PRIORITY 决定「无参 get_provider() 取谁」，_LIST_ORDER 决定「界面上列谁、按什么序」。
 # 清单里包含不作为用户入口的内部内核（selectable=False），
 #   用途是让前端能把「深度通道实际用的是谁」显示成中文标签，而不是裸 provider 名。
-# default_pipeline「默认选项」放最前：产品语义上的首选模式（Swin-B 判 AI 生成 →
-#   未命中再转 DFST 定位），仅当两个子内核都可用时才 available。
-_LIST_ORDER = ("default_pipeline", "daily_image", "daily_photo_dfst", "ai_generated",
-               "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional")
+_LIST_ORDER = ("dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 
 
 class KernelAdapter(ABC):
