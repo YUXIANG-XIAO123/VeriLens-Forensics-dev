@@ -35,6 +35,31 @@ log = logging.getLogger(__name__)
 _REVAMP_DIR = os.path.join(os.path.dirname(__file__), "static", "revamp")
 
 
+def _install_basic_auth(app: Flask) -> None:
+    """口令门禁：设置 VERILENS_AUTH=用户名:口令 后生效，未设置时完全不介入。
+
+    2026-11-25：公网演示用。只挡页面与接口，不改变任何业务逻辑；
+    本地开发与测试默认不设该变量，行为与之前一致。
+    """
+    spec = os.environ.get("VERILENS_AUTH", "").strip()
+    if not spec or ":" not in spec:
+        return
+    user, pwd = spec.split(":", 1)
+
+    @app.before_request
+    def _basic_auth_guard():
+        from flask import Response, request
+
+        auth = request.authorization
+        if auth and auth.username == user and auth.password == pwd:
+            return None
+        return Response(
+            "需要口令才能访问。",
+            401,
+            {"WWW-Authenticate": 'Basic realm="VeriLens", charset="UTF-8"'},
+        )
+
+
 def frontend_is_revamp() -> bool:
     """演示前端选择：revamp（改版候选稿，PR #143）/ main（主线）。
 
@@ -73,6 +98,7 @@ def _start_warmup() -> threading.Thread:
 def create_app() -> Flask:
     """应用工厂：便于测试注入与后续扩展（案例管理等）。"""
     app = Flask(__name__)
+    _install_basic_auth(app)
     app.register_blueprint(upload_bp)
     app.register_blueprint(analyze_bp)
     app.register_blueprint(report_bp)
