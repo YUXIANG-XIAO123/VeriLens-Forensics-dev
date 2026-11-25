@@ -198,3 +198,67 @@ def test_tech_fields_present():
 def test_failed_result_has_no_basis():
     r = build_reading(_final(status="failed", score=None), {}, {}, _interp())
     assert r["basis"] == []
+
+
+def test_ai_generated_branch_states_no_localization():
+    """整图判定内核：解读必须说明「不提供定位」，且给出三条边界。2026-11-25"""
+    from forensics.evidence_reading import build_reading
+
+    final = {
+        "score": 0.0,
+        "risk_level": "低",
+        "status": "ok",
+        "mode": "deep",
+        "final_channel": "deep",
+        "localization": {"basis": "图像级分类，无掩膜", "boxes": []},
+    }
+    rd = build_reading(final, {"score": 0.0}, {}, {"kernel_used": "ai_generated"})
+
+    assert rd["available"] is True
+    assert rd["usability"] == "usable"
+    assert "整幅图像分类" in " ".join(rd["limits"])
+    assert any("不说明局部" in x for x in rd["limits"])
+    assert "定位" in rd["next_step"]
+
+
+def test_ai_generated_high_score_is_flagged():
+    from forensics.evidence_reading import build_reading
+
+    final = {"score": 88.0, "risk_level": "严重", "status": "ok", "mode": "deep",
+             "final_channel": "deep", "localization": {"basis": "图像级分类，无掩膜"}}
+    rd = build_reading(final, {"score": 88.0}, {}, {"kernel_used": "ai_generated"})
+
+    assert rd["usability"] == "usable"
+    assert "AI 生成" in rd["headline"]
+
+
+def test_ai_generated_branch_states_no_localization():
+    """整图判定内核：解读必须说明「不提供定位」，且给出三条边界。2026-11-25"""
+    from forensics.evidence_reading import build_reading
+
+    final = {
+        "score": 0.0,
+        "risk_level": "低",
+        "status": "ok",
+        "mode": "deep",
+        "final_channel": "deep",
+        "localization": {"basis": "图像级分类，无掩膜", "boxes": []},
+    }
+    rd = build_reading(final, {"score": 0.0}, {}, {"kernel_used": "ai_generated"})
+
+    assert rd["available"] is True
+    assert rd["usability"] == "usable"
+    assert "整幅图像分类" in " ".join(rd["limits"])
+    assert any("不说明局部" in x for x in rd["limits"])
+    assert "定位" in rd["next_step"]
+
+
+def test_ai_generated_high_score_is_flagged():
+    from forensics.evidence_reading import build_reading
+
+    final = {"score": 88.0, "risk_level": "严重", "status": "ok", "mode": "deep",
+             "final_channel": "deep", "localization": {"basis": "图像级分类，无掩膜"}}
+    rd = build_reading(final, {"score": 88.0}, {}, {"kernel_used": "ai_generated"})
+
+    assert rd["usability"] == "usable"
+    assert "AI 生成" in rd["headline"]

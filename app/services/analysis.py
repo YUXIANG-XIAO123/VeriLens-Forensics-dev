@@ -138,6 +138,10 @@ def run_profile(image_path: str, provider_name: str = PROFILE_PROVIDER) -> dict:
     #   与 run_analysis 同口径 —— 定位取与 final 同源的通道。
     if not final.get("localization"):
         final["localization"] = select_localization(final, deep, trad)
+    # 2026-11-25：能力包此前没有证据解读，结果页的 04 块显示「未生成」。
+    #   与 run_analysis 对齐，只消费已有字段；整图内核走专用分支。
+    if not final.get("reading"):
+        final["reading"] = build_reading(final, deep, trad, {"kernel_used": provider_name})
     return {
         "final": final,
         "traditional": trad,

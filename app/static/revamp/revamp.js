@@ -403,7 +403,10 @@
   function renderBoxTable(loc) {
     var boxes = (loc && loc.boxes) || [];
     if (!boxes.length) {
-      return '<div class="rv-empty">本次没有达到阈值的定位区域。</div>';
+      /* 2026-11-25：整图判定类内核没有区域，此时要说「该方法不定位」，
+         不能说「没有达到阈值的区域」，否则会被读成「查过了，没找到」。 */
+      var why = (loc && loc.region_text) ? loc.region_text : "本次没有达到阈值的定位区域。";
+      return '<div class="rv-empty rv-empty--note">' + esc(why) + '</div>';
     }
     var rows = boxes.map(function (b, i) {
       return '<tr><td class="num">' + String(i + 1).padStart(2, "0") + '</td>'
@@ -457,20 +460,26 @@
       w0 = Number(f.detail.weights.deep);
     }
     var ch = f && f.final_channel;
-    var wOn = (ch === "fused" || ch === "deep");
+    var tradW = (f && f.detail && f.detail.weights && f.detail.weights.traditional !== undefined)
+      ? Number(f.detail.weights.traditional) : null;
+    /* 2026-11-25：整图判定内核（传统权重 0）没有融合权重，滑块会变成「改概率」，一律不显示 */
+    var noWeight = (tradW === 0);
+    var wOn = !noWeight && (ch === "fused" || ch === "deep");
     return '<aside class="rv-params rv-pro" id="paramPanel">'
       + '<div class="rv-params__head"><span class="rv-eyebrow rv-sub">判读参数</span>'
       + '<span class="rv-params__acts">'
       + '<button type="button" class="rv-params__reset" id="paramLockA">锁定 A</button>'
       + '<button type="button" class="rv-params__reset" id="paramReset">复位</button>'
       + '</span></div>'
-      + '<label class="rv-param"><span class="rv-param__k">深度权重</span>'
-      + '<span class="rv-param__v" id="paramWv">' + w0.toFixed(2) + '</span>'
-      + '<input type="range" id="paramW" min="0.5" max="1" step="0.05" value="' + w0 + '"'
-      + (wOn ? "" : " disabled") + '></label>'
-      + '<p class="rv-param__note">'
-      + (wOn ? "深度分与传统分在最终分里的占比" : "本图判定走传统通道，权重不参与；复核线仍可拖")
-      + '</p>'
+      + (noWeight
+        ? '<p class="rv-param__note">该内核为整图判定，没有融合权重；只有复核线可调。</p>'
+        : '<label class="rv-param"><span class="rv-param__k">深度权重</span>'
+          + '<span class="rv-param__v" id="paramWv">' + w0.toFixed(2) + '</span>'
+          + '<input type="range" id="paramW" min="0.5" max="1" step="0.05" value="' + w0 + '"'
+          + (wOn ? "" : " disabled") + '></label>'
+          + '<p class="rv-param__note">'
+          + (wOn ? "深度分与传统分在最终分里的占比" : "本图判定走传统通道，权重不参与；复核线仍可拖")
+          + '</p>')
       + '<label class="rv-param"><span class="rv-param__k">复核线</span>'
       + '<span class="rv-param__v" id="paramCv">45</span>'
       + '<input type="range" id="paramC" min="30" max="70" step="1" value="45"></label>'
@@ -515,11 +524,13 @@
     }
 
     function apply() {
-      var w = Number(document.getElementById("paramW").value);
+      var wEl = document.getElementById("paramW");
+      var w = wEl ? Number(wEl.value) : w0;
       var cut = Number(document.getElementById("paramC").value);
       var s = scoreOf(w);
       var lv = bandOf(s, cut);
-      document.getElementById("paramWv").textContent = w.toFixed(2);
+      var wvEl = document.getElementById("paramWv");
+      if (wvEl) wvEl.textContent = w.toFixed(2);
       document.getElementById("paramCv").textContent = String(cut);
       document.getElementById("paramNow").textContent = (s === null ? "—" : s) + " · " + lv;
       document.getElementById("paramOrig").textContent = (s0 === null ? "—" : s0) + " · " + lv0;
@@ -565,7 +576,7 @@
     });
     var reset = document.getElementById("paramReset");
     if (reset) reset.addEventListener("click", function () {
-      document.getElementById("paramW").value = String(
+      if (document.getElementById("paramW")) document.getElementById("paramW").value = String(
         (f.detail && f.detail.weights && f.detail.weights.deep !== undefined) ? f.detail.weights.deep : 0.7
       );
       document.getElementById("paramC").value = "45";

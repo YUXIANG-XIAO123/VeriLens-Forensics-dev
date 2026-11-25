@@ -128,6 +128,39 @@ def build_reading(final: dict, deep: dict | None = None,
             "tech": tech,
         }
 
+    # ---------------------------------------------------------------- 分支 0（2026-11-25）
+    #   整图 AI 生成鉴别（ai_generated）：只给图像级判断，不定位。
+    #   该内核没有掩膜与区域，任何「改在哪」的措辞都不适用，故单列一支。
+    if tech["kernel"] == "ai_generated":
+        band = final.get("risk_level") or "未知"
+        if score is None:
+            verdict = "未取得可用的整图判断"
+        elif score > 45:
+            verdict = "整图存在 AI 生成迹象"
+        elif score > 12:
+            verdict = "整图判断不明确，介于实拍与生成之间"
+        else:
+            verdict = "未发现整图由 AI 生成的明显迹象"
+        limits = [
+            "该内核为整幅图像分类，不提供篡改区域定位；结果里没有红框与掩膜属于正常。",
+            "分数只说明整图是否存在生成迹象，不说明局部拼接或局部重绘。",
+            "需要指出改动位置时，请改用 DFST 或传统线索内核。",
+        ]
+        if maturity == "experimental":
+            limits.insert(0, "该内核仍为实验性，引用其分数须同时给出检出率与样本量。")
+        return {
+            "available": True,
+            "usability": "usable" if (score > 45 or score <= 12) else "limited",
+            "headline": "%s（%s 分 · %s）" % (verdict, score, band),
+            "next_step": "该结果用于判断整图性质；若关注局部改动，请另用定位类内核复核。",
+            "limits": limits,
+            "basis": [
+                "通道：整图分类（%s），未运行传统四线索" % tech["kernel"],
+                "分档：沿用站内 12 / 25 / 45 / 70 分档线",
+            ],
+            "tech": tech,
+        }
+
     # ---------------------------------------------------------------- 分支 2
     if domain_match == "mismatched":
         dom = _DOMAIN_TEXT.get(guess_domain, guess_domain or "未知")
