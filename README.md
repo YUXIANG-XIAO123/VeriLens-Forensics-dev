@@ -1,16 +1,12 @@
 <p align="center">
-  <img src="docs/assets/readme/logo.png" width="104" height="104" alt="VeriLens 图形标">
+  <img src="docs/assets/cover_banner.svg" width="100%" alt="VeriLens · 明鉴 — 一张截图改没改过，给出可复核的答案">
 </p>
-
-<h1 align="center">VeriLens · 明鉴</h1>
-
-<p align="center">域感知的图像篡改证据筛查与归档系统</p>
 
 <p align="center">
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-6-6E40C9" alt="6 个内核">
-  <img src="https://img.shields.io/badge/tests-395%20passed-1F883D" alt="395 项测试通过">
+  <img src="https://img.shields.io/badge/tests-404%20passed-1F883D" alt="404 项测试通过">
   <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
 </p>
 

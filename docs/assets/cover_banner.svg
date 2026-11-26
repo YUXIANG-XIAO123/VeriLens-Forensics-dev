@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="VeriLens 明鉴">
+  <defs>
+    <radialGradient id="bg" cx="55%" cy="34%" r="72%">
+      <stop offset="0" stop-color="#141A2C"/>
+      <stop offset="0.55" stop-color="#0A0D16"/>
+      <stop offset="1" stop-color="#05060A"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7B61FF" stop-opacity=".38"/>
+      <stop offset="0.55" stop-color="#7B61FF" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#7B61FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8FB8FF"/>
+      <stop offset="1" stop-color="#4AABEA"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F2F0EA"/>
+      <stop offset="0.42" stop-color="#F2F0EA"/>
+      <stop offset="0.62" stop-color="#6D9BFF"/>
+      <stop offset="1" stop-color="#8B7BFF"/>
+    </linearGradient>
+    <path id="ringText" d="M0,0 m-168,0 a168,168 0 1,1 336,0 a168,168 0 1,1 -336,0"/>
+  </defs>
+
+  <rect width="1200" height="560" fill="url(#bg)"/>
+  <ellipse cx="600" cy="250" rx="420" ry="330" fill="url(#glow)"/>
+
+  <!-- 极淡刻度网格 -->
+  <g stroke="#FFFFFF" stroke-opacity=".045" stroke-width="1">
+    <path d="M0 140H1200M0 280H1200M0 420H1200"/>
+    <path d="M240 0V560M480 0V560M720 0V560M960 0V560"/>
+  </g>
+
+  <!-- 品牌 -->
+  <g transform="translate(48,40)">
+    <g stroke="#8FB8FF" stroke-width="2.4" fill="none" stroke-linecap="square">
+      <path d="M0 9 V0 H9"/>
+      <path d="M23 0 H32 V9"/>
+      <path d="M32 23 V32 H23"/>
+      <path d="M9 32 H0 V23"/>
+    </g>
+    <path d="M9 9 L16 23 L23 9" fill="none" stroke="#F4F3EF" stroke-width="2.8"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="96" y="60" font-family="Noto Serif SC, Songti SC, serif" font-size="20"
+        font-weight="600" letter-spacing="3" fill="#EDEEF2">明鉴</text>
+  <text x="146" y="59" font-family="ui-monospace, Menlo, monospace" font-size="9"
+        letter-spacing="3" fill="#8E96A8">VERILENS · FORENSICS</text>
+
+  <!-- 徽记 -->
+  <g transform="translate(600,250) scale(1.12)">
+    <circle r="168" fill="none" stroke="#7B61FF" stroke-opacity=".34"/>
+    <circle r="150" fill="none" stroke="#4AABEA" stroke-opacity=".26"/>
+    <circle r="126" fill="none" stroke="#35E0C8" stroke-opacity=".20"/>
+
+    <text font-family="ui-monospace, Menlo, monospace" font-size="8.5" letter-spacing="4.2"
+          fill="#FFFFFF" fill-opacity=".30">
+      <textPath href="#ringText" startOffset="0">VERILENS · FORENSICS · DOMAIN AWARE · SHA-256 · EVIDENCE ·</textPath>
+    </text>
+
+    <!-- 取景框 -->
+    <g stroke="#4AABEA" stroke-width="7" fill="none" stroke-linecap="square">
+      <path d="M-72 -40 V-62 H-50"/>
+      <path d="M50 -62 H72 V-40"/>
+      <path d="M72 40 V62 H50"/>
+      <path d="M-50 62 H-72 V40"/>
+    </g>
+
+    <!-- V -->
+    <path d="M-38 -30 L0 36 L38 -30" fill="none" stroke="#F4F3EF" stroke-width="14"
+          stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 扫描基准 -->
+    <line x1="-104" y1="0" x2="-80" y2="0" stroke="#8FB8FF" stroke-width="3" stroke-opacity=".7"/>
+    <line x1="80" y1="0" x2="104" y2="0" stroke="#8FB8FF" stroke-width="3" stroke-opacity=".7"/>
+  </g>
+
+  <!-- 主张 -->
+  <text x="600" y="500" text-anchor="middle" font-family="Noto Serif SC, Songti SC, serif"
+        font-size="30" font-weight="600" letter-spacing="1.5" fill="url(#title)">
+    一张截图改没改过，给出可复核的答案
+  </text>
+</svg>
