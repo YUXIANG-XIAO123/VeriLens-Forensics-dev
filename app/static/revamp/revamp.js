@@ -547,7 +547,6 @@
     return '<aside class="rv-params rv-pro" id="paramPanel">'
       + '<div class="rv-params__head"><span class="rv-eyebrow rv-sub">判读参数</span>'
       + '<span class="rv-params__acts">'
-      + '<button type="button" class="rv-params__reset" id="paramLockA">锁定 A</button>'
       + '<button type="button" class="rv-params__reset" id="paramReset">复位</button>'
       + '</span></div>'
       + '<div class="rv-params__read" id="paramRead">'
@@ -570,9 +569,6 @@
       + '<p class="rv-param__note" id="paramCnote">只决定档位怎么标，不改分数、不改区域</p>'
       + '<dl class="rv-params__out"><dt>当前</dt><dd id="paramNow">—</dd>'
       + '<dt>原始</dt><dd id="paramOrig">—</dd></dl>'
-      + '<dl class="rv-params__ab"><dt>A</dt><dd id="paramA">未锁定</dd>'
-      + '<dt>B</dt><dd id="paramB">—</dd>'
-      + '<dt>差</dt><dd id="paramDiff">—</dd></dl>'
       + '<p class="rv-params__hint">分数按后端同一公式重算，档位由复核线决定；'
       + '区域、归档结论与 PDF 报告不变。</p>'
       + '</aside>';
@@ -651,30 +647,11 @@
       var cn = document.getElementById("paramCnote");
       if (cn) cn.textContent = "复核线 " + cut + "：≤" + cut + " 记「中」，超过记「高」；12 / 25 分界不变";
 
-      /* A/B：A 为上一次锁定的快照，B 为当前；差值是分数差 */
-      var bTxt = (s === null ? "—" : s) + " · " + lv;
-      document.getElementById("paramB").textContent = bTxt;
-      var ab = snapA;
-      if (ab) {
-        document.getElementById("paramA").textContent = ab.txt;
-        var dv = (s === null || ab.s === null) ? null : Math.round((s - ab.s) * 10) / 10;
-        document.getElementById("paramDiff").textContent =
-          (dv === null) ? "—" : (dv === 0 ? "0" : (dv > 0 ? "+" + dv : String(dv)));
-      }
     }
 
     ["paramW", "paramC"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.addEventListener("input", apply);
-    });
-    var snapA = null;
-    var lockA = document.getElementById("paramLockA");
-    if (lockA) lockA.addEventListener("click", function () {
-      var w = Number(document.getElementById("paramW").value);
-      var cut = Number(document.getElementById("paramC").value);
-      var s = scoreOf(w);
-      snapA = { s: s, txt: "w" + w.toFixed(2) + " · 线" + cut + " → " + (s === null ? "—" : s) + " · " + bandOf(s, cut) };
-      apply();
     });
     var reset = document.getElementById("paramReset");
     if (reset) reset.addEventListener("click", function () {
