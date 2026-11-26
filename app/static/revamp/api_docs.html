@@ -77,31 +77,28 @@ pre{margin:0;padding:11px 14px;background:#0A0C12;border-left:2px solid rgba(123
   </div>
 
   <h2 class="sec">鉴权</h2>
-  <div class="note">所有请求需要通过 API Key 鉴权，密钥在开通后由商务发放，不在本页面提供。
-    示例中的 <code>$API_KEY</code> 为占位符。</div>
-  <pre>Authorization: Bearer $API_KEY</pre>
+  <div class="note">所有请求需要鉴权。密钥与具体调用方式在开通后由商务提供，本页面不列出。</div>
 
   <h2 class="sec" style="margin-top:30px">接口</h2>
 
   <div class="card">
     <h3><span class="m">POST</span>/api/analyze</h3>
     <p>提交一张图片进行鉴别。返回可疑度、判定档位、可疑区域与证据摘要。</p>
-    <pre>curl -H "Authorization: Bearer $API_KEY" \
-  -F "file=@image.png" \
-  https://&lt;your-endpoint&gt;/api/analyze</pre>
+    <pre>POST https://&lt;your-endpoint&gt;/api/analyze
+Content-Type: multipart/form-data
+文件字段：file</pre>
   </div>
 
   <div class="card">
     <h3><span class="m">GET</span>/api/report</h3>
     <p>按鉴别编号取结构化报告，用于归档、导出或对接工单系统。</p>
-    <pre>curl -H "Authorization: Bearer $API_KEY" \
-  "https://&lt;your-endpoint&gt;/api/report?case_id=&lt;id&gt;&amp;filename=&lt;name&gt;"</pre>
+    <pre>GET https://&lt;your-endpoint&gt;/api/report?case_id=&lt;id&gt;&amp;filename=&lt;name&gt;</pre>
   </div>
 
   <div class="card">
     <h3><span class="m">GET</span>/api/health</h3>
     <p>服务状态探测，用于接入方的健康检查。</p>
-    <pre>curl -H "Authorization: Bearer $API_KEY" https://&lt;your-endpoint&gt;/api/health</pre>
+    <pre>GET https://&lt;your-endpoint&gt;/api/health</pre>
   </div>
 
   <h2 class="sec" style="margin-top:30px">说明</h2>
