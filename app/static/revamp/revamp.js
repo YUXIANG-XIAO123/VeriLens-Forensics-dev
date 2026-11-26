@@ -557,14 +557,14 @@
       + '</div>'
       + (noWeight
         ? '<p class="rv-param__note">该内核为整图判定，没有融合权重；只有复核线可调。</p>'
-        : '<label class="rv-param"><span class="rv-param__k">深度权重</span>'
+        : '<label class="rv-param"><span class="rv-param__k">深度权重<i class="rv-param__tag">改分数</i></span>'
           + '<span class="rv-param__v" id="paramWv">' + w0.toFixed(2) + '</span>'
           + '<input type="range" id="paramW" min="0.5" max="1" step="0.05" value="' + w0 + '"'
           + (wOn ? "" : " disabled") + '></label>'
           + '<p class="rv-param__note">'
           + (wOn ? "深度分与传统分在最终分里的占比" : "本图判定走传统通道，权重不参与；复核线仍可拖")
           + '</p>')
-      + '<label class="rv-param"><span class="rv-param__k">复核线</span>'
+      + '<label class="rv-param"><span class="rv-param__k">复核线<i class="rv-param__tag">只改档位</i></span>'
       + '<span class="rv-param__v" id="paramCv">45</span>'
       + '<input type="range" id="paramC" min="30" max="70" step="1" value="45"></label>'
       + '<p class="rv-param__note" id="paramCnote">只决定档位怎么标，不改分数、不改区域</p>'

@@ -1429,3 +1429,10 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
   border: 1px solid rgba(53, 224, 200, .5); border-radius: 2px;
   color: #35E0C8; font-size: .6875rem; letter-spacing: .03em;
 }
+
+/* 滑块作用标签（2026-11-26）：直接写在名字后面，先说清楚它会改什么 */
+.rv-param__tag {
+  margin-left: 6px; padding: 1px 5px; border-radius: 2px; font-style: normal;
+  font-size: .625rem; letter-spacing: .02em; color: #9C8CFF;
+  border: 1px solid rgba(123, 97, 255, .45);
+}
