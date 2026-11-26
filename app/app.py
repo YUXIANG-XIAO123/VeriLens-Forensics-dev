@@ -22,7 +22,7 @@ import logging
 import os
 import threading
 
-from flask import Flask, jsonify, render_template, send_from_directory
+from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
 
 from .routes.analyze import analyze_bp
 from .routes.media import media_bp
@@ -119,6 +119,22 @@ def create_app() -> Flask:
     @app.route("/developers")
     def developers():
         return send_from_directory(_REVAMP_DIR, "api_docs.html")
+
+    # 2026-11-26：直接访问 /api 时给说明页，不要抛 Flask 的裸 404
+    @app.route("/api")
+    def api_index():
+        return redirect("/developers", code=302)
+
+    @app.errorhandler(404)
+    def _not_found(err):
+        # 接口路径按 JSON 返回，页面路径回到封面（避免出现英文 Not Found 页）
+        path = request.path or ""
+        if path.startswith("/api/"):
+            return jsonify({"success": False, "message": "接口不存在：%s" % path}), 404
+        # 静态资源与媒体文件保持 404，不要重定向（否则路径穿越测试会被转成 302）
+        if path.startswith("/static/") or path.startswith("/media/"):
+            return err, 404
+        return redirect("/", code=302)
 
     @app.route("/workbench")
     def workbench():
