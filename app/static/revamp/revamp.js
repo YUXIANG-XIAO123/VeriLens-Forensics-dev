@@ -797,7 +797,7 @@
       + '</div></section>';
 
     /* 02 定位证据图 */
-    var bEvidence = '<section class="rv-panel rv-panel--evidence">'
+    var bEvidence = '<section class="rv-panel">'
       + '<div class="rv-panel__head"><span class="rv-eyebrow">02 / Evidence</span>'
       + '<h2>定位证据图</h2><p>改在哪？</p></div>'
       + renderEvidenceImage(deep, trad, data.final, img)
