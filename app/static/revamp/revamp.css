@@ -1411,3 +1411,21 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
 .rv-review__who, .rv-review__note { width: 100%; margin-bottom: 8px; padding: 6px 8px; background: rgba(0, 0, 0, .18); border: 1px solid rgba(123, 97, 255, .28); color: var(--ak-text-primary); font-size: .8125rem; font-family: inherit; }
 .rv-review__note { resize: vertical; }
 .rv-review__acts { display: flex; gap: 8px; }
+
+/* 判读参数台：即时读数（2026-11-26）——滑块一拖，正上方就变 */
+.rv-params__read {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px;
+  align-items: baseline;
+  padding: var(--ak-space-3); margin-bottom: var(--ak-space-3);
+  background: linear-gradient(90deg, rgba(110, 91, 255, .16), rgba(53, 224, 200, .08));
+  border-left: 2px solid rgba(123, 97, 255, .6);
+}
+.rv-params__readk { color: var(--ak-text-secondary); font-size: .6875rem; letter-spacing: .08em; white-space: nowrap; }
+.rv-params__reads { font-family: var(--ak-font-mono); font-size: 1.25rem; font-weight: 600; color: #C9BEFF; white-space: nowrap; }
+.rv-params__readd { grid-column: 1 / -1; font-size: .75rem; color: var(--ak-text-secondary); }
+.rv-params__readd.is-diff { color: #35E0C8; font-weight: 600; }
+.rv-param-badge {
+  display: inline-block; margin: 6px 0 0; padding: 3px 8px;
+  border: 1px solid rgba(53, 224, 200, .5); border-radius: 2px;
+  color: #35E0C8; font-size: .6875rem; letter-spacing: .03em;
+}

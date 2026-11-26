@@ -550,6 +550,11 @@
       + '<button type="button" class="rv-params__reset" id="paramLockA">锁定 A</button>'
       + '<button type="button" class="rv-params__reset" id="paramReset">复位</button>'
       + '</span></div>'
+      + '<div class="rv-params__read" id="paramRead">'
+      + '<span class="rv-params__readk">复算</span>'
+      + '<span class="rv-params__reads" id="paramNowBig">—</span>'
+      + '<span class="rv-params__readd" id="paramDelta">与原值一致</span>'
+      + '</div>'
       + (noWeight
         ? '<p class="rv-param__note">该内核为整图判定，没有融合权重；只有复核线可调。</p>'
         : '<label class="rv-param"><span class="rv-param__k">深度权重</span>'
@@ -562,7 +567,7 @@
       + '<label class="rv-param"><span class="rv-param__k">复核线</span>'
       + '<span class="rv-param__v" id="paramCv">45</span>'
       + '<input type="range" id="paramC" min="30" max="70" step="1" value="45"></label>'
-      + '<p class="rv-param__note">只决定档位怎么标，不改分数、不改区域</p>'
+      + '<p class="rv-param__note" id="paramCnote">只决定档位怎么标，不改分数、不改区域</p>'
       + '<dl class="rv-params__out"><dt>当前</dt><dd id="paramNow">—</dd>'
       + '<dt>原始</dt><dd id="paramOrig">—</dd></dl>'
       + '<dl class="rv-params__ab"><dt>A</dt><dd id="paramA">未锁定</dd>'
@@ -627,6 +632,24 @@
       if (rl) rl.textContent = "RISK · " + lv;
 
       panel.classList.toggle("is-changed", (s !== s0) || (lv !== lv0));
+
+      /* 2026-11-26：把「改了哪里、变成什么」放在滑块正上方，不用回头看结论卡 */
+      var big = document.getElementById("paramNowBig");
+      if (big) big.textContent = (s === null ? "—" : s) + " · " + lv;
+      var delta = document.getElementById("paramDelta");
+      if (delta) {
+        var dScore = (s === null || s0 === null) ? null : Math.round((s - s0) * 10) / 10;
+        var parts = [];
+        if (dScore !== null && dScore !== 0) parts.push((dScore > 0 ? "+" : "") + dScore);
+        if (lv !== lv0) parts.push("档位 " + lv0 + " → " + lv);
+        delta.textContent = parts.length ? parts.join(" · ") + "（原 " + (s0 === null ? "—" : s0) + " · " + lv0 + "）"
+          : "与原值一致";
+        delta.classList.toggle("is-diff", parts.length > 0);
+      }
+      var badge = document.getElementById("paramBadge");
+      if (badge) badge.hidden = !((s !== s0) || (lv !== lv0));
+      var cn = document.getElementById("paramCnote");
+      if (cn) cn.textContent = "复核线 " + cut + "：≤" + cut + " 记「中」，超过记「高」；12 / 25 分界不变";
 
       /* A/B：A 为上一次锁定的快照，B 为当前；差值是分数差 */
       var bTxt = (s === null ? "—" : s) + " · " + lv;
@@ -712,6 +735,7 @@
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div class="rv-verdict-card__body">'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
+      + '<p class="rv-param-badge" id="paramBadge" hidden>参数已改 · 以下是本地复算，归档结论不变</p>'
       + '<div class="rv-kpis">'
       + '<span class="rv-kpi"><span class="rv-kpi__label">风险档</span>'
       + '<span class="rv-kpi__value" id="kpiRisk">' + esc(level) + '</span></span>'
