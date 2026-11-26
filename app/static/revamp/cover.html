@@ -57,9 +57,7 @@ body::before{content:""; position:fixed; inset:0; pointer-events:none; opacity:.
   border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.02);
   transition:border-color .15s ease, background .15s ease, transform .15s ease}
 .cta a:hover{border-color:rgba(255,255,255,.42); background:rgba(255,255,255,.06); transform:translateY(-1px)}
-.cta a.primary{border-color:rgba(123,97,255,.62);
-  background:linear-gradient(90deg, rgba(74,171,234,.16), rgba(123,97,255,.26), rgba(53,224,200,.14))}
-.cta a.primary:hover{box-shadow:0 10px 34px rgba(123,97,255,.30)}
+/* 2026-11-26：与 API 页一致，两个按钮都不带彩色底 */
 
 /* ---------------- 徽记（动态） ---------------- */
 .emblem{position:relative; aspect-ratio:1/1; width:min(58vh,580px); max-width:92vw;
@@ -196,7 +194,7 @@ body::before{content:""; position:fixed; inset:0; pointer-events:none; opacity:.
     <div class="copy">
       <h1>一张截图改没改过，给出可复核的答案</h1>
       <div class="cta">
-        <a class="primary" href="/workbench">进入工作台 →</a>
+        <a href="/workbench">工作台</a>
         <a href="/developers">API 说明</a>
       </div>
     </div>
