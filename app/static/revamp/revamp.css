@@ -1423,3 +1423,69 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
   font-size: .625rem; letter-spacing: .02em; color: #9C8CFF;
   border: 1px solid rgba(123, 97, 255, .45);
 }
+
+/* ================================================================
+   2026-11-26 手机适配（≤ 720px）
+   目标：页头不换行、模式开关可点、标签横向滑动、正文单列、按钮满宽
+   ================================================================ */
+@media (max-width: 720px) {
+  .rv-wrap { padding: 10px 10px 18px; gap: 12px; }
+
+  /* 页头：只留图形标 + 模式开关 + 报告按钮，文字标识隐藏 */
+  .rv-topbar { flex-wrap: wrap; gap: 8px; padding: 8px 0; row-gap: 6px; }
+  .rv-brand { gap: 8px; min-width: 0; }
+  .rv-brand__logo { width: 26px; height: 26px; }
+  .rv-brand__mark { font-size: 1rem; line-height: 1.1; }
+  .rv-brand__mark sup { display: none; }
+  .rv-brand__sub { display: none; }
+  .rv-prochip { display: none; }
+  .rv-topbar__spacer { display: none; }
+  .rv-mode { order: 2; margin-left: auto; }
+  .rv-mode__btn { padding: 6px 12px; font-size: 12px; }
+  #toReport { order: 3; width: 100%; text-align: center; padding: 9px 12px; font-size: 12px; }
+
+  /* 分区标签：一行横向滑动，不换行 */
+  .rv-tabbar, .rv-nav { display: flex !important; flex-wrap: nowrap; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; gap: 4px; padding-bottom: 2px; }
+  .rv-tabbar::-webkit-scrollbar, .rv-nav::-webkit-scrollbar { height: 0; }
+  .rv-tabbar > *, .rv-nav > * { flex: 0 0 auto; white-space: nowrap; }
+
+  /* 正文：单列、去掉侧栏宽度 */
+  .rv-shell { display: block !important; }
+  .rv-rail { display: none !important; }
+  .rv-grid, .rv-kernels__grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .rv-panel { padding: 12px !important; }
+  .rv-panel__head h2 { font-size: 1.05rem; }
+
+  /* 送检区：矮一点，按钮满宽可点 */
+  .rv-drop, body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 190px !important; }
+  .rv-actions { display: grid; gap: 8px; }
+  .rv-actions .ak-button, .rv-actions button { width: 100%; }
+  .rv-actions .rv-gen { display: none; }
+
+  /* 参数台 / 结果卡：整幅、去掉固定宽度 */
+  .rv-params { position: static !important; width: auto !important; }
+  .rv-lab, .rv-lab > .rv-main { display: block !important; }
+  .rv-verdict-card__row { grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }
+  .ak-gauge { width: 96px !important; height: 96px !important; }
+  .rv-runctx__dl, .rv-kv--side { grid-template-columns: minmax(0, 1fr) !important; }
+  .rv-boxcard__body { grid-template-columns: minmax(0, 1fr) !important; }
+  .rv-boxcard__crop { width: 100% !important; }
+
+  /* 文案：正文 13px，说明 12px */
+  body { font-size: 13px; }
+  .rv-note, .rv-param__note, .rv-legend { font-size: 11.5px; }
+}
+
+/* 超窄（≤ 380）再收一档 */
+@media (max-width: 380px) {
+  .rv-brand__mark { font-size: .9rem; }
+  .rv-mode__btn { padding: 6px 9px; }
+}
+
+/* 手机端 KPI 两列，避免「手机截图」竖排三行 */
+@media (max-width: 720px) {
+  .rv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .rv-kpi__value { font-size: 1rem; }
+  .rv-stage-table td { font-size: 12px; }
+}
