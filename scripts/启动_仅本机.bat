@@ -14,6 +14,7 @@ echo ============================================
 echo.
 
 set VERILENS_FRONTEND=revamp
+set VERILENS_COVER=1
 set VERILENS_HOST=127.0.0.1
 set VERILENS_PORT=5000
 set PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
