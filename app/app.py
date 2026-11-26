@@ -116,6 +116,10 @@ def create_app() -> Flask:
     def cover():
         return send_from_directory(_REVAMP_DIR, "cover.html")
 
+    @app.route("/developers")
+    def developers():
+        return send_from_directory(_REVAMP_DIR, "api_docs.html")
+
     @app.route("/workbench")
     def workbench():
         if frontend_is_revamp():
