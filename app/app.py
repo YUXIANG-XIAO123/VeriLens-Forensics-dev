@@ -107,6 +107,17 @@ def create_app() -> Flask:
 
     @app.route("/")
     def index():
+        # 2026-11-26：可选封面页（VERILENS_COVER=1 时，根路径先给封面，工作台移到 /workbench）
+        if os.environ.get("VERILENS_COVER", "").strip() == "1":
+            return send_from_directory(_REVAMP_DIR, "cover.html")
+        return workbench()
+
+    @app.route("/cover")
+    def cover():
+        return send_from_directory(_REVAMP_DIR, "cover.html")
+
+    @app.route("/workbench")
+    def workbench():
         if frontend_is_revamp():
             return send_from_directory(_REVAMP_DIR, "index.html")
         return render_template("index.html")
