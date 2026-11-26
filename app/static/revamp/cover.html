@@ -30,11 +30,6 @@ body::before{content:""; position:fixed; inset:0; pointer-events:none; opacity:.
 /* 顶栏：只有两个字和两个入口 */
 .nav{position:relative; z-index:4; display:flex; align-items:center; gap:10px}
 .nav b{font-family:var(--serif); font-size:16px; letter-spacing:.18em; font-weight:600}
-.seal{display:inline-flex; align-items:center; justify-content:center;
-  width:21px; height:21px; margin:0 8px 0 4px;
-  border:1.2px solid rgba(200,69,47,.85); color:rgba(226,102,78,.95);
-  font-family:var(--serif); font-style:normal; font-size:11px; line-height:1;
-  border-radius:2px; transform:rotate(-7deg); opacity:.92}
 .nav .navsub{font-family:var(--mono); font-size:9px; letter-spacing:.28em; color:rgba(255,255,255,.34)}
 .nav .sp{flex:1}
 .nav a{color:var(--dim); text-decoration:none; font-size:12.5px; letter-spacing:.06em; margin-left:22px}
@@ -168,7 +163,7 @@ body::before{content:""; position:fixed; inset:0; pointer-events:none; opacity:.
 <div class="stage">
 
   <nav class="nav">
-    <b>明鉴</b><i class="seal">鉴</i><span class="navsub">VERILENS · FORENSICS</span>
+    <b>明鉴</b><span class="navsub">VERILENS · FORENSICS</span>
     <span class="sp"></span>
     <a href="../workbench">工作台</a>
     <a href="../developers">API 说明</a>
