@@ -1278,7 +1278,12 @@ body[data-ui-mode="pro"] #previewBox { display: none !important; }
    专业视图的上传段重排（2026-11-20）：不再复用通用的「左图右表」两列，
    改成三段纵向控制台——接收（缩略图 + 台账并在）、内核（四卡横排）、运行（阶段表）。
    ------------------------------------------------------------------------- */
-body[data-ui-mode="pro"] .rv-grid { grid-template-columns: minmax(0, 1fr); }
+/* 2026-11-26：专业首屏改两栏（送检 | 域确认），目标一屏放下 */
+body[data-ui-mode="pro"] .rv-grid {
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+  align-items: start;
+  gap: var(--ak-space-4);
+}
 body[data-ui-mode="pro"] .rv-panel--original {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -1295,8 +1300,7 @@ body[data-ui-mode="pro"] .rv-panel--domain .rv-actions { margin-top: var(--ak-sp
 @media (max-width: 1180px) {
   body[data-ui-mode="pro"] .rv-panel--original { grid-template-columns: minmax(0, 1fr); }
   body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 180px; }
-  body[data-ui-mode="pro"] .rv-kernels__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+  }
 
 /* 参数台：A/B 快照与顶部动作（2026-11-20） */
 .rv-params__acts { display: inline-flex; gap: 6px; }
@@ -1423,3 +1427,63 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
   font-size: .625rem; letter-spacing: .02em; color: #9C8CFF;
   border: 1px solid rgba(123, 97, 255, .45);
 }
+
+/* ================================================================
+   2026-11-26 版式调整 A：先解决「必须一拉到底」
+   1) 专业首屏收窄：投放区 360→250，口径说明折起，两栏高度接近
+   2) 结果页：定位图固定在左栏，其余内容在右栏滚动
+   ================================================================ */
+body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 250px; }
+body[data-ui-mode="pro"] .rv-scale { display: none; }
+body[data-ui-mode="pro"] .rv-panel--domain .rv-actions { margin-top: var(--ak-space-3); }
+
+/* 结果区两栏：左图右文 */
+body[data-ui-mode="pro"] .rv-lab { display: block; }
+body[data-ui-mode="pro"] .rv-lab > .rv-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(420px, .88fr);
+  grid-auto-flow: row;
+  column-gap: var(--ak-space-4);
+  row-gap: var(--ak-space-4);
+  align-items: start;
+}
+body[data-ui-mode="pro"] .rv-lab > .rv-main > * + * { margin-top: 0; }
+body[data-ui-mode="pro"] .rv-main > .rv-panel--evidence {
+  grid-column: 1;
+  grid-row: 1 / span 99;
+  position: sticky;
+  top: var(--ak-space-3);
+  align-self: start;
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+}
+body[data-ui-mode="pro"] .rv-main > .rv-panel--evidence ~ * { grid-column: 2; }
+@media (max-width: 1180px) {
+  body[data-ui-mode="pro"] .rv-lab > .rv-main { grid-template-columns: minmax(0, 1fr); }
+  body[data-ui-mode="pro"] .rv-main > .rv-panel--evidence { position: static; grid-row: auto; max-height: none; }
+  body[data-ui-mode="pro"] .rv-main > .rv-panel--evidence ~ * { grid-column: 1; }
+}
+
+/* 2026-11-26：把专业首屏压到一屏（950 高）——投放区再收 30px，面板头留白收紧 */
+body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 216px; }
+body[data-ui-mode="pro"] .rv-panel__head { margin-bottom: var(--ak-space-3); }
+body[data-ui-mode="pro"] #domainBox { min-height: 2.2rem; }
+body[data-ui-mode="pro"] #confirmHint { min-height: 1.9em; }
+
+/* 2026-11-26：把 03 分析块挪到右列（display:contents 提升子项，避免改 DOM） */
+body[data-ui-mode="pro"] #workbench:not([data-mode="result"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+  gap: var(--ak-space-4);
+  align-items: start;
+}
+body[data-ui-mode="pro"] #workbench:not([data-mode="result"]) > .rv-grid,
+body[data-ui-mode="pro"] #workbench:not([data-mode="result"]) > .rv-stack { display: contents; }
+body[data-ui-mode="pro"] #workbench > .rv-stack > * { margin-top: 0; }
+body[data-ui-mode="pro"] .rv-panel--original { grid-column: 1; grid-row: 1; }
+body[data-ui-mode="pro"] .rv-panel--domain { grid-column: 2; grid-row: 1; }
+body[data-ui-mode="pro"] #stagePanel { grid-column: 2; grid-row: 2; }
+body[data-ui-mode="pro"] #resultBox { grid-column: 1 / -1; grid-row: 3; }
+/* 结果态：不再用两栏栅格，结果整幅展示（内部两栏由 .rv-main 负责） */
+body[data-ui-mode="pro"] #workbench[data-mode="result"] { display: block; }
+body[data-ui-mode="pro"] #workbench[data-mode="result"] #stagePanel { display: none; }
