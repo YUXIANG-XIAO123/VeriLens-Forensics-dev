@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/cover_banner.svg" width="100%" alt="VeriLens · 明鉴 — 一张截图改没改过，给出可复核的答案">
+  <img src="docs/assets/readme/cover.jpg" width="100%" alt="VeriLens · 明鉴 — 一张截图改没改过，给出可复核的答案">
 </p>
 
 <p align="center">
