@@ -72,6 +72,9 @@ class TraditionalKernel(KernelAdapter):
                 "meta": {
                     "regions": int(trad["regions"]),
                     "maps": list(trad["maps"].keys()),
+                    # 2026-11-26：线索图降采样网格（24×12，按各自最大值归一），
+                    #   供结果页做「区域级证据卡」——不传原始线索图，体积可控。
+                    "clue_grid": _clue_grid(trad.get("maps") or {}),
                     # 2026-09-28（Q3）：线索相对贡献（可序列化的百分比摘要），
                     #   供 forensics/method_note.py 生成「篡改手法说明」时判断主导线索。
                     #   线索图本身是 numpy 数组，不进 meta、不进 JSON。
@@ -107,3 +110,28 @@ class TraditionalKernel(KernelAdapter):
                 "source": None,  # 失败无可用来来源（契约 §13.4）
                 "meta": {},
             }
+
+GRID_W, GRID_H = 24, 12
+
+
+def _clue_grid(maps: dict) -> dict:
+    """四线索 → 24×12 归一化网格，供前端按框取区域证据。失败返回空。"""
+    try:
+        import cv2
+        import numpy as np
+    except Exception:
+        return {}
+    out = {}
+    for name, arr in maps.items():
+        try:
+            a = np.asarray(arr, dtype="float32")
+            if a.ndim != 2 or a.size == 0:
+                continue
+            small = cv2.resize(a, (GRID_W, GRID_H), interpolation=cv2.INTER_AREA)
+            mx = float(small.max())
+            if mx <= 1e-6:
+                continue
+            out[str(name)] = [[round(float(v) / mx, 3) for v in row] for row in small]
+        except Exception:
+            continue
+    return {"w": GRID_W, "h": GRID_H, "maps": out} if out else {}

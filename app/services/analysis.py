@@ -312,6 +312,36 @@ def _localization_boxes(mask_path, heat_path=None) -> tuple[list[dict], str]:
     return [], ""
 
 
+def _attach_box_evidence(boxes: list[dict], trad: dict) -> list[dict]:
+    """给每个定位框挂「区域证据」：四条传统线索在该框内的相对强度（0-100）。
+
+    数据来自 `traditional.meta.clue_grid`（24×12 归一化网格）。
+    只做区域均值，不做任何推断；取不到网格时原样返回，不影响定位。
+    """
+    grid = ((trad or {}).get("meta") or {}).get("clue_grid") or {}
+    maps = grid.get("maps") or {}
+    gw, gh = int(grid.get("w") or 0), int(grid.get("h") or 0)
+    if not boxes or not maps or not gw or not gh:
+        return boxes
+    for b in boxes:
+        try:
+            x0 = max(0, int(round(float(b.get("x", 0)) * gw)))
+            y0 = max(0, int(round(float(b.get("y", 0)) * gh)))
+            x1 = min(gw, max(x0 + 1, int(round((float(b.get("x", 0)) + float(b.get("w", 0))) * gw))))
+            y1 = min(gh, max(y0 + 1, int(round((float(b.get("y", 0)) + float(b.get("h", 0))) * gh))))
+            ev = {}
+            for name, rows in maps.items():
+                vals = [rows[r][c] for r in range(y0, y1) for c in range(x0, x1)]
+                if vals:
+                    ev[name] = round(sum(vals) / len(vals) * 100, 1)
+            if ev:
+                b["evidence"] = ev
+                b["evidence_top"] = max(ev, key=ev.get)
+        except Exception:
+            continue
+    return boxes
+
+
 def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     """挑定位产物：与 final 同源（2026-10-30 · #186 诊断）。
 
@@ -345,6 +375,8 @@ def select_localization(final: dict, deep: dict, trad: dict) -> dict:
     # 2026-11-20：给结果页原图标注用。掩膜为空时退回热图取框，boxes_from 标明来源，
     #   前端据此换图注（掩膜=改动区域，热图=模型关注区域）。
     boxes, boxes_from = _localization_boxes(base.get("mask_path"), base.get("heatmap_path"))
+    # 2026-11-26：框内线索强度（只有传统通道有网格；深度没有逐像素产物）
+    boxes = _attach_box_evidence(boxes, trad)
     return {
         "source": src,
         "mask_path": base.get("mask_path"),

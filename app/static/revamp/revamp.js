@@ -194,6 +194,11 @@
       return (d && d.success && d.data && d.data.items) || [];
     }).catch(function () { return []; });
   }
+  /* 2026-11-26：人工复核结论（维持 / 推翻 / 无法判断 + 理由 + 复核人），条目保留。 */
+  function reviewQueue(itemId, body) {
+    return postJSON("/api/review/queue/" + encodeURIComponent(itemId) + "/review", body)
+      .catch(function () { return { success: false, message: "网络异常" }; });
+  }
   function removeReview(itemId) {
     return fetch("/api/review/queue/" + encodeURIComponent(itemId), { method: "DELETE" })
       .then(function (r) { return r.json().catch(function () { return { success: false }; }); });
@@ -399,6 +404,75 @@
       + '<dl class="rv-ch__rows">' + dl + '</dl></div>';
   }
 
+  /* 线索名（与通道明细同一套中文） */
+  function clueText(k) {
+    return ({ ela: "压缩痕迹", ghost: "重压缩", noise: "噪声残留", edge: "边缘不一致" })[k] || k;
+  }
+
+  /* 区域证据卡（2026-11-26）：点定位框 → 该区域放大图 + 四条线索的相对强度。
+     数值来自后端 clue_grid（24×12 归一化网格的框内均值），只做展示。 */
+  function renderBoxCard(loc, idx, img) {
+    var url = origUrl(img) || "";
+    var bw = Math.max(0.02, Math.min(1, Number(loc && loc.boxes && loc.boxes[idx] && loc.boxes[idx].w) || 0.2));
+    var bh = Math.max(0.02, Math.min(1, Number(loc && loc.boxes && loc.boxes[idx] && loc.boxes[idx].h) || 0.2));
+    var bx = Number(loc && loc.boxes && loc.boxes[idx] && loc.boxes[idx].x) || 0;
+    var by = Number(loc && loc.boxes && loc.boxes[idx] && loc.boxes[idx].y) || 0;
+    var px = (bw >= 1) ? 0 : (bx / (1 - bw)) * 100;
+    var py = (bh >= 1) ? 0 : (by / (1 - bh)) * 100;
+    var bg = "background-image:url('" + url + "');background-size:" + (100 / bw).toFixed(1)
+      + "% " + (100 / bh).toFixed(1) + "%;background-position:" + px.toFixed(1) + "% " + py.toFixed(1) + "%;"
+      + "background-repeat:no-repeat;";
+    var boxes = (loc && loc.boxes) || [];
+    var b = boxes[idx];
+    if (!b) return "";
+    var ev = b.evidence || {};
+    var keys = Object.keys(ev).sort(function (a, c) { return ev[c] - ev[a]; });
+    var bars = keys.length ? keys.map(function (k) {
+      var v = Math.max(0, Math.min(100, Number(ev[k]) || 0));
+      return '<div class="rv-boxcard__bar"><span class="rv-boxcard__k">' + esc(clueText(k)) + '</span>'
+        + '<span class="rv-boxcard__track"><i style="width:' + v.toFixed(0) + '%"></i></span>'
+        + '<span class="rv-boxcard__v">' + v.toFixed(0) + '</span></div>';
+    }).join("") : '<p class="rv-empty">该区域没有可用的线索网格。</p>';
+    var pct = function (v) { return (Math.round(v * 1000) / 10) + "%"; };
+    return '<div class="rv-boxcard__head"><span class="rv-eyebrow rv-sub">区域 ' + String(idx + 1).padStart(2, "0") + '</span>'
+      + '<button type="button" class="rv-boxcard__close" data-boxclose>收起</button></div>'
+      + '<p class="rv-boxcard__geo">位置 ' + pct(b.x) + ' · ' + pct(b.y) + '，大小 ' + pct(b.w) + ' × ' + pct(b.h) + '</p>'
+      + '<div class="rv-boxcard__body">'
+      + '<div class="rv-boxcard__crop" style="' + bg + '"></div>'
+      + '<div class="rv-boxcard__ev">' + bars
+      + '<p class="rv-param__note">数值为该区域四条线索的相对强度（0–100），用于比较区域内哪类痕迹更集中，不是概率。</p>'
+      + '</div></div>';
+  }
+
+  /* 运行记录（2026-11-26）：把「这次分析怎么来的」摊开，便于复现。
+     只读已有字段，不做推断；缺字段显示「—」。 */
+  function renderRunRecord(f, deep, trad, used, img) {
+    var dm = (deep && deep.meta) || {};
+    var tm = (trad && trad.meta) || {};
+    var det = (f && f.detail) || {};
+    var ms = function (v) { return (typeof v === "number") ? (v + " ms") : "—"; };
+    var rows = [
+      ["执行内核", used || (det.kernel && det.kernel.provider) || "—"],
+      ["推理设备", dm.device || "—"],
+      ["图像尺寸", (dm.image_size && dm.image_size.length === 2)
+        ? (dm.image_size[0] + " × " + dm.image_size[1]) : "—"],
+      ["深度耗时", ms(deep && deep.elapsed_ms)],
+      ["传统耗时", ms(trad && trad.elapsed_ms)],
+      ["切片命中", (dm.tiles_total ? (dm.tiles_hit + " / " + dm.tiles_total) : "—")],
+      ["传统门限", (tm.threshold !== undefined ? String(tm.threshold) : "—")],
+      ["分档方案", (det.band_scheme || "—")],
+      ["文件 SHA256", (img && img.sha256) ? String(img.sha256) : "—"]
+    ];
+    var dl = rows.map(function (kv) {
+      return '<dt>' + esc(kv[0]) + '</dt><dd>' + esc(kv[1]) + '</dd>';
+    }).join("");
+    return '<details class="rv-runctx"><summary>运行记录（可复现）</summary>'
+      + '<dl class="rv-kv rv-kv--side rv-runctx__dl">' + dl + '</dl>'
+      + (det.domain_gate && det.domain_gate.note
+        ? '<p class="rv-param__note">' + esc(det.domain_gate.note) + '</p>' : '')
+      + '</details>';
+  }
+
   /* 定位框表：把 SVG 里的红框变成可读坐标 */
   function renderBoxTable(loc) {
     var boxes = (loc && loc.boxes) || [];
@@ -409,13 +483,18 @@
       return '<div class="rv-empty rv-empty--note">' + esc(why) + '</div>';
     }
     var rows = boxes.map(function (b, i) {
-      return '<tr><td class="num">' + String(i + 1).padStart(2, "0") + '</td>'
+      var ev = b.evidence || null;
+      var top = (ev && b.evidence_top) ? ('<span class="rv-boxes__top">' + esc(clueText(b.evidence_top))
+        + ' ' + Math.round(ev[b.evidence_top]) + '</span>') : '';
+      return '<tr class="rv-boxes__row" data-box="' + i + '"><td class="num">' + String(i + 1).padStart(2, "0") + '</td>'
         + '<td>' + (Math.round(b.x * 1000) / 10) + '% · ' + (Math.round(b.y * 1000) / 10) + '%</td>'
         + '<td>' + (Math.round(b.w * 1000) / 10) + '% × ' + (Math.round(b.h * 1000) / 10) + '%</td>'
-        + '<td class="num">' + (Math.round(b.area * 1000) / 10) + '%</td></tr>';
+        + '<td class="num">' + (Math.round(b.area * 1000) / 10) + '%</td>'
+        + '<td>' + (top || '—') + '</td></tr>';
     }).join("");
     return '<table class="rv-table rv-boxes"><thead><tr><th class="num">#</th><th>左上角</th>'
-      + '<th>宽 × 高</th><th class="num">面积占比</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      + '<th>宽 × 高</th><th class="num">面积占比</th><th>主导线索</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<div class="rv-boxcard" id="boxCard" hidden></div>';
   }
 
   function renderChannels(deep, trad, f, interp) {
@@ -712,6 +791,7 @@
       + '<aside class="rv-concl__side rv-pro">'
       + '<span class="rv-eyebrow rv-sub">判定依据</span>'
       + '<dl class="rv-kv rv-kv--side">' + basisDl + '</dl>'
+      + renderRunRecord(f, deep, trad, used, img)
       + '</aside>'
       + '</div></section>';
 
@@ -783,6 +863,28 @@
 
     root.innerHTML = html;
 
+    /* 2026-11-26：定位框 → 区域证据卡（只展开一个，再点收起） */
+    (function () {
+      var card = root.querySelector("#boxCard");
+      var rows = root.querySelectorAll(".rv-boxes__row");
+      if (!card || !rows.length) return;
+      var loc = f.localization || {};
+      var openIdx = -1;
+      Array.prototype.forEach.call(rows, function (row) {
+        row.addEventListener("click", function () {
+          var idx = Number(row.dataset.box);
+          if (openIdx === idx) { card.hidden = true; openIdx = -1; return; }
+          openIdx = idx;
+          card.innerHTML = renderBoxCard(loc, idx, img);
+          card.hidden = false;
+          var close = card.querySelector("[data-boxclose]");
+          if (close) close.addEventListener("click", function (ev) {
+            ev.stopPropagation(); card.hidden = true; openIdx = -1;
+          });
+        });
+      });
+    })();
+
     /* 专业模式：绑定判读参数台（2026-11-20） */
     if (isPro) bindParamPanel(f, deep, trad);
 
@@ -826,7 +928,7 @@
     storeAnalysis: storeAnalysis, readAnalysis: readAnalysis,
     pushHistory: pushHistory, prevRun: prevRun,
     exportJSON: exportJSON, summaryText: summaryText, copyText: copyText,
-    addReview: addReview, listReview: listReview, removeReview: removeReview, LAST_KEY: LAST_KEY,
+    addReview: addReview, listReview: listReview, removeReview: removeReview, reviewQueue: reviewQueue, LAST_KEY: LAST_KEY,
     loadKernels: loadKernels, kernelLabel: kernelLabel, scopeNote: scopeNote,
     renderResult: renderResult, renderMethodNote: renderMethodNote,
     noteBlock: noteBlock,

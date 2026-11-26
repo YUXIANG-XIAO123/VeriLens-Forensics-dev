@@ -155,3 +155,33 @@ def remove_item(item_id: str, upload_dir=None) -> dict:
 
 def count(upload_dir=None) -> int:
     return len(_read_queue(_queue_path(upload_dir)))
+
+
+# 复核结论（2026-11-26）：人工复核留痕，不删除条目。
+REVIEW_DECISIONS = ("维持", "推翻", "无法判断")
+
+
+def record_review(item_id: str, decision: str, note: str = "",
+                  reviewer: str = "", upload_dir=None) -> dict:
+    """写入人工复核结论：维持 / 推翻 / 无法判断 + 理由 + 复核人 + 时间。
+
+    条目保留在队列里（不再用 DELETE 表示「已复核」），便于报告与审计追溯。
+    """
+    decision = (decision or "").strip()
+    if decision not in REVIEW_DECISIONS:
+        return {"success": False, "message": "复核结论只能是：%s" % " / ".join(REVIEW_DECISIONS)}
+    path = _queue_path(upload_dir)
+    items = _read_queue(path)
+    for it in items:
+        if it.get("id") == item_id:
+            now = _now()
+            it["review"] = {
+                "decision": decision,
+                "note": (note or "").strip()[:500],
+                "reviewer": (reviewer or "").strip()[:40],
+                "at": now,
+            }
+            it["updated_at"] = now
+            _write_queue(path, items)
+            return {"success": True, "data": {"item": it}}
+    return {"success": False, "message": "条目不存在或已被移除"}

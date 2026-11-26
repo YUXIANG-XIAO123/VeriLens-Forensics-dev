@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261125a">
+<link rel="stylesheet" href="revamp.css?v=20261126a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -225,7 +225,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261125a"></script>
+<script src="revamp.js?v=20261126a"></script>
 <script>
 (function () {
   "use strict";
@@ -769,12 +769,55 @@
           + '<span class="ak-tag ak-tag--advanced">' + RV.esc(r.risk_level) + '</span>'
           + '<span class="rv-item__m">' + RV.esc(r.score) + ' / 100 · '
           + RV.esc(r.updated_at || "") + '</span>'
+          + (r.review
+            ? '<span class="ak-tag ak-tag--ok" title="' + RV.esc((r.review.note || "").slice(0, 60)) + '">已复核 · '
+              + RV.esc(r.review.decision) + '</span>'
+            : '<button type="button" class="ak-button ak-button--outline" data-review="'
+              + RV.esc(r.id) + '">复核</button>')
           + '<button type="button" class="ak-button ak-button--outline" data-done="'
-          + RV.esc(r.id) + '">标记已复核</button>'
+          + RV.esc(r.id) + '">移除</button>'
+          + '<div class="rv-review" hidden></div>'
           + (isPro ? '<input type="checkbox" class="rv-batch__pick" data-pick="'
             + RV.esc(r.id) + '" aria-label="选择该条">' : '')
           + '</div>';
       }).join("");
+      /* 复核表单（2026-11-26）：结论三选一 + 复核人 + 理由，保存后条目保留并显示徽标 */
+      box.querySelectorAll("[data-review]").forEach(function (el) {
+        el.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var row = el.closest(".rv-item");
+          var form = row.querySelector(".rv-review");
+          if (!form) return;
+          if (!form.hidden) { form.hidden = true; return; }
+          form.innerHTML = '<div class="rv-review__opts">'
+            + ['维持', '推翻', '无法判断'].map(function (d, i) {
+                return '<label class="rv-review__opt"><input type="radio" name="dec-' + RV.esc(el.dataset.review)
+                  + '" value="' + d + '"' + (i === 0 ? ' checked' : '') + '><span>' + d + '</span></label>';
+              }).join("")
+            + '</div>'
+            + '<input type="text" class="rv-review__who" maxlength="40" placeholder="复核人（可空）">'
+            + '<textarea class="rv-review__note" maxlength="500" rows="2" placeholder="理由：看到了什么、依据哪张图、是否与机器结论一致"></textarea>'
+            + '<div class="rv-review__acts"><button type="button" class="ak-button ak-button--primary" data-save>保存复核</button>'
+            + '<button type="button" class="ak-button ak-button--outline" data-cancel>取消</button></div>';
+          form.hidden = false;
+          form.querySelector("[data-cancel]").addEventListener("click", function (e2) {
+            e2.stopPropagation(); form.hidden = true;
+          });
+          form.querySelector("[data-save]").addEventListener("click", function (e2) {
+            e2.stopPropagation();
+            var dec = form.querySelector('input[type="radio"]:checked');
+            var who = form.querySelector(".rv-review__who").value.trim();
+            var note = form.querySelector(".rv-review__note").value.trim();
+            if (note.length < 4) { form.querySelector(".rv-review__note").focus(); return; }
+            RV.reviewQueue(el.dataset.review, { decision: dec ? dec.value : "", reviewer: who, note: note })
+              .then(function (res) {
+                if (res && res.success) { renderPending(); refreshPendingCount(); }
+                else { alert((res && res.message) || "保存失败"); }
+              });
+          });
+        });
+      });
+
       box.querySelectorAll("[data-done]").forEach(function (el) {
         el.addEventListener("click", function (ev) {
           ev.stopPropagation();
