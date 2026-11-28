@@ -6,7 +6,6 @@
     </linearGradient>
   </defs>
 
-  <!-- 取景框四角：我们做的事，就是在框里看一块证据 -->
   <g stroke="url(#g)" stroke-width="6" fill="none" stroke-linecap="square">
     <path d="M12 34 V14 H32"/>
     <path d="M64 14 H84 V34"/>
@@ -14,11 +13,9 @@
     <path d="M32 82 H12 V62"/>
   </g>
 
-  <!-- 框里一个 V：明鉴的首字母，也像一处落差 -->
   <path d="M34 34 L48 62 L62 34" fill="none" stroke="#F4F3EF" stroke-width="7"
         stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- 中缝两道短刻度：扫描基准，不贯穿 -->
   <line x1="19" y1="48" x2="29" y2="48" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>
   <line x1="67" y1="48" x2="77" y2="48" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>
 </svg>

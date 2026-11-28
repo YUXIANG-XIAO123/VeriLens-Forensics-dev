@@ -26,13 +26,11 @@
   <rect width="1200" height="560" fill="url(#bg)"/>
   <ellipse cx="600" cy="250" rx="420" ry="330" fill="url(#glow)"/>
 
-  <!-- 极淡刻度网格 -->
   <g stroke="#FFFFFF" stroke-opacity=".045" stroke-width="1">
     <path d="M0 140H1200M0 280H1200M0 420H1200"/>
     <path d="M240 0V560M480 0V560M720 0V560M960 0V560"/>
   </g>
 
-  <!-- 品牌 -->
   <g transform="translate(48,40)">
     <g stroke="#8FB8FF" stroke-width="2.4" fill="none" stroke-linecap="square">
       <path d="M0 9 V0 H9"/>
@@ -48,7 +46,6 @@
   <text x="146" y="59" font-family="ui-monospace, Menlo, monospace" font-size="9"
         letter-spacing="3" fill="#8E96A8">VERILENS · FORENSICS</text>
 
-  <!-- 徽记 -->
   <g transform="translate(600,250) scale(1.12)">
     <circle r="168" fill="none" stroke="#7B61FF" stroke-opacity=".34"/>
     <circle r="150" fill="none" stroke="#4AABEA" stroke-opacity=".26"/>
@@ -59,7 +56,6 @@
       <textPath href="#ringText" startOffset="0">VERILENS · FORENSICS · DOMAIN AWARE · SHA-256 · EVIDENCE ·</textPath>
     </text>
 
-    <!-- 取景框 -->
     <g stroke="#4AABEA" stroke-width="7" fill="none" stroke-linecap="square">
       <path d="M-72 -40 V-62 H-50"/>
       <path d="M50 -62 H72 V-40"/>
@@ -67,16 +63,13 @@
       <path d="M-50 62 H-72 V40"/>
     </g>
 
-    <!-- V -->
     <path d="M-38 -30 L0 36 L38 -30" fill="none" stroke="#F4F3EF" stroke-width="14"
           stroke-linecap="round" stroke-linejoin="round"/>
 
-    <!-- 扫描基准 -->
     <line x1="-104" y1="0" x2="-80" y2="0" stroke="#8FB8FF" stroke-width="3" stroke-opacity=".7"/>
     <line x1="80" y1="0" x2="104" y2="0" stroke="#8FB8FF" stroke-width="3" stroke-opacity=".7"/>
   </g>
 
-  <!-- 主张 -->
   <text x="600" y="500" text-anchor="middle" font-family="Noto Serif SC, Songti SC, serif"
         font-size="30" font-weight="600" letter-spacing="1.5" fill="url(#title)">
     一张截图改没改过，给出可复核的答案
