@@ -13,6 +13,11 @@
 <p align="center">中文 · <a href="./README_EN.md">English</a></p>
 
 <p align="center">
+  线上演示：<a href="https://helena-city-maintains-laid.trycloudflare.com/">helena-city-maintains-laid.trycloudflare.com</a><br>
+  <sub>访问口令单独发放，不在仓库中出现</sub>
+</p>
+
+<p align="center">
   <img src="docs/assets/readme/hero.jpg" alt="专业视图：结论卡、判读参数台与判定依据">
 </p>
 
@@ -77,6 +82,10 @@
 
 ## 快速开始
 
+**直接看**：打开上面的线上地址，输入口令即可，不需要本地环境。
+
+**本机跑**：
+
 ```bat
 git clone https://github.com/YUXIANG-XIAO123/VeriLens-Forensics.git
 cd VeriLens-Forensics
@@ -86,13 +95,22 @@ scripts\启动_仅本机.bat
 
 浏览器打开 `http://127.0.0.1:5000`。首次分析要加载权重，冷启动 20–25 秒，之后 3–4 秒。
 
+`scripts\` 下两个脚本的区别：
+
+| 脚本 | 监听地址 | 用途 |
+|---|---|---|
+| `启动_仅本机.bat` | `127.0.0.1:5000` | 只有本机能访问，调试与自测 |
+| `启动_局域网.bat` | `0.0.0.0:5000` | 同一网段的其它设备可访问，现场演示 |
+
+两者都会先打开封面页（`/`），工作台在 `/workbench`。
+
 ## 项目结构
 
 ```
 app/                  Flask 应用、路由与服务编排
 app/static/revamp/    工作台前端（通用 / 专业双视图）
 forensics/            取证内核、融合决策、证据解读
-tests/                395 项测试与样本清单
+tests/                404 项测试与样本清单
 docs/                 验收记录、评测、决策与协作规范
 scripts/              启动与运维脚本
 ```
