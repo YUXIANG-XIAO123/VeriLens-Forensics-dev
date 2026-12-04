@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261126g">
+<link rel="stylesheet" href="revamp.css?v=20261204a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -131,7 +131,7 @@
           <button type="button" class="ak-button ak-button--action" id="submitBtn" disabled>确认路径后开始分析</button>
           <button type="button" class="ak-button ak-button--outline" id="resetBtn" disabled>重新选择图片</button>
         </div>
-        <p class="rv-hint" id="confirmHint">识别中…</p>
+        <p class="rv-hint" id="confirmHint">等待选择图片</p>
       </section>
     </div>
 
@@ -225,7 +225,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261126g"></script>
+<script src="revamp.js?v=20261204a"></script>
 <script>
 (function () {
   "use strict";
@@ -641,7 +641,7 @@
     $("domainConfirmBtn").disabled = true;
     $("submitBtn").disabled = true;
     $("resetBtn").disabled = true;
-    $("confirmHint").textContent = "识别中…";
+    $("confirmHint").textContent = "等待选择图片";
     $("stageBox").innerHTML = "";
     renderStageIdle();
     $("resultBox").innerHTML = "";
