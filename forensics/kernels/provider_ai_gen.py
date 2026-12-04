@@ -179,9 +179,9 @@ class AIGeneratedKernel(KernelAdapter):
     provider = "ai_generated"
     # 2026-11-26 实测（Owner）：三个开源整图分类器（Organika / Ateeqq / umm-maybe）
     #   在「生成人像 vs 真实截图 vs 真实照片」上都无法分出界线，见 #255。
-    # 2026-12-04：按 Owner 要求恢复为可选入口（selectable=True），结果仍标「实验性」；
-    #   #255 的分界线问题仍待新的评测数据解决，结论需谨慎使用。
-    selectable = True
+    #   代码保留供研究与复现，但不再作为用户入口（selectable=False → 前端不进下拉）。
+    #   要恢复入口，把下一行改为 True，并在 #255 补新的评测数据。
+    selectable = False
     maturity = "experimental"
     domain = "photo"
     label = "AI 生成鉴别"

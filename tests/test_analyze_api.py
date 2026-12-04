@@ -280,10 +280,10 @@ def test_kernels_endpoint_lists_all():
     # Issue #84（并入 #75）：每个内核都需下发自述的适用域声明 scope_note（供前端展示，不硬编码）
     assert all(k.get("scope_note") for k in body["data"]["kernels"])
     # 2026-11-16：两个自然照片域的深度内核都是内部实现，不进下拉（selectable=False）
-    # 2026-12-04：ai_generated 恢复为用户入口（selectable=True），不再属于隐藏集合；
-    #   #255 的分界线问题仍在，结果按「实验性」标注。
+    # 2026-11-26：ai_generated 实测不可用（三个开源分类器都分不出生成图与实拍），
+    #   代码保留但退出下拉，理由与数据见 #255。
     hidden = {k["provider"] for k in body["data"]["kernels"] if k.get("selectable") is False}
-    assert hidden == {"dfst", "open_vmunet"}
+    assert hidden == {"dfst", "open_vmunet", "ai_generated"}
 
 
 def test_check_image_size_unreadable(tmp_path):
