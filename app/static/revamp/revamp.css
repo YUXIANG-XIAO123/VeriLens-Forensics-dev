@@ -1489,3 +1489,6 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
   .rv-kpi__value { font-size: 1rem; }
   .rv-stage-table td { font-size: 12px; }
 }
+
+/* 2026-12-05：分析未完成时顶栏报告入口不可点（原来 aria-disabled 只是语义，仍可点进空页） */
+.ak-button[aria-disabled="true"]{opacity:.45; cursor:not-allowed; pointer-events:none}
