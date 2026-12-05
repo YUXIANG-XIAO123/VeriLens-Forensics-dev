@@ -28,12 +28,12 @@ from reportlab.platypus import Table
 APP_BLUE = HexColor("#4AABEA")
 APP_VIOLET = HexColor("#6C58F0")
 APP_TEAL = HexColor("#2FBFAF")
-PRIMARY = APP_VIOLET          # 标题、章节小标题、字段标签
-ACCENT = APP_BLUE             # 分隔线、表头底色的来源色
+PRIMARY = HexColor("#000000")   # 2026-12-05：标题/小标题/字段标签一律黑（Owner：紫一片不可）
+ACCENT = APP_BLUE             # 明鉴蓝只用于分隔线这一处点缀
 BODY_TEXT = HexColor("#000000")   # 正文纯黑，与模板一致
 MUTED = HexColor("#595959")       # 英文副标题、备注（模板原值）
 LINE = HexColor("#c9d2e3")
-SOFT_BG = HexColor("#eef1ff")     # 表头浅底（蓝紫同系、5% 浓度）
+SOFT_BG = HexColor("#f4f5f7")     # 中性浅灰底（不使用紫/蓝底）
 
 FALLBACK_FONT = "Helvetica"
 
@@ -197,9 +197,9 @@ def grid_table(header: list[str], rows: list[list[str]], styles: dict,
     data += [[Paragraph(str(c), styles["cell"]) for c in row] for row in rows or [["—"] * len(header)]]
     table = Table(data, colWidths=col_widths, hAlign="LEFT", repeatRows=1)
     table.setStyle([
-        # 2026-12-05：表头用明鉴蓝紫的浅底 + 深字；数据行不隔色（保持纸面干净）
+        # 2026-12-05：表头中性浅灰底 + 黑字；数据行不隔色
         ("BACKGROUND", (0, 0), (-1, 0), SOFT_BG),
-        ("TEXTCOLOR", (0, 0), (-1, 0), PRIMARY),
+        ("TEXTCOLOR", (0, 0), (-1, 0), HexColor("#000000")),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("GRID", (0, 0), (-1, -1), 0.4, LINE),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
