@@ -22,13 +22,14 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Image, KeepTogether, Paragraph
 from reportlab.platypus import Table
 
-# 配色（深蓝主色 + 蓝强调 + 灰阶文本，与前端气质一致）
-PRIMARY = HexColor("#1a365d")
-ACCENT = HexColor("#2b6cb0")
-BODY_TEXT = HexColor("#2d3748")
-MUTED = HexColor("#718096")
-LINE = HexColor("#e2e8f0")
-SOFT_BG = HexColor("#f7fafc")
+# 配色（2026-12-05：取自《图片篡改鉴定报告模板》实测字色 —— 标题/正文纯黑、英文副标题 #595959、
+# 表格无底色。Owner 明确：报告不改色，沿用模板纸面观感。）
+PRIMARY = HexColor("#000000")
+ACCENT = HexColor("#000000")
+BODY_TEXT = HexColor("#000000")
+MUTED = HexColor("#595959")
+LINE = HexColor("#bfbfbf")
+SOFT_BG = HexColor("#ffffff")
 
 FALLBACK_FONT = "Helvetica"
 
@@ -192,10 +193,10 @@ def grid_table(header: list[str], rows: list[list[str]], styles: dict,
     data += [[Paragraph(str(c), styles["cell"]) for c in row] for row in rows or [["—"] * len(header)]]
     table = Table(data, colWidths=col_widths, hAlign="LEFT", repeatRows=1)
     table.setStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        # 2026-12-05：完全跟随模板 —— 表头白底黑字，数据行不隔色
+        ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+        ("TEXTCOLOR", (0, 0), (-1, 0), BODY_TEXT),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [SOFT_BG, colors.white]),
         ("GRID", (0, 0), (-1, -1), 0.4, LINE),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
         ("RIGHTPADDING", (0, 0), (-1, -1), 6),
