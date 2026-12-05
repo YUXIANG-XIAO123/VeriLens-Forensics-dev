@@ -393,7 +393,8 @@ def test_report_pdf_contains_reading_sections(tmp_path):
     analysis = _mock_analysis(tmp_path, **_reading_final(score=85))
     r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
     compact = "".join(_pdf_text(r["data"]["path"]).split())
-    assert "三、证据解读" in compact
+    # 2026-12-05：报告版式按《图片篡改鉴定报告模板》重排，证据解读改为「六、分析说明」
+    assert "六、分析说明" in compact
     assert "可用性：可用·仅供辅助筛查" in compact
     assert "达到本系统45分复核判据" in compact
     assert "下一步" in compact and "不能推出" in compact

@@ -109,6 +109,10 @@ def report_styles(font_name: str | None = None) -> dict:
             "H1", fontName=font_name, fontSize=14, leading=20,
             textColor=PRIMARY, spaceBefore=14, spaceAfter=6, wordWrap="CJK",
         ),
+        "h2": ParagraphStyle(
+            "H2", fontName=font_name, fontSize=11.5, leading=17,
+            textColor=BODY_TEXT, spaceBefore=10, spaceAfter=4, wordWrap="CJK",
+        ),
         "body": ParagraphStyle(
             "Body", fontName=font_name, fontSize=10.5, leading=17,
             textColor=BODY_TEXT, spaceAfter=8, wordWrap="CJK",

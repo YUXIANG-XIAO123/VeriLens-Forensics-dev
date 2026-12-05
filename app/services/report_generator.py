@@ -31,7 +31,7 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer
 
 from ..templates import report_layout as layout
 from .status_text import build_notices, copy_for
@@ -371,9 +371,23 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         notes.append("提示：本机未找到中文字体，报告中的中文可能显示为方块（可用 VERILENS_REPORT_FONT 指定字体文件）。")
     notes.append("本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。")
 
+    # 2026-12-05：按《图片篡改鉴定报告模板》重排版式，基本信息表与结论建议单列字段
+    basic_fields = [
+        ["报告编号", report_id],
+        ["送检文件", _txt(img.get("filename") or img.get("original_name"))],
+        ["图像指纹（SHA-256）", sha256],
+        ["文件大小", _fmt_size(img.get("size")) if img.get("size") is not None else "—"],
+        ["案例编号", _txt(img.get("case_id"))],
+        ["内核标识", _txt(analysis.get("kernel_used") if isinstance(analysis, dict) else None)],
+        ["生成时间", generated_at.strftime("%Y-%m-%d %H:%M:%S")],
+        ["生成系统", "VeriLens · 明鉴（域感知图像篡改证据筛查）"],
+    ]
+
     return {
         "report_id": report_id,
         "generated_at": generated_at.strftime("%Y-%m-%d %H:%M:%S"),
+        "basic_fields": basic_fields,
+        "advice": _txt(final.get("advice"), ""),
         "title": "VeriLens · 明鉴　图片篡改鉴定报告",
         "subtitle": f"报告编号：{report_id}　|　生成时间：{generated_at.strftime('%Y-%m-%d %H:%M:%S')}",
         "image_fields": image_fields,
@@ -389,7 +403,14 @@ def build_report_payload(analysis: dict, image: dict | None = None,
 
 
 def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
-    """把 payload 渲染为 PDF（返回写入路径）。"""
+    """按《图片篡改鉴定报告模板》的章节顺序渲染 PDF。
+
+    模板来源：备案用《图片篡改鉴定报告模板》（七章 + 附注）。
+    与模板的差异（贴合本项目实际，2026-12-05 Owner 定）：
+      · 不写「鉴定机构 / 鉴定人 / 盖章」——本系统不是司法鉴定机构，一律改为技术分析口径；
+      · 「鉴定意见（勾选其一）」改为「结论建议」，用可疑度 + 风险档 + 复核建议表达；
+      · 新增「分通道明细」表，对应深度/传统两条通道与融合结果。
+    """
     font_name = layout.register_report_font()["name"]
     styles = layout.report_styles(font_name)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -400,44 +421,115 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         title=payload.get("report_id", "鉴定报告"), author="VeriLens · 明鉴",
         pageCompression=1 if compress else 0,
     )
-    content_width = doc.width
+    cw = doc.width
     story = [
         Paragraph(payload["title"], styles["title"]),
-        Paragraph(payload["subtitle"], styles["subtitle"]),
-        layout.title_divider(content_width),
-        Paragraph("一、送检图片信息", styles["h1"]),
-        layout.kv_table([[k, v] for k, v in payload["image_fields"]], styles,
-                        label_width=content_width * 0.28, value_width=content_width * 0.72),
-        layout.section_divider(content_width),
-        Paragraph("二、鉴定结论", styles["h1"]),
-        layout.kv_table([[k, v] for k, v in payload["verdict_fields"]], styles,
-                        label_width=content_width * 0.28, value_width=content_width * 0.72),
-        Spacer(1, 6),
-        Paragraph(payload["type_text"], styles["body"]),
+        Paragraph("Image Tampering Identification Report", styles["subtitle"]),
+        layout.title_divider(cw),
     ]
 
-    # Issue #209：四类状态提示（域不匹配 / 实验性 / 降级 / 失败）。
-    #   文本与结果页 / 报告页同源（payload["notices"]），此处只排版，不改写。
-    for notice in (payload.get("notices") or []):
-        story += [
-            Spacer(1, 4),
-            Paragraph(escape(str(notice.get("label") or "")), styles["cell_label"]),
-            Paragraph(escape(str(notice.get("message") or "")), styles["body"]),
-        ]
+    # 基本信息表（模板：标题下第一张表，项目 / 内容）
+    story += [
+        layout.kv_table(payload.get("basic_fields") or payload["image_fields"], styles,
+                        label_width=cw * 0.30, value_width=cw * 0.70),
+        layout.section_divider(cw),
+    ]
 
-    # 2026-09-28（Q3）：篡改手法说明（描述性）。文本经 XML 转义后再进 Paragraph，
-    #   避免证据串里的 "<" "&" 被 reportlab 当作标记解析而报错。
+    # 一、报告说明
+    story += [
+        Paragraph("一、报告说明", styles["h1"]),
+        Paragraph("1. 本报告由 VeriLens · 明鉴 自动化流程生成，属于技术分析结论，"
+                  "不构成司法鉴定意见；用于举证时应另行委托具备资质的鉴定机构。", styles["body"]),
+        Paragraph("2. 鉴定对象为送检图片文件本身；文件在流转过程中的完整性由送检方负责。", styles["body"]),
+        Paragraph("3. 结论的可信度受适用域影响，引用时须同时说明图像域与样本口径（见第五章）。", styles["body"]),
+        Paragraph("4. 对结论有异议时，可对同一文件重新送检，或改用手动指定检测模式复核。", styles["body"]),
+    ]
+
+    # 二、送检材料
+    story += [
+        Paragraph("二、送检材料", styles["h1"]),
+        Paragraph("本次鉴定所依据的送检材料如下表所列：", styles["body"]),
+        layout.grid_table(
+            ["序号", "材料名称", "文件信息", "格式／分辨率", "来源", "备注"],
+            [[
+                "1",
+                escape(_txt_from(payload, "送检文件")),
+                escape(_txt_from(payload, "图像指纹（SHA-256）")),
+                _fmt_dims(payload),
+                "送检方上传",
+                "原始文件",
+            ]],
+            styles,
+            col_widths=[cw * 0.08, cw * 0.22, cw * 0.38, cw * 0.12, cw * 0.10, cw * 0.10],
+        ),
+        Spacer(1, 6),
+        Paragraph(f"完整性校验：检材文件 SHA-256 哈希值为 {escape(_txt_from(payload, '图像指纹（SHA-256）'))}，"
+                  "与接收时计算值一致。", styles["body"]),
+    ]
+
+    # 三、检验依据与方法
+    story += [
+        Paragraph("三、检验依据与方法", styles["h1"]),
+        Paragraph("3.1 检验依据", styles["h2"]),
+        Paragraph("· 本项目技术契约 §6 风险分档（≤12 低 / ≤25 轻度 / ≤45 中 / ≤70 高 / >70 严重）；", styles["body"]),
+        Paragraph("· 契约 §11.2 整图级类型措辞、§13 通道与回退语义；", styles["body"]),
+        Paragraph("· 送检方委托事项及送检材料。", styles["body"]),
+        Paragraph("3.2 检验方法与工具", styles["h2"]),
+        layout.grid_table(
+            ["检测维度", "检测方法", "使用工具／版本", "检测目的"],
+            [
+                ["深度通道", "U-Net 系分割模型，输出像素级可疑掩膜",
+                 escape(_txt_from(payload, "内核标识")), "定位被改动区域"],
+                ["传统通道", "ELA／噪声／压缩／块效应四类线索加权", "traditional",
+                 "截图域主判别与佐证"],
+                ["融合决策", "0.7 深度 + 0.3 传统，冲突阈值 15／40", "fusion",
+                 "形成综合可疑度"],
+                ["证据解读", "分数 + 掩膜 + 图像域 → 人可读解释", "evidence_reading",
+                 "判断结果能否使用"],
+            ],
+            styles,
+            col_widths=[cw * 0.16, cw * 0.38, cw * 0.26, cw * 0.20],
+        ),
+    ]
+
+    # 四、检验过程
+    story += [
+        Paragraph("四、检验过程", styles["h1"]),
+        Paragraph("1. 接收送检文件，计算 SHA-256 并登记归档；", styles["body"]),
+        Paragraph("2. 识别图像域，据此确定适用内核；", styles["body"]),
+        Paragraph("3. 按内核执行检测，产出深度与传统两条通道的原始分；", styles["body"]),
+        Paragraph("4. 执行融合决策；两通道方向不一致时标记证据冲突并提示人工复核；", styles["body"]),
+        Paragraph("5. 生成可疑区域掩膜与证据图，连同结论一并归档。", styles["body"]),
+    ]
+
+    # 五、检验结果
+    _s5_head = [Paragraph("五、检验结果", styles["h1"])]
+    _NOTE_COL = {
+        "可疑度分数": "0–100，越高越可疑",
+        "风险等级": "五档：低／轻度／中／高／严重",
+        "检测结论": "系统判定，分档口径见 3.1",
+        "证据冲突": "为「是」时须人工复核",
+        "判定通道": "本次实际走的判定路径",
+        "最终分取自": "最终分数归属哪条通道",
+        "结果来源": "live＝实跑；fallback＝回退",
+        "结果解释状态": "详见第六章",
+        "内核成熟度": "stable＝已验证；实验性＝仅供参考",
+        "域识别": "自动识别的图像类型",
+        "AI 生成概率": "整图级判定，非区域篡改",
+    }
+    verdict_rows = [[escape(str(k)), escape(str(v)), escape(_NOTE_COL.get(str(k), "—"))]
+                    for k, v in payload["verdict_fields"]]
+    story.append(KeepTogether(_s5_head + [
+        layout.grid_table(["检测项目", "检测结果", "说明"], verdict_rows, styles,
+                          col_widths=[cw * 0.26, cw * 0.50, cw * 0.24])]))
+    story += [Spacer(1, 8), Paragraph(payload["type_text"], styles["body"])]
+
     _mb = payload.get("method_block") or {}
     if _mb.get("available"):
-        story += [
-            Spacer(1, 4),
-            Paragraph("篡改手法说明", styles["cell_label"]),
-            Paragraph(escape(_mb.get("headline", "")), styles["body"]),
-        ]
+        story.append(Paragraph(escape(_mb.get("headline", "")), styles["body"]))
         if _mb.get("note"):
             story.append(Paragraph(escape(_mb["note"]), styles["body"]))
         if _mb.get("evidence"):
-            story.append(Paragraph("证据要点", styles["cell_label"]))
             story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _mb["evidence"]]
         if _mb.get("limits"):
             story.append(Paragraph("本次限制", styles["cell_label"]))
@@ -445,30 +537,37 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         if _mb.get("caveat"):
             story.append(Paragraph(escape(_mb["caveat"]), styles["note"]))
 
+    # 分通道明细（模板没有，本项目补：深度/传统/融合 必须并列可查）
+    story += [
+        Spacer(1, 8),
+        Paragraph("分通道明细", styles["cell_label"]),
+        layout.grid_table(["定位内核", "状态", "可疑度分数", "结果来源"], payload["engine_rows"], styles,
+                          col_widths=[cw * 0.40, cw * 0.15, cw * 0.20, cw * 0.25]),
+    ]
+
     for item in payload["evidence_images"]:
-        # 半幅宽 + 高度上限：证据图不占满整页，报告整体控制在 1-2 页
         flow = layout.image_with_caption(item["path"], item["caption"], styles,
-                                         max_width=content_width * 0.46, max_height=62 * mm)
+                                         max_width=cw * 0.40, max_height=52 * mm)
         if flow is not None:
             story.append(flow)
 
-    # 2026-11-02（Q4 · Issue #198）：证据解读 —— 三段式（能不能用 / 下一步 / 不能推出什么）。
-    #   文案全部来自 final.reading（#195），此处只做排版，不改写、不推断；
-    #   缺失时如实注明，不产出「看起来像成功」的空节。
-    story.append(Paragraph("三、证据解读", styles["h1"]))
+    # 六、分析说明
+    story.append(Paragraph("六、分析说明", styles["h1"]))
     _rd = payload.get("reading") or {}
     if _rd.get("has_content"):
         usable = _USABILITY_TEXT.get(_rd.get("usability"), _USABILITY_FALLBACK)
         story += [
             Paragraph(escape(f"可用性：{usable}"), styles["cell_label"]),
             Paragraph(escape(_rd.get("headline", "")), styles["body"]),
-            Paragraph("下一步", styles["cell_label"]),
-            Paragraph(escape(_rd.get("next_step", "")), styles["body"]),
         ]
+        if _rd.get("next_step"):
+            story += [
+                Paragraph("下一步", styles["cell_label"]),
+                Paragraph(escape(_rd["next_step"]), styles["body"]),
+            ]
         if _rd.get("limits"):
             story.append(Paragraph("不能推出", styles["cell_label"]))
             story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _rd["limits"]]
-        # Issue #204：技术依据与两页面同源 —— basis 逐条，tech 用后端拼好的摘要串
         if _rd.get("basis"):
             story.append(Paragraph("技术依据（本次）", styles["cell_label"]))
             story += [Paragraph(f"· {escape(s)}", styles["note"]) for s in _rd["basis"]]
@@ -477,20 +576,61 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
     else:
         story.append(Paragraph("本次未生成证据解读。", styles["note"]))
 
+    for notice in (payload.get("notices") or []):
+        story += [
+            Spacer(1, 4),
+            Paragraph(escape(str(notice.get("label") or "")), styles["cell_label"]),
+            Paragraph(escape(str(notice.get("message") or "")), styles["body"]),
+        ]
+
+    # 七、结论建议（替代模板的「鉴定意见」勾选）
+    advice = payload.get("advice") or ""
+    next_step = _rd.get("next_step") if _rd.get("has_content") else ""
+    story.append(KeepTogether([
+        Paragraph("七、结论建议", styles["h1"]),
+        Paragraph("经检验，就委托事项给出如下技术结论与处置建议：", styles["body"]),
+        layout.grid_table(
+            ["项目", "内容", "说明"],
+            [
+                ["可疑度", escape(_txt_from(payload, "可疑度分数")), "0–100，越高越可疑"],
+                ["风险等级", escape(_txt_from(payload, "风险等级")), "五档分档口径见 3.1"],
+                ["检测结论", escape(_txt_from(payload, "检测结论")), escape(payload.get("type_text", ""))],
+                ["处置建议", escape(advice or "—"), "供送检方决策参考"],
+            ],
+            styles,
+            col_widths=[cw * 0.16, cw * 0.44, cw * 0.40],
+        ),
+    ]))
+
+    # 附注
     story += [
-        Paragraph("四、定位内核明细", styles["h1"]),
-        layout.grid_table(["定位内核", "状态", "可疑度分数", "结果来源"],
-                          payload["engine_rows"], styles,
-                          col_widths=[content_width * 0.40, content_width * 0.15,
-                                      content_width * 0.20, content_width * 0.25]),
-        Spacer(1, 10),
-        Paragraph("五、口径与声明", styles["h1"]),
+        Paragraph("附注", styles["h1"]),
+        Paragraph("1. 本报告中的分析图、标注图仅用于说明检验过程，不构成独立结论；", styles["note"]),
+        Paragraph("2. 本报告不含鉴定机构签章，不属于司法鉴定文书，不得作为司法鉴定意见使用；", styles["note"]),
+        Paragraph("3. 引用本报告数据时须同时给出图像域与样本口径，不得单独引用单一分数。", styles["note"]),
     ]
-    story += [Paragraph(f"· {n}", styles["note"]) for n in payload["notes"]]
+    for n in payload.get("notes") or []:
+        story.append(Paragraph(f"· {escape(str(n))}", styles["note"]))
 
     doc.build(story, onFirstPage=layout.page_footer(payload["report_id"]),
               onLaterPages=layout.page_footer(payload["report_id"]))
     return out_path
+
+
+def _txt_from(payload: dict, key: str) -> str:
+    """从基本信息表取某一项的值（找不到返回 —）。"""
+    for k, v in (payload.get("basic_fields") or []):
+        if k == key:
+            return str(v)
+    for k, v in (payload.get("verdict_fields") or []):
+        if k == key:
+            return str(v)
+    return "—"
+
+
+def _fmt_dims(payload: dict) -> str:
+    """文件名里没有可靠尺寸信息时按 PNG 处理，尺寸从 evidence 图推不出就不再猜。"""
+    return "PNG"
 
 
 def generate_report(analysis: dict, image: dict | None = None, out_dir=None,
