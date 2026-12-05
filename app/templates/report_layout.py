@@ -22,14 +22,18 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Image, KeepTogether, Paragraph
 from reportlab.platypus import Table
 
-# 配色（2026-12-05：取自《图片篡改鉴定报告模板》实测字色 —— 标题/正文纯黑、英文副标题 #595959、
-# 表格无底色。Owner 明确：报告不改色，沿用模板纸面观感。）
-PRIMARY = HexColor("#000000")
-ACCENT = HexColor("#000000")
-BODY_TEXT = HexColor("#000000")
-MUTED = HexColor("#595959")
-LINE = HexColor("#bfbfbf")
-SOFT_BG = HexColor("#ffffff")
+# 配色（2026-12-05 Owner 定）：需要彩色时按「明鉴」前端配色，不另造颜色。
+#   前端色值：蓝 #4AABEA / 紫 #7B61FF / 青 #35E0C8 / 米白 #F4F3EF
+#   纸面用其加深版，保证打印可读；正文仍为黑，副标题沿用模板 #595959。
+APP_BLUE = HexColor("#4AABEA")
+APP_VIOLET = HexColor("#6C58F0")
+APP_TEAL = HexColor("#2FBFAF")
+PRIMARY = APP_VIOLET          # 标题、章节小标题、字段标签
+ACCENT = APP_BLUE             # 分隔线、表头底色的来源色
+BODY_TEXT = HexColor("#000000")   # 正文纯黑，与模板一致
+MUTED = HexColor("#595959")       # 英文副标题、备注（模板原值）
+LINE = HexColor("#c9d2e3")
+SOFT_BG = HexColor("#eef1ff")     # 表头浅底（蓝紫同系、5% 浓度）
 
 FALLBACK_FONT = "Helvetica"
 
@@ -193,9 +197,9 @@ def grid_table(header: list[str], rows: list[list[str]], styles: dict,
     data += [[Paragraph(str(c), styles["cell"]) for c in row] for row in rows or [["—"] * len(header)]]
     table = Table(data, colWidths=col_widths, hAlign="LEFT", repeatRows=1)
     table.setStyle([
-        # 2026-12-05：完全跟随模板 —— 表头白底黑字，数据行不隔色
-        ("BACKGROUND", (0, 0), (-1, -1), colors.white),
-        ("TEXTCOLOR", (0, 0), (-1, 0), BODY_TEXT),
+        # 2026-12-05：表头用明鉴蓝紫的浅底 + 深字；数据行不隔色（保持纸面干净）
+        ("BACKGROUND", (0, 0), (-1, 0), SOFT_BG),
+        ("TEXTCOLOR", (0, 0), (-1, 0), PRIMARY),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("GRID", (0, 0), (-1, -1), 0.4, LINE),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
