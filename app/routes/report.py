@@ -86,5 +86,8 @@ def _download(report_id: str):
     path = reports.find_report(report_id)
     if path is None:
         return jsonify({"success": False, "message": f"报告 {report_id} 不存在"}), 404
-    return send_file(path, mimetype="application/pdf", as_attachment=True,
+    # 2026-12-05：加 ?inline=1 —— 部分环境「下载」会被浏览器拦（另存对话框被忽略即取消），
+    #   提供直接在新标签阅读 PDF 的兜底路径。
+    inline = request.args.get("inline") == "1"
+    return send_file(path, mimetype="application/pdf", as_attachment=not inline,
                      download_name=f"VeriLens鉴定报告_{report_id}.pdf")
