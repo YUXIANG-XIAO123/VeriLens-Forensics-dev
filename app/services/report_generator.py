@@ -450,7 +450,7 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
         Paragraph("二、送检材料", styles["h1"]),
         Paragraph("本次鉴定所依据的送检材料如下表所列：", styles["body"]),
         layout.grid_table(
-            ["序号", "材料名称", "文件信息", "格式／分辨率", "来源", "备注"],
+            ["#", "材料名称", "文件信息", "格式/分辨率", "来源", "备注"],
             [[
                 "1",
                 escape(_txt_from(payload, "送检文件")),
@@ -460,7 +460,7 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
                 "原始文件",
             ]],
             styles,
-            col_widths=[cw * 0.08, cw * 0.22, cw * 0.38, cw * 0.12, cw * 0.10, cw * 0.10],
+            col_widths=[cw * 0.05, cw * 0.22, cw * 0.40, cw * 0.15, cw * 0.09, cw * 0.09],
         ),
         Spacer(1, 6),
         Paragraph(f"完整性校验：检材文件 SHA-256 哈希值为 {escape(_txt_from(payload, '图像指纹（SHA-256）'))}，"
