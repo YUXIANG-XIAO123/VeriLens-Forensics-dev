@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261209a">
+<link rel="stylesheet" href="revamp.css?v=20261210a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -47,11 +47,23 @@
   <div class="rv-body">
   <aside class="rv-rail rv-pro" aria-label="专业导航">
     <button type="button" class="rv-rail__new" id="railNew">＋ 新建送检</button>
+    <!-- 2026-12-08（B）：专业模式下顶栏 .rv-nav 由 CSS 隐藏（body[data-ui-mode="pro"] .rv-nav），
+         侧栏成为唯一导航，故工作区补齐「送检」，与顶栏四项一一对应。 -->
     <div class="rv-rail__group">
       <span class="rv-rail__label">工作区</span>
+      <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="upload" aria-selected="false">送检</button>
       <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="pending" aria-selected="false">队列<span class="rv-nav__count" id="railPendingCount"></span></button>
+      <button type="button" class="rv-nav__item rv-rail__item rv-rail__item--sub" role="tab" data-section="source" aria-selected="false">版本对比</button>
       <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="archive" aria-selected="false">档案</button>
-      <button type="button" class="rv-nav__item rv-rail__item rv-rail__item--sub" role="tab" data-section="source" aria-selected="false">· 版本对比</button>
+    </div>
+    <!-- 2026-12-08（B）：专业工具四项只做锚点/触发器，不是分区 tab，故不带 .rv-nav__item
+         也不带 data-section —— 避免被 showSection 的分区切换逻辑接管。 -->
+    <div class="rv-rail__group">
+      <span class="rv-rail__label">专业工具</span>
+      <button type="button" class="rv-rail__tool" data-tool="params">参数台</button>
+      <button type="button" class="rv-rail__tool" data-tool="channels">通道明细</button>
+      <button type="button" class="rv-rail__tool" data-tool="export">导出</button>
+      <button type="button" class="rv-rail__tool" data-tool="batch">批量</button>
     </div>
     <div class="rv-rail__session">
       <span class="rv-rail__label">本次会话</span>
@@ -62,6 +74,8 @@
         <dt>内核</dt><dd id="railKernel">—</dd>
       </dl>
     </div>
+    <!-- 2026-12-08（B）：专业工具点到不可用位置时的行内提示（不弹窗） -->
+    <p class="rv-rail__msg" id="railMsg" hidden></p>
   </aside>
 
   <!-- ============================================================ 上传图片 -->
@@ -134,6 +148,47 @@
         <p class="rv-hint" id="confirmHint">等待选择图片</p>
       </section>
     </div>
+
+    <!-- 2026-12-08（C）：判读参数台 —— 仅专业模式可见（.rv-pro），位于 02 面板之后、结果区之前。
+         默认值即契约 §12 取值；四项全为默认时 /api/analyze 请求体不带 params 字段，
+         保证默认路径与改动前完全一致。 -->
+    <section class="rv-panel rv-paramtable rv-pro" id="paramTable">
+      <div class="rv-panel__head rv-paramtable__head">
+        <span class="rv-eyebrow">Params</span>
+        <h2 id="paramTableTitle">判读参数台<span class="rv-paramtable__chip" id="paramChip" hidden>非默认参数</span></h2>
+        <p>默认值即契约 §12 取值；改动只对本次分析生效，报告会标注「非默认参数」</p>
+      </div>
+      <div class="rv-paramtable__grid">
+        <label class="rv-paramtable__field" data-pfield="w_deep">
+          <span class="rv-paramtable__k">深度通道权重</span>
+          <code class="rv-paramtable__code">w_deep</code>
+          <input type="number" id="ppWDeep" min="0.5" max="1" step="0.05" value="0.7" inputmode="decimal">
+          <span class="rv-paramtable__hint">0.50–1.00 · 步进 0.05 · 默认 0.70</span>
+        </label>
+        <label class="rv-paramtable__field" data-pfield="conflict_deep_max">
+          <span class="rv-paramtable__k">冲突阈值-深度分</span>
+          <code class="rv-paramtable__code">conflict_deep_max</code>
+          <input type="number" id="ppConflictDeep" min="5" max="30" step="1" value="15" inputmode="numeric">
+          <span class="rv-paramtable__hint">5–30 · 步进 1 · 默认 15</span>
+        </label>
+        <label class="rv-paramtable__field" data-pfield="conflict_trad_min">
+          <span class="rv-paramtable__k">冲突阈值-传统分</span>
+          <code class="rv-paramtable__code">conflict_trad_min</code>
+          <input type="number" id="ppConflictTrad" min="30" max="70" step="1" value="40" inputmode="numeric">
+          <span class="rv-paramtable__hint">30–70 · 步进 1 · 默认 40</span>
+        </label>
+        <label class="rv-paramtable__field" data-pfield="deep_timeout">
+          <span class="rv-paramtable__k">深度推理超时</span>
+          <code class="rv-paramtable__code">deep_timeout</code>
+          <input type="number" id="ppDeepTimeout" min="10" max="120" step="5" value="60" inputmode="numeric">
+          <span class="rv-paramtable__hint">10–120 秒 · 步进 5 · 默认 60</span>
+        </label>
+      </div>
+      <div class="rv-paramtable__acts">
+        <button type="button" class="ak-button ak-button--outline rv-actbtn" id="ppReset">恢复默认</button>
+        <span class="rv-paramtable__msg" id="ppMsg" role="status">当前为默认参数，请求体不带 params</span>
+      </div>
+    </section>
 
     <!-- 结果态摘要：01 / 02 收起后，这里替代它们的头部信息 -->
     <div class="rv-runbar" id="runBar" hidden>
@@ -225,7 +280,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261205a"></script>
+<script src="revamp.js?v=20261210a"></script>
 <script>
 (function () {
   "use strict";
@@ -501,9 +556,14 @@
 
   var uploadNav = document.querySelector('.rv-nav__item[data-section="upload"]');
   function setUploadNavLocked(locked) {
+    /* 2026-12-08（B）：专业模式下侧栏也有「送检」入口（同 .rv-nav__item），
+       两处必须同步置灰，否则结果态从侧栏还能点回上传分区。 */
+    var all = document.querySelectorAll('.rv-nav__item[data-section="upload"]');
     if (!uploadNav) return;
-    if (locked) uploadNav.setAttribute("aria-disabled", "true");
-    else uploadNav.removeAttribute("aria-disabled");
+    for (var i = 0; i < all.length; i++) {
+      if (locked) all[i].setAttribute("aria-disabled", "true");
+      else all[i].removeAttribute("aria-disabled");
+    }
   }
 
   function setModeSwitchLocked(locked) {
@@ -546,8 +606,8 @@
     var stopTimeline = startStageTimeline();
 
     var call = payload.file
-      ? RV.analyzeFile(payload.file, payload.kernel, state.guess, payload.selectionSource)
-      : RV.analyzeArchived(payload.caseId, payload.filename, payload.kernel);
+      ? RV.analyzeFile(payload.file, payload.kernel, state.guess, payload.selectionSource, payload.params)
+      : RV.analyzeArchived(payload.caseId, payload.filename, payload.kernel, payload.params);
 
     call.then(function (res) {
       stopTimeline();
@@ -590,6 +650,75 @@
     });
   }
 
+  /* ------------------------------------------------- 判读参数台（2026-12-08，C）
+     默认值即契约 §12 取值。四项全为默认时 /api/analyze 不带 params 字段，
+     保证默认路径与改动前完全一致；任一偏离才带 params 并在标题旁亮 chip。
+     范围校验前端先做一遍（标红 + 拦提交），后端仍会二次钳制。 */
+  var PP_FIELDS = [
+    { key: "w_deep", id: "ppWDeep", min: 0.5, max: 1, def: 0.7, digits: 2 },
+    { key: "conflict_deep_max", id: "ppConflictDeep", min: 5, max: 30, def: 15, digits: 0 },
+    { key: "conflict_trad_min", id: "ppConflictTrad", min: 30, max: 70, def: 40, digits: 0 },
+    { key: "deep_timeout", id: "ppDeepTimeout", min: 10, max: 120, def: 60, digits: 0 }
+  ];
+
+  function ppNum(el) {
+    if (!el) return null;
+    var v = parseFloat(String(el.value).trim());
+    return isNaN(v) ? null : v;
+  }
+  function ppInRange(f, v) { return v !== null && v >= f.min && v <= f.max; }
+
+  /* 读当前参数 → { params|null, invalid:[field], nondefault:bool } */
+  function ppCollect() {
+    var invalid = [], values = {}, nondefault = false;
+    PP_FIELDS.forEach(function (f) {
+      var v = ppNum($(f.id));
+      if (!ppInRange(f, v)) { invalid.push(f); return; }
+      values[f.key] = (f.digits === 0) ? Math.round(v) : Math.round(v * 100) / 100;
+      if (Math.abs(v - f.def) > 1e-9) nondefault = true;
+    });
+    return {
+      params: (nondefault && !invalid.length) ? values : null,
+      invalid: invalid,
+      nondefault: nondefault
+    };
+  }
+
+  function ppRender() {
+    var r = ppCollect();
+    PP_FIELDS.forEach(function (f) {
+      var el = $(f.id);
+      var wrap = el ? el.parentElement : null;
+      if (wrap) wrap.classList.toggle("is-invalid", !ppInRange(f, ppNum(el)));
+    });
+    var chip = $("paramChip");
+    if (chip) chip.hidden = !r.nondefault;
+    var msg = $("ppMsg");
+    if (msg) {
+      msg.classList.toggle("is-bad", r.invalid.length > 0);
+      msg.textContent = r.invalid.length
+        ? "参数超出范围：" + r.invalid.map(function (f) { return f.key; }).join(" / ")
+          + "（已标红，无法提交）"
+        : (r.nondefault
+          ? "非默认参数：本次请求体将带上 params，报告会标注"
+          : "当前为默认参数，请求体不带 params");
+    }
+    return r;
+  }
+
+  PP_FIELDS.forEach(function (f) {
+    var el = $(f.id);
+    if (el) el.addEventListener("input", ppRender);
+    if (el) el.addEventListener("change", ppRender);
+  });
+  if ($("ppReset")) {
+    $("ppReset").addEventListener("click", function () {
+      PP_FIELDS.forEach(function (f) { var el = $(f.id); if (el) el.value = String(f.def); });
+      ppRender();
+    });
+  }
+  ppRender();
+
   // 第一步：确认当前路径（域与内核）—— 只确认，不触发分析
   $("domainConfirmBtn").addEventListener("click", function () {
     if (!state.file) return;
@@ -613,6 +742,16 @@
       $("confirmHint").textContent = "请先选择检测模式再开始分析。";
       return;
     }
+    // 2026-12-08（C）：参数超范围时拦在提交之前，不放行到后端
+    var pp = ppRender();
+    if (pp.invalid.length) {
+      $("confirmHint").textContent = "判读参数超出范围（"
+        + pp.invalid.map(function (f) { return f.key; }).join(" / ") + "），请先修正标红的输入框。";
+      if ($("paramTable") && !$("paramTable").hidden) {
+        $("paramTable").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
     $("submitBtn").disabled = true;
     $("domainConfirmBtn").disabled = true;
     $("confirmHint").textContent = "已确认，分析中…";
@@ -620,7 +759,8 @@
       file: state.file,
       kernel: $("kernelSelect").value,
       selectionSource: (state.guess && state.guess.available &&
-        $("kernelSelect").value === state.guess.kernel) ? "auto" : "manual"
+        $("kernelSelect").value === state.guess.kernel) ? "auto" : "manual",
+      params: pp.params   // 全为默认时为 null → 请求体不带 params
     });
   });
 
@@ -1046,6 +1186,68 @@
     showSection("upload");
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
+
+  /* 2026-12-08（B）：侧栏「专业工具」四项 —— 只做锚点/触发器，不新增分区、
+     不新增 data-section，四项都不是 tab（不带 .rv-nav__item，故不参与 aria-selected 同步）。 */
+  (function () {
+    var railMsg = $("railMsg"), msgTimer = null;
+    function say(text) {
+      if (!railMsg) return;
+      railMsg.textContent = text;
+      railMsg.hidden = false;
+      clearTimeout(msgTimer);
+      msgTimer = setTimeout(function () { railMsg.hidden = true; }, 3600);
+    }
+    function focusFirst(box, sel) {
+      if (!box) return;
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+      var t = sel ? box.querySelector(sel) : null;
+      if (t && typeof t.focus === "function") {
+        setTimeout(function () { t.focus({ preventScroll: true }); }, 360);
+      }
+    }
+    var inResult = function () { return $("workbench").dataset.mode === "result"; };
+    var TOOLS = {
+      params: function () {
+        if (inResult()) return say("本次送检已开始，重新送检后可改参数台");
+        showSection("upload");
+        setTimeout(function () { focusFirst($("paramTable"), "#ppWDeep"); }, 60);
+      },
+      channels: function () {
+        showSection("upload");
+        setTimeout(function () {
+          var box = document.querySelector(".rv-kernels");
+          if (!box) return say("通道明细未就绪");
+          focusFirst(box, ".rv-kernel");
+        }, 60);
+      },
+      export: function () {
+        // 复用既有「导出」按钮与其菜单逻辑，不在这里重写导出行为。
+        // 2026-12-08：必须延到下一个宏任务再 click —— 导出菜单挂了一个
+        // 「点外面就关」的 document 监听，同步点会在本次点击事件继续冒泡到
+        // document 时被立刻关掉（表现为菜单闪一下又消失）。
+        if (!state.last && !RV.readAnalysis()) return say("导出：先完成一次分析");
+        var btn = $("exportBtn");
+        if (!btn || $("runBar").hidden) return say("导出：结果摘要条不在当前视图");
+        setTimeout(function () { btn.click(); }, 0);
+      },
+      batch: function () {
+        // 批量操作在「待复核」分区（.rv-batch），先切分区再定位
+        showSection("pending");
+        setTimeout(function () {
+          var box = $("pendingBatch");
+          if (!box) return say("批量操作未就绪");
+          focusFirst(box, "#pendingAll");
+        }, 120);
+      }
+    };
+    document.querySelectorAll(".rv-rail__tool").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var fn = TOOLS[b.dataset.tool];
+        if (fn) fn();
+      });
+    });
+  })();
 
   /* 专业模式的产出动作：导出 JSON / 复制摘要（2026-11-20） */
   /* 导出菜单（2026-11-20）：一个按钮两项；JSON 含内部路径与权重，标注勿外发 */

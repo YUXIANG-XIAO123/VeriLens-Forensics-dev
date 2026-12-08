@@ -1537,3 +1537,138 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
 
 /* 2026-12-05：分析未完成时顶栏报告入口不可点（原来 aria-disabled 只是语义，仍可点进空页） */
 .ak-button[aria-disabled="true"]{opacity:.45; cursor:not-allowed; pointer-events:none}
+
+/* ---------------------------------------------------------------------------
+   2026-12-08（B+C）：专业侧栏「专业工具」分组 + 判读参数台
+   全部为新增规则，不改动上面任何既有选择器；配色沿用专业视图的紫系（#7B61FF）。
+   ------------------------------------------------------------------------- */
+
+/* B：专业工具四项。与「工作区」的 tab 刻意区分：没有选中态、左侧挂一条短杠，
+   表明它们是锚点/触发器，不是分区。 */
+.rv-rail__tool {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 7px 10px 7px 20px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+.rv-rail__tool::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 5px;
+  height: 1px;
+  margin-top: -1px;
+  background: currentColor;
+  opacity: .55;
+}
+.rv-rail__tool:hover,
+.rv-rail__tool:focus-visible { color: var(--ak-text-primary); background: rgba(123, 97, 255, .07); }
+.rv-rail__msg {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid #7B61FF;
+  background: rgba(123, 97, 255, .12);
+  color: #E8E4FF;
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+.rv-rail__msg[hidden] { display: none; }
+
+/* C：判读参数台。四组控件等宽排开，每组自带默认值提示与范围。 */
+.rv-paramtable__head h2 { display: flex; align-items: center; gap: var(--ak-space-3); flex-wrap: wrap; }
+.rv-paramtable__chip {
+  padding: 2px 8px;
+  border: 1px solid rgba(53, 224, 200, .55);
+  background: color-mix(in srgb, #35E0C8 22%, transparent);
+  color: #9BF3E6;
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1.6;
+}
+.rv-paramtable__chip[hidden] { display: none; }
+.rv-paramtable__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ak-space-4);
+  margin-top: var(--ak-space-2);
+}
+.rv-paramtable__field {
+  display: grid;
+  gap: 6px;
+  padding: var(--ak-space-3);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 12%, transparent);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 40%, transparent);
+}
+.rv-paramtable__k {
+  color: var(--ak-text-primary);
+  font-family: var(--ak-font-serif);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.rv-paramtable__code {
+  color: #9C8CFF;
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  letter-spacing: .04em;
+}
+.rv-paramtable__field input[type="number"] {
+  min-height: 34px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 var(--ak-space-3);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 22%, transparent);
+  background: var(--ak-surface-inverse);
+  color: var(--ak-text-primary);
+  font-family: var(--ak-font-mono);
+  font-size: .9375rem;
+}
+.rv-paramtable__field input[type="number"]:focus-visible {
+  outline: var(--ak-focus-width) solid var(--ak-focus-color);
+  outline-offset: var(--ak-focus-offset);
+}
+.rv-paramtable__hint {
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .6875rem;
+  line-height: 1.5;
+}
+.rv-paramtable__field.is-invalid { border-color: var(--ak-signal-danger); }
+.rv-paramtable__field.is-invalid input[type="number"] {
+  border-color: var(--ak-signal-danger);
+  box-shadow: 0 0 0 1px var(--ak-signal-danger);
+}
+.rv-paramtable__field.is-invalid .rv-paramtable__hint { color: var(--ak-signal-danger); }
+.rv-paramtable__acts {
+  display: flex;
+  align-items: center;
+  gap: var(--ak-space-4);
+  margin-top: var(--ak-space-4);
+}
+.rv-paramtable__msg {
+  color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono);
+  font-size: .75rem;
+}
+.rv-paramtable__msg.is-bad { color: var(--ak-signal-danger); }
+
+/* 结果态只留结论：参数台收进上传态（与 01 / 02 一起收起），避免结果页出现可改参数 */
+#workbench[data-mode="result"] .rv-paramtable { display: none; }
+
+@media (max-width: 1080px) {
+  .rv-paramtable__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .rv-paramtable__grid { grid-template-columns: minmax(0, 1fr); }
+}

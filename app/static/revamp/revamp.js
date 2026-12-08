@@ -698,6 +698,11 @@
       interpNotices += noteBlock("danger", "不一致", "两个检测结果对不上",
         "一个说有改动，另一个说没发现。系统不替你下结论，建议人工核对原图。");
     }
+    /* 2026-12-08（C）：本次分析用了非默认判读参数时提示一次（报告侧另有标注） */
+    if (f.params_nondefault) {
+      interpNotices += noteBlock("warning", "非默认参数", "本次使用非默认参数，报告已标注",
+        "判读参数只对本次分析生效；报告页会把非默认参数一并标注，复核时请按该口径解读分数。");
+    }
 
     var html = '';
 
@@ -758,6 +763,22 @@
       : (loc0.source === "deep" ? "深度内核" : "—");
     var locCount = (loc0.boxes || []).length;
     var weights = (f.detail && f.detail.weights) || null;
+    /* 2026-12-08（C）：实际生效的判读参数（后端 data.final.params_used）。
+       旧缓存 / 后端未返回时不显示该行，保持「一律取后端返回值」的纪律。 */
+    var pu = f.params_used || null;
+    var paramsUsedText = (function () {
+      if (!pu) return "";
+      var parts = [];
+      if (pu.w_deep !== undefined && pu.w_deep !== null) parts.push("深度权重 " + pu.w_deep);
+      if (pu.conflict_deep_max !== undefined && pu.conflict_deep_max !== null) {
+        parts.push("冲突线 深度 " + pu.conflict_deep_max);
+      }
+      if (pu.conflict_trad_min !== undefined && pu.conflict_trad_min !== null) {
+        parts.push("传统 " + pu.conflict_trad_min);
+      }
+      if (pu.deep_timeout !== undefined && pu.deep_timeout !== null) parts.push("超时 " + pu.deep_timeout + "s");
+      return parts.length ? parts.join(" · ") : "";
+    })();
     var basisRows = [
       ["判定通道", MODE_TEXT[f.mode] || f.mode || "—"],
       ["最终分取自", CHANNEL_TEXT[f.final_channel] || "—"],
@@ -768,6 +789,8 @@
       ["适用域声明", scopeNote(used)],
       ["证据冲突", f.evidence_conflict ? "是" : "否"]
     ];
+    /* 紧跟在「融合权重」后面，读的是后端回传的实际生效值 */
+    if (paramsUsedText) basisRows.splice(3, 0, ["生效参数", paramsUsedText]);
     var basisDl = basisRows.map(function (kv) {
       return '<dt>' + esc(kv[0]) + '</dt><dd>' + esc(kv[1]) + '</dd>';
     }).join("");
@@ -905,7 +928,10 @@
   }
 
   /* ------------------------------------------------------------------ 上传与分析 */
-  function analyzeFile(file, kernel, guess, selectionSource) {
+  /* 2026-12-08（C）：判读参数台。params 为可选第 5/4 参：
+     四项全为默认时调用方传 null，请求体不带 params 字段（默认路径与改动前完全一致）；
+     任一偏离默认才带，多部分表单按 JSON 字符串放在 params 字段里，JSON 模式直接放对象。 */
+  function analyzeFile(file, kernel, guess, selectionSource, params) {
     var form = new FormData();
     form.append("file", file, file.name);
     form.append("kernel", kernel || "auto");
@@ -914,11 +940,14 @@
       form.append("guess_confidence", String(guess.confidence || ""));
     }
     form.append("selection_source", selectionSource || "default");
+    if (params) form.append("params", JSON.stringify(params));
     return postForm("/api/analyze", form);
   }
 
-  function analyzeArchived(caseId, filename, kernel) {
-    return postJSON("/api/analyze", { case_id: caseId, filename: filename, kernel: kernel || "auto" });
+  function analyzeArchived(caseId, filename, kernel, params) {
+    var body = { case_id: caseId, filename: filename, kernel: kernel || "auto" };
+    if (params) body.params = params;
+    return postJSON("/api/analyze", body);
   }
 
   global.RV = {
