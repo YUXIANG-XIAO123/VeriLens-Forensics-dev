@@ -600,17 +600,25 @@
      - 没命中（重载 / history 回退时 referrer 为空）时，用 sessionStorage 里的上一次
        分析重建结果态。RV.readAnalysis() 存的就是 /api/analyze 的完整 data，可直接重绘，
        不需要重新请求后端，也不写任何存证数据。 */
-  function restoreLastResult() {
+  function restoreLastResult(mode) {
     var data = RV.readAnalysis();
     if (!data || !data.final) return false;
+    /* 2026-12-11：先还原进入报告页前的模式，再重绘 —— renderResult 的 pro / general
+       分支要按这个模式选结构；重绘后把模式开关锁上，与「活结果」一致
+       （活结果是在 runAnalysis 里 setModeSwitchLocked(true) 的）。
+       这里直接走 applyMode，不经过按钮点击，所以结果态下的锁不会挡住这一次还原。 */
+    var m = (mode === "pro") ? "pro" : "general";
+    if (document.body.dataset.uiMode !== m) applyMode(m);
     var img = data.image || {}, f = data.final || {};
     state.last = data;
+    state.lockedMode = m;
+    setModeSwitchLocked(true);
     enterResultMode(
       img.original_name || img.filename || "已存证文件",
       (f.score != null ? f.score + " 分 · " : "") + (f.risk_level || "—")
         + (data.kernel_used ? " · " + RV.kernelLabel(data.kernel_used) : ""));
     $("stagePanel").hidden = true;
-    RV.renderResult($("resultBox"), data);
+    RV.renderResult($("resultBox"), data, m);
     updateRailSession(data);
     return true;
   }
@@ -1176,28 +1184,32 @@
   var deepSection = qs.get("section");
 
   /* ------------------------------------------------------- 显示模式：通用 / 专业 */
-  (function () {
-    var MODE_KEY = "vl_ui_mode";
+  /* 2026-12-11：applyMode 从原来的内层 IIFE 提到函数作用域，让「从报告页返回时恢复
+     进入前模式」直接复用同一段切换逻辑（不另写一套）。按钮点击与启动行为完全不变。 */
+  var MODE_KEY = "vl_ui_mode";
+  function applyMode(m) {
+    document.body.dataset.uiMode = m;
     var btns = document.querySelectorAll(".rv-mode__btn");
-    function applyMode(m) {
-      document.body.dataset.uiMode = m;
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].setAttribute("aria-pressed", btns[i].dataset.mode === m ? "true" : "false");
-      }
-      try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
-      // 2026-11-20：配色与位移全部由 body[data-ui-mode] 的 CSS 控制，不再写行内样式
-      // 结果页的技术细节：专业模式自动展开，通用模式收起
-      var tech = document.getElementById("techDetails");
-      if (tech) tech.open = (m === "pro");
-      // 分析面板空闲时按新模式重画（运行中不动，避免覆盖进度）
-      var live = document.querySelector("#stageBox .rv-prog:not(.rv-prog--idle)");
-      if (!live) { try { renderStageIdle(); } catch (e) { /* 启动早期可能未就绪 */ } }
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute("aria-pressed", btns[i].dataset.mode === m ? "true" : "false");
     }
+    try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
+    // 2026-11-20：配色与位移全部由 body[data-ui-mode] 的 CSS 控制，不再写行内样式
+    // 结果页的技术细节：专业模式自动展开，通用模式收起
+    var tech = document.getElementById("techDetails");
+    if (tech) tech.open = (m === "pro");
+    // 分析面板空闲时按新模式重画（运行中不动，避免覆盖进度）
+    var live = document.querySelector("#stageBox .rv-prog:not(.rv-prog--idle)");
+    if (!live) { try { renderStageIdle(); } catch (e) { /* 启动早期可能未就绪 */ } }
+  }
+  (function () {
+    var btns = document.querySelectorAll(".rv-mode__btn");
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener("click", function () { applyMode(this.dataset.mode); });
     }
     /* 2026-11-26 Owner：入口一律「通用」，不恢复上次选择；
-       专业视图只能由用户当场切换（避免别人打开就落到专业界面）。 */
+       专业视图只能由用户当场切换（避免别人打开就落到专业界面）。
+       例外（2026-12-11）：从报告页「返回工作台」且带结果态还原时，按进入报告前的模式还原一次。 */
     applyMode("general");
   })();
 
@@ -1336,7 +1348,9 @@
 
   /* 2026-12-11：从报告页返回时保住结果态。只认两个来源 ——
      URL 上的 ?restore=1（JS 失效 / 新标签页打开的兜底），或报告页回退前留下的 20 秒内标记
-     （history.back() 触发重新加载、referrer 为空时靠它）。标记读一次即清，不会长期残留。 */
+     （history.back() 触发重新加载、referrer 为空时靠它）。标记读一次即清，不会长期残留。
+     2026-12-11：同时还原进入报告页前的显示模式（report.html 回退时写入 vl_restore_mode），
+     专业模式进去就回专业模式，通用就回通用；标记缺失时保持默认（通用）。 */
   (function () {
     var want = qs.get("restore") === "1";
     if (!want) {
@@ -1345,8 +1359,17 @@
         want = !!t && (Date.now() - t) < 20000;
       } catch (e) { want = false; }
     }
-    try { sessionStorage.removeItem("vl_restore_result"); } catch (e) { /* 隐私模式忽略 */ }
-    if (want && !(deepCase && deepFile)) restoreLastResult();
+    var mode = "general";
+    try {
+      var sm = sessionStorage.getItem("vl_restore_mode");
+      if (sm === "pro" || sm === "general") mode = sm;
+    } catch (e) { mode = "general"; }
+    // 一次性标记：无论这次用不用，读完即清，避免下次误用
+    try {
+      sessionStorage.removeItem("vl_restore_result");
+      sessionStorage.removeItem("vl_restore_mode");
+    } catch (e) { /* 隐私模式忽略 */ }
+    if (want && !(deepCase && deepFile)) restoreLastResult(mode);
   })();
 
   renderStageIdle();

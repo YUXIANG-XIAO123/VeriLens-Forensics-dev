@@ -167,14 +167,19 @@
      ① 从工作台过来的（referrer 含 /workbench）→ history.back()，走 bfcache 回到点击那一帧；
      ② bfcache 可能不生效（此时 history 回退会重新加载，且 referrer 通常为空）→
         回退前先往 sessionStorage 放一个带时间戳的标记，工作台加载时读到就重建结果态；
-     ③ JS 完全不可用时，靠 href 的 ?restore=1 兜底。 */
+     ③ JS 完全不可用时，靠 href 的 ?restore=1 兜底。
+     2026-12-11：回退前把「进入报告页时的显示模式」一起存下（工作台切换模式时会写
+     localStorage 的 vl_ui_mode），返回后按它还原 —— 专业进去就回专业，通用就回通用。 */
   (function () {
     var back = $("backBtn");
     if (!back) return;
     back.addEventListener("click", function (ev) {
       if (!document.referrer || document.referrer.indexOf("/workbench") < 0) return;  // 走 href
       ev.preventDefault();
-      try { sessionStorage.setItem("vl_restore_result", String(Date.now())); } catch (e) { /* 隐私模式 */ }
+      try {
+        sessionStorage.setItem("vl_restore_result", String(Date.now()));
+        sessionStorage.setItem("vl_restore_mode", localStorage.getItem("vl_ui_mode") || "general");
+      } catch (e) { /* 隐私模式 */ }
       history.back();
     });
   })();
