@@ -1738,16 +1738,30 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
    像贴了张白纸。这里只覆盖本项目 .rv-section 内的实例，不动 vendor。
    disabled 用 0.45 透明度 + not-allowed，而不是 vendor 的整块灰。
    --------------------------------------------------------------------------- */
+/* 2026-12-08：行内操作按钮与行底色解耦 —— 底色必须是**实心**的。
+   原来用 transparent，等于把按钮挖了个洞透出行底，行一悬停/选中变紫，按钮跟着变紫，
+   看着像整行高亮。这里三种状态都给不透明值，任何行色都透不上来：
+     常态 #141820 ＝ rgba(20,24,32,.86) 叠在行底上的实际颜色
+     悬停 #353840 ＝ 14% 白叠在常态色上（白灰，不用紫）
+     按下 #43464d ＝ 20% 白叠在常态色上
+   置灰仍用 opacity:.45，底色不变，所以不会又透出紫色。 */
 .rv-section .ak-button--outline {
-  background: transparent;
+  background: #141820;
   border: 1px solid rgba(255, 255, 255, .18);
   color: var(--ak-text-secondary);
   box-shadow: none;
 }
-.rv-section .ak-button--outline:hover {
-  background: rgba(123, 97, 255, .14);
-  border-color: rgba(123, 97, 255, .55);
+.rv-section .ak-button--outline:hover,
+.rv-section .ak-button--outline:focus-visible {
+  background: #353840;
+  border-color: rgba(255, 255, 255, .42);
   color: var(--ak-text-primary);
+  /* vendor 的 .ak-button:hover 带 brightness 滤镜，会把上面这个值再提亮 ~10%
+     （实测像素 #393C45），这里归零，保证悬停色就是规格里的 #353840 */
+  filter: none;
+}
+.rv-section .ak-button--outline:active {
+  background: #43464d;
 }
 .rv-section .ak-button--outline:disabled,
 .rv-section .ak-button--outline[aria-disabled="true"] {
