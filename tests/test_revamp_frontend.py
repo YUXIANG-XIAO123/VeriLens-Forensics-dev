@@ -66,8 +66,10 @@ def test_revamp_index_has_four_sections():
     assert re.findall(r'<button[^>]*data-section="(\w+)"', nav_html) == \
         ["upload", "pending", "source", "archive"], \
         "导航顺序应为 上传图片 → 待复核 → 同源对比 → 历史档案"
-    assert re.findall(r'data-panel="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
-        "分区容器顺序应与导航一致"
+    # 2026-12-08：只匹配 <section ... data-panel="...">，避免把 JS 里的选择器字符串
+    # （导出逻辑里的 document.querySelector('.rv-section[data-panel="upload"]')）也算进来
+    assert re.findall(r'<section[^>]*data-panel="(\w+)"', src) == \
+        ["upload", "pending", "source", "archive"], "分区容器顺序应与导航一致"
 
     # 专业左栏（2026-12-08）：工作区 4 项与顶栏一一对应（送检/队列/版本对比/档案）；
     # 专业工具 4 项不带 data-section
@@ -91,7 +93,19 @@ def test_revamp_documents_entry_data_sources():
     # 断言改为「是否讲清了依据与收录口径」+ 无数据兜底。
     assert "按图片内容判断" in src, "版本对比未说明归组依据"
     assert "只保留最新一条" in src, "待复核未说明收录口径"
-    assert "sessionStorage" not in src, "待复核不应再依赖浏览器会话存储"
+    # 2026-12-08：sessionStorage 现用于「报告页返回恢复结果态」的一次性标记
+    # （vl_restore_result / vl_restore_mode），与待复核队列无关；这里只禁止**其他**用途。
+    # 保留原理：标记的读取/清除语句里必然带 sessionStorage 字样，所以不能按「删词后不应
+    # 出现」来判定（删词后 sessionStorage.getItem(...) 仍在）。改为逐行核查：剥掉注释后，
+    # 每一处 sessionStorage 都必须与那两个标记出现在同一行。
+    assert "vl_restore_result" in src and "vl_restore_mode" in src, "返回恢复标记应存在（回归监控）"
+    code = re.sub(r"/\*.*?\*/", "", src, flags=re.S)      # 去掉 /* */ 块注释
+    code = re.sub(r"^\s*//.*$", "", code, flags=re.M)     # 去掉 // 行注释
+    ss_lines = [ln.strip() for ln in code.splitlines() if "sessionStorage" in ln]
+    assert ss_lines, "报告页返回恢复应使用 sessionStorage（回归监控）"
+    for ln in ss_lines:
+        assert ("vl_restore_result" in ln) or ("vl_restore_mode" in ln), \
+            "sessionStorage 只允许用于报告页返回恢复标记：" + ln[:80]
     for text in ("暂无案例", "暂无待复核记录", "暂无可比对版本"):
         assert text in src, f"缺少无数据兜底文案：{text}"
 
