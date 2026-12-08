@@ -69,11 +69,15 @@ def test_revamp_index_has_four_sections():
     assert re.findall(r'data-panel="(\w+)"', src) == ["upload", "pending", "source", "archive"], \
         "分区容器顺序应与导航一致"
 
-    # 专业左栏（2026-11-20）：队列 → 档案 → 版本对比，上传降级为左栏顶部的动作按钮
+    # 专业左栏（2026-12-08）：工作区 4 项与顶栏一一对应（送检/队列/版本对比/档案）；
+    # 专业工具 4 项不带 data-section
     rail_html = src.split('class="rv-rail', 1)[1].split("</aside>", 1)[0]
-    assert re.findall(r'data-section="(\w+)"', rail_html) == ["pending", "archive", "source"], \
-        "专业左栏顺序应为 队列 → 档案 → 版本对比"
+    assert re.findall(r'data-section="(\w+)"', rail_html) == ["upload", "pending", "source", "archive"], \
+        "专业左栏工作区顺序应为 送检 → 队列 → 版本对比 → 档案"
     assert 'id="railNew"' in rail_html, "专业左栏缺少「新建送检」按钮"
+    # 专业工具四项（2026-12-08）：只做锚点/触发器，不带 data-section，不得被删
+    assert re.findall(r'class="rv-rail__tool"[^>]*>([^<]+)<', rail_html) == \
+        ["参数台", "通道明细", "导出", "批量"], "专业工具顺序应为 参数台 → 通道明细 → 导出 → 批量"
 
 
 def test_revamp_documents_entry_data_sources():
