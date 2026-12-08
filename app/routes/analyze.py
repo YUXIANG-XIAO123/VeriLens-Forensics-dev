@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request
@@ -30,6 +31,36 @@ def _kernel_of(data: dict) -> str:
     """取内核选择参数（默认 auto），非法值交由编排层返回中文错误。"""
     value = data.get("kernel")
     return value if isinstance(value, str) and value else "auto"
+
+
+def _bad_params():
+    """判读参数类型非法时的统一 400 响应。"""
+    return jsonify({"success": False, "message": "params 必须是对象"}), 400
+
+
+def _params_of(data):
+    """解析判读参数（专业模式，2026-12）：返回 (params, 错误响应)。
+
+    - 只接受 JSON 对象；缺省 / 空（`None` / `""` / `{}`）→ `(None, None)`，走默认参数路径；
+    - 类型不是对象 → `(None, 400)`，提示「params 必须是对象」；
+    - multipart 表单里参数只能是字符串，故允许传 JSON 字符串（前端用 FormData 时的形态），
+      解析后仍必须是对象，否则同样 400。
+
+    具体取值钳制在 `analysis.normalize_params()` 里做（本层只管类型）。
+    """
+    if data is None:
+        return None, None
+    if isinstance(data, str):
+        text = data.strip()
+        if not text:
+            return None, None
+        try:
+            data = json.loads(text)
+        except (TypeError, ValueError):
+            return None, _bad_params()
+    if not isinstance(data, dict):
+        return None, _bad_params()
+    return (data or None), None
 
 
 def _sha256_of(path: Path) -> str | None:
@@ -122,6 +153,15 @@ def api_analyze():
     body = body if isinstance(body, dict) else {}
 
     if request.files.get("file"):
+        # 判读参数：multipart 里只能传字符串，_params_of 会尝试按 JSON 解析。
+        # 类型校验先于存证/查案例 —— 请求格式错误（400）优先于「文件不存在」（404）。
+        params, params_error = _params_of(request.form.get("params"))
+    else:
+        params, params_error = _params_of(body.get("params"))
+    if params_error is not None:
+        return params_error
+
+    if request.files.get("file"):
         image, error = _resolve_by_file()
         kernel = _kernel_of(request.form.to_dict())
     else:
@@ -147,7 +187,7 @@ def api_analyze():
 
     result = analysis.run_analysis(image["path"], kernel=kernel,
                                    guess_domain=_gdom, guess_confidence=_gconf,
-                                   selection_source=_src)
+                                   selection_source=_src, params=params)
     if "error" in result:
         return jsonify({"success": False, "message": result["error"]}), 400
 

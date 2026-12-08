@@ -44,6 +44,13 @@
 故此处显式返回：`ok` / `degraded`（仅深度单通道出分）/ `failed`。
 
 权重 `0.7 / 0.3` 为**未标定起点**（§11.1）：W5 前需用双集分布校准，阶段 B 标定后回写契约。
+
+## 判读参数可覆盖（专业模式，2026-12）
+`fuse()` 的三个模块常量（`W_DEEP` / `CONFLICT_DEEP_MAX` / `CONFLICT_TRAD_MIN`）改为
+**带默认值的关键字参数**，默认值与常量完全一致 —— 不传参时行为与改动前逐字节相同。
+调用方（`app/services/analysis.py`）负责取值钳制；本层只按传入值计算，
+并在返回值的 `params_used` / `params_nondefault` 里如实记录本次生效的参数，
+供结果页与 PDF 报告对「非默认参数」留痕（专业模式可追溯）。
 """
 from __future__ import annotations
 
@@ -192,7 +199,39 @@ def _type_segment(kernel: dict, trad: dict, notes: list) -> dict:
     return {"type": "unknown", "confidence": None, "sources": []}
 
 
-def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
+def _as_param(value: Any, default: float) -> tuple[float, bool]:
+    """把判读参数转成有限浮点；非法输入回落默认值（本层不抛异常）。
+
+    返回 `(值, 是否可直接使用)` —— 第二个值供调用方决定是否写一条 note。
+    正常调用路径下编排层已钳制过，这里只是「永不出错」的兜底。
+    """
+    try:
+        got = float(value)
+    except (TypeError, ValueError):
+        return float(default), False
+    if got != got or got in (float("inf"), float("-inf")):  # NaN / ±inf
+        return float(default), False
+    return got, True
+
+
+def _nondefault_params(w_deep: float, conflict_deep_max: float,
+                       conflict_trad_min: float) -> bool:
+    """本次判读参数是否偏离模块默认值（专业模式留痕用）。
+
+    与模块常量逐项比较（浮点容差 1e-9，避免 0.7 与 1-0.3 之类的表示误差误判）。
+    """
+    pairs = (
+        (w_deep, W_DEEP),
+        (conflict_deep_max, CONFLICT_DEEP_MAX),
+        (conflict_trad_min, CONFLICT_TRAD_MIN),
+    )
+    return any(abs(float(got) - float(default)) > 1e-9 for got, default in pairs)
+
+
+def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False,
+         w_deep: float = W_DEEP,
+         conflict_deep_max: float = CONFLICT_DEEP_MAX,
+         conflict_trad_min: float = CONFLICT_TRAD_MIN) -> dict:
     """融合深度内核结果与传统线索结果，输出最终结论（契约 §6 + D13）。
 
     参数：
@@ -204,6 +243,10 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
                     传统仍用于冲突提示 / detail 展示 / 类型对齐。
             False → `final = round(0.7 · kernel.score + 0.3 · trad.score)`（不变）
             ★ 两条路径共用同一 0.7 尺度 —— 判据线、分档线、演示口径 70 分均不变。
+        w_deep: 深度通道权重（默认 W_DEEP = 0.7）。专业模式可调，取值范围由编排层钳制；
+            传统权重恒为 `1 - w_deep`（四舍五入到 3 位），故 `w_deep=0.7 → 0.3` 与契约一致。
+        conflict_deep_max: 「深度未见异常」上界（默认 15.0），`深度分 < 本值` 才可能构成冲突。
+        conflict_trad_min: 「传统线索强烈」下界（默认 40.0），`传统分 >= 本值` 才可能构成冲突。
 
     返回：
         {
@@ -218,13 +261,32 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
           "conclusion": str,              # 可直接展示的中文一句话结论
           "type": {"type": str, "confidence": float | None, "sources": [引擎列表]},  # §11.2
           "detail": {...},                # 两路原始输出 + 权重 + 档位口径 + 说明
+          "params_used": {"w_deep": float, "conflict_deep_max": float,
+                          "conflict_trad_min": float},   # 本次实际生效的判读参数
+          "params_nondefault": bool,      # 上述参数是否偏离模块默认值（专业模式留痕）
         }
 
     本函数不抛异常：两路都不可用时返回 failed + 中文结论（契约 §7.2 系统永远有输出）。
+
+    ★ 默认参数下（不传后三个关键字参数），返回值除新增的 `params_used` /
+      `params_nondefault` 两个键外，其余字段与改动前逐字节一致。
     """
     k: dict = kernel if isinstance(kernel, dict) else {}
     t: dict = trad if isinstance(trad, dict) else {}
     notes: list[str] = []
+
+    # 判读参数兜底：非法值回落默认（编排层已钳制，这里只保证本函数不抛异常）
+    w_deep, w_ok = _as_param(w_deep, W_DEEP)
+    conflict_deep_max, cdm_ok = _as_param(conflict_deep_max, CONFLICT_DEEP_MAX)
+    conflict_trad_min, ctm_ok = _as_param(conflict_trad_min, CONFLICT_TRAD_MIN)
+    for _ok, _name, _val in ((w_ok, "w_deep", w_deep),
+                             (cdm_ok, "conflict_deep_max", conflict_deep_max),
+                             (ctm_ok, "conflict_trad_min", conflict_trad_min)):
+        if not _ok:
+            notes.append(f"判读参数 {_name} 不是有效数字，已回落默认值 {_val:g}")
+    # 传统权重由深度权重推导（契约 §6 两权重之和为 1），不单独开放参数，
+    # 避免出现 w_deep + w_trad != 1 的不自洽输入；四舍五入到 3 位保证 0.7 → 0.3。
+    w_trad: float = round(1.0 - w_deep, 3)
 
     k_score = _score_of(k, _KERNEL_USABLE_STATUS)
     t_score = _score_of(t, _TRAD_USABLE_STATUS)
@@ -235,38 +297,38 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
         status = "ok"
         source = _deep_source(k, notes)
         final_channel = "deep"
-        evidence_conflict = k_score < CONFLICT_DEEP_MAX and t_score >= CONFLICT_TRAD_MIN
+        evidence_conflict = k_score < conflict_deep_max and t_score >= conflict_trad_min
         override_allowed = (not domain_gate) or (k.get("provider") in CONFLICT_OVERRIDE_KERNELS)
         if evidence_conflict and TRAD_OVERRIDE_ON_CONFLICT and override_allowed:
             final = t_score
             final_channel = "traditional"
             notes.append(
-                f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
-                f">= {CONFLICT_TRAD_MIN:g}，按契约 §6 以传统为准"
+                f"证据冲突：深度分 {k_score:g} < {conflict_deep_max:g} 而传统分 {t_score:g} "
+                f">= {conflict_trad_min:g}，按契约 §6 以传统为准"
                 + ("（域门控下仍保留同向性保护，见 §6 / #159 裁定）"
                    if domain_gate else "")
             )
         elif domain_gate:
             # D13 方案 A：主模型主导 —— 只取深度分 × 0.7（尺度不变）
-            final = round(W_DEEP * k_score)
+            final = round(w_deep * k_score)
             notes.append(
                 "域门控（D13 方案 A）：显式选定内核，final 由该域主模型主导 "
-                f"= round({W_DEEP:g} × {k_score:g}) = {final}；传统分 {t_score:g} 作为辅助证据，"
+                f"= round({w_deep:g} × {k_score:g}) = {final}；传统分 {t_score:g} 作为辅助证据，"
                 "不参与加权（判据线与分档线不变）"
             )
             if evidence_conflict:
                 notes.append(
-                    f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
-                    f">= {CONFLICT_TRAD_MIN:g}；该内核不在同向性覆盖白名单内，域门控下不覆盖 final，"
+                    f"证据冲突：深度分 {k_score:g} < {conflict_deep_max:g} 而传统分 {t_score:g} "
+                    f">= {conflict_trad_min:g}；该内核不在同向性覆盖白名单内，域门控下不覆盖 final，"
                     "但按 D13 展示层要求标「证据冲突 + 建议人工复核」"
                 )
         else:
-            final = round(W_DEEP * k_score + W_TRAD * t_score)
+            final = round(w_deep * k_score + w_trad * t_score)
             final_channel = "fused"
             if evidence_conflict:
                 notes.append(
-                    f"证据冲突：深度分 {k_score:g} < {CONFLICT_DEEP_MAX:g} 而传统分 {t_score:g} "
-                    f">= {CONFLICT_TRAD_MIN:g}；传统权重为 {W_TRAD:g}，最终分仍按深度出，"
+                    f"证据冲突：深度分 {k_score:g} < {conflict_deep_max:g} 而传统分 {t_score:g} "
+                    f">= {conflict_trad_min:g}；传统权重为 {w_trad:g}，最终分仍按深度出，"
                     "冲突仅作人工复核提示"
                 )
     elif t_score is not None:
@@ -342,7 +404,7 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
                 "regions": t.get("regions"),
                 "message": t.get("message"),
             },
-            "weights": {"deep": W_DEEP, "traditional": W_TRAD},
+            "weights": {"deep": w_deep, "traditional": w_trad},
             "domain_gate": {
                 "enabled": bool(domain_gate),
                 "scheme": "D13 方案 A（按域门控）" if domain_gate else "契约 §6（双通道加权）",
@@ -352,4 +414,12 @@ def fuse(kernel: dict, trad: dict, *, domain_gate: bool = False) -> dict:
             "band_scheme": "契约 §6（<=12 低 / <=25 轻度 / <=45 中 / <=70 高 / >70 严重）",
             "notes": notes,
         },
+        # 本次实际生效的判读参数 + 是否偏离默认（专业模式：结果页与 PDF 报告据此留痕）。
+        # ★ 编排层可在此基础上追加 deep_timeout（见 app/services/analysis.py）。
+        "params_used": {
+            "w_deep": w_deep,
+            "conflict_deep_max": conflict_deep_max,
+            "conflict_trad_min": conflict_trad_min,
+        },
+        "params_nondefault": _nondefault_params(w_deep, conflict_deep_max, conflict_trad_min),
     }

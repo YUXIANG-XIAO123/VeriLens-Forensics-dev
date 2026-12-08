@@ -10,18 +10,22 @@
 """
 from __future__ import annotations
 
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from forensics.evidence_reading import build_reading
-from forensics.fusion import fuse
+from forensics.fusion import CONFLICT_DEEP_MAX, CONFLICT_TRAD_MIN, W_DEEP, fuse
 from forensics.kernels import get_provider, list_providers
 from forensics.kernels.provider_daily_image import select_deep_provider
 from forensics.method_note import describe_method
 
 from .status_text import copy_for
+
+logger = logging.getLogger(__name__)
 
 DEEP_PROVIDER = "open_vmunet"     # 最终兜底：深度通道优先级见 kernel_provider 的 select_deep_provider()
 TRAD_PROVIDER = "traditional"
@@ -33,6 +37,23 @@ DEEP_TIMEOUT_SEC = 60.0          # 契约 §11.3：深度推理超时上限（�
 MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000×4000）
 VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional",
                  "daily_image", "ai_generated")
+
+# 判读参数（专业模式，2026-12）：允许前端在请求里覆盖融合层的权重 / 冲突阈值 / 超时。
+# 默认值必须与 `forensics/fusion.py` 的模块常量一致 —— 不传 params 时行为与改动前相同。
+DEFAULT_PARAMS: dict[str, float] = {
+    "w_deep": float(W_DEEP),                        # 深度通道权重（传统 = 1 - w_deep）
+    "conflict_deep_max": float(CONFLICT_DEEP_MAX),  # 「深度未见异常」上界
+    "conflict_trad_min": float(CONFLICT_TRAD_MIN),  # 「传统线索强烈」下界
+    "deep_timeout": float(DEEP_TIMEOUT_SEC),        # 深度推理超时（秒）
+}
+
+# 允许区间（闭区间）：超出取边界值，非数字丢弃并回落到默认值。
+PARAM_BOUNDS: dict[str, tuple[float, float]] = {
+    "w_deep": (0.50, 1.00),
+    "conflict_deep_max": (5.0, 30.0),
+    "conflict_trad_min": (30.0, 70.0),
+    "deep_timeout": (10.0, 120.0),
+}
 
 
 def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
@@ -51,6 +72,52 @@ def _failed(provider: str, message: str, elapsed_ms: int = 0) -> dict:
         "source": None,          # §13.4：失败统一取 None
         "meta": {},
     }
+
+
+def _coerce_param(name: str, raw: Any) -> float | None:
+    """把单个判读参数转成浮点并钳制到允许区间；非法输入返回 None（调用方回落默认）。
+
+    - 非数字（字符串 / None / bool / NaN / inf）→ None，并记一条 warning 日志；
+    - 超出 `PARAM_BOUNDS[name]` → 取边界值，并记一条 warning 日志（可追溯，不静默改）。
+    """
+    low, high = PARAM_BOUNDS[name]
+    if isinstance(raw, bool) or raw is None:
+        logger.warning("判读参数 %s=%r 不是数字，已丢弃并回落到默认值 %g", name, raw, DEFAULT_PARAMS[name])
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        logger.warning("判读参数 %s=%r 不是数字，已丢弃并回落到默认值 %g", name, raw, DEFAULT_PARAMS[name])
+        return None
+    if value != value or value in (float("inf"), float("-inf")):  # NaN / ±inf
+        logger.warning("判读参数 %s=%r 不是有限数字，已丢弃并回落到默认值 %g", name, raw, DEFAULT_PARAMS[name])
+        return None
+    clamped = min(max(value, low), high)
+    if clamped != value:
+        logger.warning("判读参数 %s=%g 超出允许区间 [%g, %g]，已取边界值 %g", name, value, low, high, clamped)
+    return clamped
+
+
+def normalize_params(params: dict | None) -> dict:
+    """把请求带来的判读参数钳制为可直接使用的值（缺省项不出现在返回值里）。
+
+    返回的 dict **只包含本次真正提供了且合法的键**（值已钳制），因此调用方用
+    `normalize_params(params).get("w_deep", W_DEEP)` 即可得到「给了就用、没给就用默认」。
+    这样 `params={}` / `params=None` 与不传完全等价（走默认路径）。
+
+    参数：
+        params: 前端传入的判读参数（非 dict 一律按未提供处理，路由层已拦非法类型）
+    """
+    if not isinstance(params, dict):
+        return {}
+    tuned: dict[str, float] = {}
+    for name in PARAM_BOUNDS:
+        if name not in params:
+            continue
+        value = _coerce_param(name, params.get(name))
+        if value is not None:
+            tuned[name] = value
+    return tuned
 
 
 def check_image_size(image_path: str) -> tuple[bool, str]:
@@ -392,7 +459,8 @@ def run_analysis(image_path: str, kernel: str = "auto",
                  deep_timeout: float = DEEP_TIMEOUT_SEC,
                  guess_domain: str | None = None,
                  guess_confidence: float | None = None,
-                 selection_source: str = "default") -> dict:
+                 selection_source: str = "default",
+                 params: dict | None = None) -> dict:
     """编排一次分析：像素校验 → 双通道 → 融合（契约 §6）。
 
     参数：
@@ -402,10 +470,17 @@ def run_analysis(image_path: str, kernel: str = "auto",
                 / "open_vmunet" / "doc_unet"（显式指定深度内核 + 传统）
                 / "daily_image"（**日常图片检测能力包**：VM 深度 + 传统，
                   由该内核内部融合；返回附带 `profile` 名称）
-        deep_timeout: 深度通道超时秒数（§11.3，默认 60）
+        deep_timeout: 深度通道超时秒数（§11.3，默认 60）；
+                      `params["deep_timeout"]` 给了合法值时以 params 为准
+        params: 判读参数（专业模式，2026-12）：
+                `w_deep` / `conflict_deep_max` / `conflict_trad_min` / `deep_timeout`。
+                取值会被钳制到允许区间（见 `PARAM_BOUNDS`），非数字丢弃并记 warning；
+                缺省 / 空 dict → 完全走默认路径（结果与改动前一致）。
 
     返回：
         成功 → {"final": <fuse 输出>, "traditional": {...}, "deep": {...}, "kernel": kernel}
+               `final.params_used` 含本次实际生效的四个参数，`final.params_nondefault`
+               标记是否有任一项偏离默认（供结果页与 PDF 报告留痕）。
         失败 → {"error": <中文消息>}（图片不可读 / 超像素上限 / 内核名非法）
     """
     if kernel not in VALID_KERNELS:
@@ -414,6 +489,19 @@ def run_analysis(image_path: str, kernel: str = "auto",
     ok, msg = check_image_size(image_path)
     if not ok:
         return {"error": msg}
+
+    # 判读参数：只取本次真正提供且合法的键，其余回落到默认（params 里给的超时优先于形参）
+    tuned = normalize_params(params)
+    w_deep = tuned.get("w_deep", float(W_DEEP))
+    conflict_deep_max = tuned.get("conflict_deep_max", float(CONFLICT_DEEP_MAX))
+    conflict_trad_min = tuned.get("conflict_trad_min", float(CONFLICT_TRAD_MIN))
+    timeout = tuned.get("deep_timeout")
+    if timeout is None:
+        try:
+            timeout = float(deep_timeout)
+        except (TypeError, ValueError):
+            logger.warning("深度超时形参 %r 不是数字，已回落到默认 %g 秒", deep_timeout, DEEP_TIMEOUT_SEC)
+            timeout = float(DEEP_TIMEOUT_SEC)
 
     if kernel in PROFILE_PROVIDERS:
         return run_profile(image_path, kernel)
@@ -425,13 +513,21 @@ def run_analysis(image_path: str, kernel: str = "auto",
         deep: dict = {}
     else:
         pname = None if kernel == "auto" else kernel
-        deep = run_deep(image_path, timeout=deep_timeout, provider_name=pname)
+        deep = run_deep(image_path, timeout=timeout, provider_name=pname)
     # 2026-10-18（#138 / D13 方案 A）：按域门控 —— 显式选定深度内核时，
     #   由该域主模型主导 final（传统降为辅助证据，不再同权参与，见 forensics/fusion.py）。
     #   auto / traditional 模式不走门控：auto 的语义是「编排层拼两条通道」，
     #   traditional 模式本就没有深度通道。
     domain_gate = kernel not in ("auto", "traditional")
-    final = fuse(deep, trad, domain_gate=domain_gate)
+    final = fuse(deep, trad, domain_gate=domain_gate,
+                 w_deep=w_deep,
+                 conflict_deep_max=conflict_deep_max,
+                 conflict_trad_min=conflict_trad_min)
+    # 判读参数留痕：融合层只认三个参数，超时由编排层补进同一份 params_used
+    #   （不另建第二份结构，避免两处口径漂移）。
+    final.setdefault("params_used", {})["deep_timeout"] = timeout
+    if abs(timeout - float(DEEP_TIMEOUT_SEC)) > 1e-9:
+        final["params_nondefault"] = True
     # Issue #209：区分「深度尝试过但失败」与「本来就没请求深度」——
     #   两者都走 fuse 的 traditional_fallback 路径，但只有前者算降级。
     final["deep_attempted"] = kernel != "traditional"

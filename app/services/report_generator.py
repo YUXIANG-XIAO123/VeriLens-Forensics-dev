@@ -33,6 +33,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer
 
+from forensics.fusion import CONFLICT_DEEP_MAX, CONFLICT_TRAD_MIN, W_DEEP
+
 from ..templates import report_layout as layout
 from .status_text import build_notices, copy_for
 
@@ -146,6 +148,95 @@ def _normalize(analysis: dict) -> tuple[dict, dict, dict, dict]:
     else:
         final, image, deep, traditional = analysis, {}, {}, {}
     return final, image, deep, traditional
+
+
+# ---------------------------------------------------------------- 判读参数留痕（专业模式）
+_PARAM_EPS = 1e-9
+
+
+def _num(value) -> float | None:
+    """尽力转浮点；非数字 / bool / None 一律返回 None（不猜、不编造）。"""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _default_deep_timeout() -> float:
+    """深度推理超时的默认值（与编排层同源，避免两处各写一份）。"""
+    try:
+        from .analysis import DEEP_TIMEOUT_SEC
+
+        return float(DEEP_TIMEOUT_SEC)
+    except Exception:  # pragma: no cover —— 理论上不会失败，兜底不影响报告生成
+        return 60.0
+
+
+def _params_of_final(final: dict) -> dict:
+    """取 `final.params_used`（缺失 / 非 dict 时返回空 dict）。"""
+    used = (final or {}).get("params_used")
+    return used if isinstance(used, dict) else {}
+
+
+def _fusion_formula(final: dict) -> str:
+    """「三、检验依据与方法」里的融合口径串（默认参数下与改动前逐字一致）。
+
+    例：`0.7 深度 + 0.3 传统，冲突阈值 15／40`。
+    专业模式改了参数时，这里同步显示实际值，避免正文表格与结论自相矛盾。
+    """
+    used = _params_of_final(final)
+    w_deep = _num(used.get("w_deep"))
+    w_deep = float(W_DEEP) if w_deep is None else w_deep
+    w_trad = round(1.0 - w_deep, 3)
+    deep_max = _num(used.get("conflict_deep_max"))
+    trad_min = _num(used.get("conflict_trad_min"))
+    deep_max = float(CONFLICT_DEEP_MAX) if deep_max is None else deep_max
+    trad_min = float(CONFLICT_TRAD_MIN) if trad_min is None else trad_min
+    return f"{w_deep:g} 深度 + {w_trad:g} 传统，冲突阈值 {deep_max:g}／{trad_min:g}"
+
+
+def _params_note(final: dict) -> str:
+    """非默认判读参数说明（专业模式留痕）；全部为默认值 / 无记录时返回空串。
+
+    只在 `final.params_nondefault` 为真时产出，且**只列与默认值不同的项**：
+        本次分析使用非默认参数：深度通道权重 0.85；冲突阈值 深度分 15／传统分 40；
+        深度推理超时 60 秒。
+    默认路径（`params_nondefault=False`）返回空串 —— 报告正文不出现这一行，
+    保证改动前的 PDF 输出完全不变。
+    """
+    if not (final or {}).get("params_nondefault"):
+        return ""
+    used = _params_of_final(final)
+    if not used:
+        return ""
+
+    parts: list[str] = []
+
+    w_deep = _num(used.get("w_deep"))
+    if w_deep is not None and abs(w_deep - float(W_DEEP)) > _PARAM_EPS:
+        parts.append(f"深度通道权重 {w_deep:g}")
+
+    deep_max = _num(used.get("conflict_deep_max"))
+    trad_min = _num(used.get("conflict_trad_min"))
+    deep_changed = deep_max is not None and abs(deep_max - float(CONFLICT_DEEP_MAX)) > _PARAM_EPS
+    trad_changed = trad_min is not None and abs(trad_min - float(CONFLICT_TRAD_MIN)) > _PARAM_EPS
+    if deep_changed or trad_changed:
+        seg = []
+        if deep_changed:
+            seg.append(f"深度分 {deep_max:g}")
+        if trad_changed:
+            seg.append(f"传统分 {trad_min:g}")
+        parts.append("冲突阈值 " + "／".join(seg))
+
+    timeout = _num(used.get("deep_timeout"))
+    if timeout is not None and abs(timeout - _default_deep_timeout()) > _PARAM_EPS:
+        parts.append(f"深度推理超时 {timeout:g} 秒")
+
+    if not parts:
+        return ""
+    return "本次分析使用非默认参数：" + "；".join(parts) + "。"
 
 
 # 内核名兜底文案（仅在取不到内核自述 label 时使用）
@@ -394,6 +485,10 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "verdict_fields": verdict_fields,
         "notices": notices,
         "type_text": type_text,
+        # 判读参数留痕（专业模式）：默认参数下 params_note 为空串，
+        #   fusion_formula 与改动前的固定文案逐字一致（0.7 深度 + 0.3 传统，冲突阈值 15／40）。
+        "params_note": _params_note(final),
+        "fusion_formula": _fusion_formula(final),
         "method_block": method_block,
         "reading": reading_block,
         "engine_rows": _engine_rows(deep, trad),
@@ -482,7 +577,8 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
                  escape(_txt_from(payload, "内核标识")), "定位被改动区域"],
                 ["传统通道", "ELA／噪声／压缩／块效应四类线索加权", "traditional",
                  "截图域主判别与佐证"],
-                ["融合决策", "0.7 深度 + 0.3 传统，冲突阈值 15／40", "fusion",
+                ["融合决策", payload.get("fusion_formula")
+                 or "0.7 深度 + 0.3 传统，冲突阈值 15／40", "fusion",
                  "形成综合可疑度"],
                 ["证据解读", "分数 + 掩膜 + 图像域 → 人可读解释", "evidence_reading",
                  "判断结果能否使用"],
@@ -491,6 +587,11 @@ def render_report(payload: dict, out_path: Path, compress: bool = True) -> Path:
             col_widths=[cw * 0.16, cw * 0.38, cw * 0.26, cw * 0.20],
         ),
     ]
+    # 非默认判读参数留痕（专业模式）：只在本次改了权重 / 冲突阈值 / 超时时出现，
+    #   默认路径 payload["params_note"] 为空串 → 正文与改动前完全一致。
+    _params_note_text = payload.get("params_note") or ""
+    if _params_note_text:
+        story.append(Paragraph(escape(_params_note_text), styles["note"]))
 
     # 四、检验过程
     story += [
