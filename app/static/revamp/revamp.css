@@ -1,27 +1,53 @@
 /* ============================================================================
    VeriLens · 明鉴 — 鉴定工作台 / 报告页（Issue #140）
    设计语言：ak-ui 1.1.0 CSS Core（vendor/ak-ui.min.css，零运行时）
-   本文件只消费 --ak-* 语义令牌，不重定义公开 token，不改 :root 语义角色。
+   本文件除顶部高程覆盖块外，不重定义 token；不覆盖 ak-* 组件类。
    命名：rv-* = 自有布局类；ak-* = ak-ui 组件类（直接复用，不覆盖）
    ========================================================================= */
 
-/* 覆盖 ak-ui 默认 token：建立三层高程，去掉平涂感（2026-12-08）
+/* 覆盖 ak-ui 默认 token：建立三层高程，去掉平涂感（2026-12-08，B 档 2026-12-09）
    ak-ui 默认 --ak-surface-raised 是 rgba(66,66,66,.92)，全站面板同一块半透明灰压
    在纯黑画布上，没有层级；--ak-shadow-panel 只有一个阴影值，没有远近；再叠加
    --ak-line-strong:4px、--ak-cut-md:.75rem 的“粗色条 + 大切角”，六处面板同时出现，
    视觉上就是一堆同色同阴影的方块贴在黑板上（“贴图感”）。此块只覆盖取值，
    不改任何选择器与语义角色，故必须在 vendor/ak-ui.min.css 之后生效（见两个 HTML
-   的 <link> 顺序：先 ak-ui.min.css，后本文件）。 */
+   的 <link> 顺序：先 ak-ui.min.css，后本文件）。
+
+   B 档（2026-12-09）三点修正，都有实测依据：
+   1) 填充差：raised 取 #14171D 时面板/画布只有 1.083，面板边界几乎看不见（比改前更平）；
+      抬到 #1E232C 后为 1.233，回到“面板浮在画布上”。
+   2) 高程：切角用的 clip-path 是渲染管线的最后一步裁剪，它不光标 box-shadow，
+      连 filter: drop-shadow() 的输出也一并裁掉（实测：加 filter 后下沿仍是硬跳变；
+      摘掉 clip-path 后阴影立刻出现）。所以只要 clip-path 在位，外阴影在 CSS 里物理不可得。
+      本文件的解法是把高程改成“内嵌式受光”：顶部 1px 高光 + 下沿内下沉 —— 两者都画在
+      裁剪区内部，能真正渲染出来（见下面的 --ak-shadow-panel 与 drop-shadow 规则）。
+      若将来去掉切角或给面板加一层 wrapper，外阴影那两条 drop-shadow 会立刻生效。
+   3) 凹陷：内嵌块底色全部来自 color-mix(--ak-surface-inverse …)。inverse 若比面板亮，
+      “底板亮/内嵌暗”的凹陷关系会反转，内嵌块与面板同色而消失；故压到 #0E1117。
+   radius 没走 token：--ak-radius-subtle 在 vendor 与本文件中均 0 处引用（死值，已删），
+   真正还是直角的位置是本文件三处硬写的 border-radius:2px，待后续单独评估。 */
 :root{
-  --ak-surface-canvas: #0B0D12;   /* 画布底 */
-  --ak-surface-raised: #14171D;   /* 面板：比画布亮一档，改为不透明 */
-  --ak-surface-muted:  #1B1F27;   /* 面板内嵌块：再亮一档 */
-  --ak-radius-subtle:  6px;       /* 2px → 6px，消除直角贴片感 */
+  --ak-surface-canvas:  #0B0D12;  /* 画布底 */
+  --ak-surface-raised:  #1E232C;  /* 面板：比画布亮一档，不透明（vs 画布 1.233） */
+  --ak-surface-muted:   #1B1F27;  /* 面板内嵌块（仅 .ak-dashboard 作用域引用） */
+  --ak-surface-inverse: #0E1117;  /* 内嵌块基色：比面板更深，恢复凹陷关系 */
   --ak-cut-md:         .5rem;     /* 切角收小，保留风格但不夸张 */
   --ak-line-strong:    2px;       /* 左边色条 4px → 2px */
+  /* 面板高程：clip-path 在位时外阴影必然被裁，故改为内嵌受光 ——
+     顶部 1px 高光（受光面）+ 下沿内下沉（阴影落在面板内部，与下方画布形成渐变过渡，
+     替代原来从面板色到画布色的硬跳变）。 */
   --ak-shadow-panel:
-      0 1px 2px rgba(0,0,0,.60),   /* 近影：贴住所在层 */
-      0 12px 28px rgba(0,0,0,.38); /* 远影：拉开与画布的距离 */
+      inset 0 1px 0 rgba(255,255,255,.06),        /* 顶部受光：1px 高光 */
+      inset 0 -26px 32px -24px rgba(0,0,0,.72);   /* 下沿内下沉：可渲染的暗角 */
+}
+
+/* 外阴影（当前被 clip-path 裁掉，留着是为了切角一旦移除就立刻生效；
+   取值即原设计意图：近影贴住所在层 + 远影拉开与画布的距离）。
+   drop-shadow 作用在 alpha 轮廓上，会跟着斜切角走，不会溢出到兄弟层之外。 */
+.rv-panel,
+.rv-verdict-card{
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.60))
+          drop-shadow(0 12px 28px rgba(0,0,0,.38));
 }
 
 /* 基准字号：ak-ui 组件与本页尺寸几乎全用 rem，改根字号即整体等比缩放。
