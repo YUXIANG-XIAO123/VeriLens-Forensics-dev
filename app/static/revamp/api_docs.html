@@ -4,71 +4,183 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="/static/revamp/">
-<title>VeriLens · API 说明</title>
+<title>VeriLens · API 开放平台</title>
 <style>
 :root{
   --bg:#06080D; --ink:#EDEEF2; --dim:#8E96A8;
   --blue:#4AABEA; --violet:#7B61FF; --teal:#35E0C8;
+  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+  --card:rgba(10,12,18,.72);
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   --serif:"Noto Serif SC","Songti SC","Times New Roman",serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
-  font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;
   background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),
                    linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
   background-size:64px 64px;mask-image:radial-gradient(circle at 40% 0%,#000,transparent 74%)}
-.page{position:relative;width:min(1080px,100%);margin:0 auto;padding:30px 30px 50px;
-  min-height:100vh;display:flex;flex-direction:column}
+body.is-locked{overflow:hidden}
 
-.nav{display:flex;align-items:center;gap:10px}
-.nav img{width:30px;height:30px}
-.nav b{font-family:var(--serif);font-size:19px;letter-spacing:.16em;font-weight:600}
+/* ---------- shell ---------- */
+.page{position:relative;width:100%;margin:0 auto;
+  padding:30px clamp(24px,4.5vw,72px) 50px;min-height:100vh;
+  display:flex;flex-direction:column}
+
+/* ---------- nav ---------- */
+.nav{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.nav img{width:30px;height:30px;flex:0 0 auto}
+.nav b{font-family:var(--serif);font-size:19px;letter-spacing:.16em;font-weight:600;white-space:nowrap}
 .nav .sub{font-family:var(--mono);font-size:9px;letter-spacing:.26em;color:rgba(255,255,255,.34);
-  padding-left:12px;margin-left:2px;border-left:1px solid rgba(255,255,255,.14)}
-.nav .links{margin-left:auto;display:flex;gap:22px}
-.nav .links a{color:var(--dim);text-decoration:none;font-size:12.5px;letter-spacing:.04em}
+  padding-left:12px;margin-left:2px;border-left:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.nav .links{margin-left:auto;display:flex;gap:22px;flex:0 0 auto}
+.nav .links a{color:var(--dim);text-decoration:none;font-size:12.5px;letter-spacing:.04em;white-space:nowrap}
 .nav .links a:hover{color:var(--ink)}
 
-.hero{flex:1; display:grid; align-content:center; gap:20px; padding:60px 0 40px; max-width:640px}
-.pill{display:inline-flex;align-items:center;gap:8px;width:max-content;
-  border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 13px;
-  font-size:11.5px;color:var(--dim);letter-spacing:.06em}
-.pill i{width:5px;height:5px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
+/* ---------- hero ---------- */
+.hero{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+  gap:clamp(32px,5vw,88px);align-items:center;max-width:none;
+  padding:clamp(30px,6vh,76px) 0 clamp(28px,5vh,60px)}
+.hero__l{display:grid;gap:22px;align-content:center;min-width:0}
 .hero h1{margin:0;font-family:var(--serif);font-weight:600;
   font-size:clamp(34px,5vw,60px);line-height:1.2;letter-spacing:.02em}
 .hero h1 span{display:block}
 .hero h1 .l2{background:linear-gradient(92deg,var(--blue),var(--violet) 60%,var(--teal));
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .cta{display:flex;gap:12px;margin-top:6px}
-.cta a{display:inline-flex;align-items:center;gap:8px;padding:11px 24px;border-radius:999px;
-  text-decoration:none;font-size:13.5px;letter-spacing:.04em;color:var(--ink);
-  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.02);
+.cta .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 24px;border-radius:999px;
+  text-decoration:none;font:inherit;font-size:13.5px;letter-spacing:.04em;color:var(--ink);
+  border:1px solid var(--line-strong);background:rgba(255,255,255,.02);cursor:pointer;
   transition:border-color .15s ease,background .15s ease,transform .15s ease}
-.cta a:hover{border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.06);transform:translateY(-1px)}
+.cta .btn:hover{border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.06);transform:translateY(-1px)}
+.cta .btn:active{transform:translateY(0)}
 
+/* ---------- flow diagram (hero right column) ---------- */
+.flow{width:100%;max-width:520px;justify-self:end;
+  border:1px solid rgba(123,97,255,.22);border-radius:16px;
+  background:linear-gradient(180deg,rgba(16,19,28,.72),rgba(10,12,18,.5));
+  padding:20px 22px 22px}
+.flow__top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.flow__kick{font-family:var(--mono);font-size:10.5px;letter-spacing:.26em;color:var(--dim)}
+.flow__count{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:rgba(53,224,200,.72)}
+.flow__list{position:relative;list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.flow__list::before{content:"";position:absolute;left:16.5px;top:17px;bottom:17px;width:1px;
+  background:linear-gradient(180deg,rgba(53,224,200,.55),rgba(74,171,234,.4) 45%,rgba(123,97,255,.5))}
+.flow__item{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);
+  column-gap:14px;align-items:center}
+.flow__node{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:#0A0C12;border:1px solid rgba(255,255,255,.14);color:var(--dim)}
+.flow__node svg{width:16px;height:16px;display:block}
+.flow__item:nth-child(1) .flow__node{border-color:rgba(53,224,200,.5);color:var(--teal);
+  box-shadow:0 0 0 4px rgba(53,224,200,.07)}
+.flow__item:nth-child(2) .flow__node{border-color:rgba(74,171,234,.45);color:var(--blue)}
+.flow__item:nth-child(3) .flow__node{border-color:rgba(123,97,255,.5);color:#9C89FF}
+.flow__item:nth-child(4) .flow__node{border-color:rgba(53,224,200,.45);color:var(--teal)}
+.flow__body{display:flex;align-items:baseline;gap:9px;min-width:0;flex-wrap:wrap}
+.flow__n{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:rgba(255,255,255,.3)}
+.flow__name{font-size:14px;letter-spacing:.04em}
+.flow__note{flex:1 1 100%;font-size:11.5px;color:var(--dim);line-height:1.5;margin-left:0}
+
+/* ---------- endpoint rows ---------- */
 .rows{display:grid;gap:1px;background:rgba(123,97,255,.18);border:1px solid rgba(123,97,255,.18)}
-.row{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:16px;align-items:baseline;
-  background:rgba(10,12,18,.9);padding:12px 16px}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-items:baseline;
+  background:rgba(10,12,18,.9);padding:14px 20px;transition:background .15s ease}
+.row:hover{background:rgba(16,19,28,.94)}
 .row .m{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--teal)}
-.row .p{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
-.row .d{font-size:12px;color:var(--dim)}
+.row .p{font-family:var(--mono);font-size:12.5px;color:var(--ink);overflow-wrap:anywhere}
+.row .d{font-size:12px;color:var(--dim);text-align:right}
 
+/* ---------- foot ---------- */
 .foot{margin-top:26px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);
   display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:11px;font-family:var(--mono);
   letter-spacing:.06em}
 
+/* ---------- demo overlay ---------- */
+.demo{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  padding:clamp(16px,4vw,48px);background:rgba(4,6,10,.86);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  opacity:0;visibility:hidden;pointer-events:none;
+  /* 打开时 visibility 立即生效（保证卡片能立刻接收焦点），关闭时延后 220ms 再隐藏 */
+  transition:opacity .22s ease,visibility 0s linear .22s}
+.demo.is-open{opacity:1;visibility:visible;pointer-events:auto;
+  transition:opacity .22s ease,visibility 0s linear 0s}
+.demo__card{width:min(760px,100%);max-height:100%;overflow:auto;outline:none;
+  background:rgba(12,14,21,.97);border:1px solid rgba(123,97,255,.26);border-radius:18px;
+  padding:clamp(20px,3.2vw,32px);box-shadow:0 40px 120px rgba(0,0,0,.62);
+  transform:translateY(10px) scale(.99);transition:transform .22s ease}
+.demo.is-open .demo__card{transform:none}
+.demo__top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.demo__kick{font-family:var(--mono);font-size:10.5px;letter-spacing:.26em;color:var(--dim)}
+.demo__x{width:32px;height:32px;flex:0 0 auto;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--dim);
+  display:grid;place-items:center;transition:border-color .15s ease,color .15s ease}
+.demo__x:hover{border-color:rgba(255,255,255,.4);color:var(--ink)}
+.demo__x svg{width:13px;height:13px;display:block}
+
+.demo__slide{display:none;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
+  gap:clamp(18px,3vw,36px);align-items:center}
+.demo__slide.is-on{display:grid}
+.demo__num{font-family:var(--mono);font-size:11.5px;letter-spacing:.26em;color:var(--teal)}
+.demo__txt h2{margin:6px 0 14px;font-family:var(--serif);font-weight:600;letter-spacing:.02em;
+  font-size:clamp(23px,3.4vw,31px);line-height:1.25}
+.demo__txt p{margin:0 0 10px;font-size:14px;line-height:1.75;color:rgba(237,238,242,.88)}
+.demo__hint{margin:14px 0 0;padding-left:12px;border-left:2px solid rgba(123,97,255,.5);
+  font-size:12.5px;line-height:1.7;color:var(--dim)}
+.demo__art{display:grid;place-items:center;min-height:150px;padding:10px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.07);
+  background:radial-gradient(120% 90% at 30% 10%,rgba(74,171,234,.10),transparent 66%)}
+.demo__art svg{display:block;width:100%;height:auto}
+
+.demo__bar{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.demo__dots{display:flex;align-items:center;gap:8px}
+.demo__dot{width:9px;height:9px;padding:0;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.26);background:transparent;
+  transition:width .2s ease,background .2s ease,border-color .2s ease}
+.demo__dot:hover{border-color:rgba(255,255,255,.55)}
+.demo__dot.is-on{width:24px;border-color:transparent;
+  background:linear-gradient(90deg,var(--blue),var(--violet))}
+.demo__nav{display:flex;gap:10px;margin-left:auto}
+.demo__btn{padding:8px 18px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;
+  letter-spacing:.04em;color:var(--ink);border:1px solid var(--line-strong);
+  background:rgba(255,255,255,.03);
+  transition:border-color .15s ease,background .15s ease,opacity .15s ease}
+.demo__btn:hover:not(:disabled){border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.07)}
+.demo__btn:disabled{opacity:.32;cursor:not-allowed}
+
+:focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:4px}
+
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:clamp(26px,6vw,40px);
+    padding:34px 0 30px;align-items:start}
+  .flow{max-width:560px;justify-self:stretch}
+  .demo__slide{grid-template-columns:minmax(0,1fr)}
+  .demo__art{order:2}
+}
 @media (max-width:720px){
   .page{padding:22px 18px 34px}
-  .nav .sub{display:none}
+  .nav .sub{font-size:8.5px;letter-spacing:.14em;padding-left:9px}
   .nav .links{gap:14px}
-  .hero{padding:34px 0 26px;gap:16px}
+  .hero{padding:26px 0 24px;gap:24px}
   .hero h1{font-size:clamp(28px,8vw,38px)}
+  .hero__l{gap:18px}
   .cta{flex-direction:column}
-  .cta a{width:100%;justify-content:center}
+  .cta .btn{width:100%;justify-content:center}
+  .flow{padding:16px 16px 18px}
+  .flow__list{gap:15px}
   .row{grid-template-columns:minmax(0,1fr);gap:2px;padding:12px 14px}
-  .row .d{margin-top:2px}
+  .row .d{text-align:left;margin-top:2px}
+  .demo__bar{gap:10px}
+  .demo__nav{width:100%;margin-left:0}
+  .demo__btn{flex:1}
+}
+@media (prefers-reduced-motion:reduce){
+  .demo,.demo__card,.demo__dot,.cta .btn,.row{transition:none}
+  .cta .btn:hover{transform:none}
 }
 </style>
 </head>
@@ -77,23 +189,79 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;
 
   <nav class="nav">
     <img src="assets/mark_mingjian.svg" alt="">
-    <b>明鉴</b><span class="sub">API</span>
+    <b>明鉴</b><span class="sub">API 开放平台</span>
     <div class="links">
-      <a href="/workbench">工作台</a>
       <a href="/">首页</a>
     </div>
   </nav>
 
   <section class="hero">
-    <span class="pill"><i></i>图像取证 API</span>
-    <h1>
-      <span class="l1">把鉴别能力</span>
-      <span class="l2">接进业务</span>
-    </h1>
-    <div class="cta">
-      <a href="/workbench">看它怎么工作 →</a>
-      <a href="/">返回</a>
+    <div class="hero__l">
+      <h1>
+        <span class="l1">把鉴别能力</span>
+        <span class="l2">接进业务</span>
+      </h1>
+      <div class="cta">
+        <button type="button" class="btn" id="demoOpen" aria-haspopup="dialog">看它怎么工作</button>
+      </div>
     </div>
+
+    <aside class="flow" aria-label="处理流程示意">
+      <div class="flow__top">
+        <span class="flow__kick">处理流程</span>
+        <span class="flow__count">4 步</span>
+      </div>
+      <ol class="flow__list">
+        <li class="flow__item">
+          <span class="flow__node" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 11V2.4"/><path d="M4.6 5.8L8 2.4l3.4 3.4"/><path d="M2.6 12.6h10.8"/>
+            </svg>
+          </span>
+          <div class="flow__body">
+            <span class="flow__n">01</span><span class="flow__name">上传</span>
+            <span class="flow__note">截图 / 文档 · SHA-256 存证</span>
+          </div>
+        </li>
+        <li class="flow__item">
+          <span class="flow__node" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 2.2l5.6 2.8L8 7.8 2.4 5z"/><path d="M2.4 9.2L8 12l5.6-2.8"/>
+            </svg>
+          </span>
+          <div class="flow__body">
+            <span class="flow__n">02</span><span class="flow__name">域识别</span>
+            <span class="flow__note">截图 / 文档 / 拼接 / 自然照片</span>
+          </div>
+        </li>
+        <li class="flow__item">
+          <span class="flow__node" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="6" cy="8" r="3.3"/><circle cx="10.4" cy="8" r="3.3"/>
+            </svg>
+          </span>
+          <div class="flow__body">
+            <span class="flow__n">03</span><span class="flow__name">双核</span>
+            <span class="flow__note">深度热图 + 传统量化分</span>
+          </div>
+        </li>
+        <li class="flow__item">
+          <span class="flow__node" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="8" r="5.7"/><path d="M5.4 8.2l1.8 1.9 3.5-3.9"/>
+            </svg>
+          </span>
+          <div class="flow__body">
+            <span class="flow__n">04</span><span class="flow__name">结论</span>
+            <span class="flow__note">结论 · 可疑区域 · PDF 报告</span>
+          </div>
+        </li>
+      </ol>
+    </aside>
   </section>
 
   <div class="rows">
@@ -103,10 +271,389 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;
   </div>
 
   <div class="foot">
-    <span>按调用量计费</span>
-    <span>密钥开通后提供</span>
+    <span>内测阶段</span>
+    <span>密钥由维护者发放</span>
     <span>结论为技术线索，不构成法律意见</span>
   </div>
 </div>
+
+<!-- ---------- 四步演示覆盖层 ---------- -->
+<div class="demo" id="demo" role="dialog" aria-modal="true" aria-labelledby="demoTitle" aria-hidden="true">
+  <div class="demo__card" id="demoCard" tabindex="-1">
+    <div class="demo__top">
+      <span class="demo__kick">四步演示</span>
+      <button type="button" class="demo__x" id="demoClose" aria-label="关闭演示">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg>
+      </button>
+    </div>
+
+    <div class="demo__stage" aria-live="polite">
+
+      <div class="demo__slide is-on" data-index="0">
+        <div class="demo__txt">
+          <div class="demo__num">01</div>
+          <h2 id="demoTitle">送检</h2>
+          <p>上传截图或文档，系统先算 SHA-256 并落盘存证。</p>
+          <p class="demo__hint">存证只证明此后未再改动，不证明采集前为真。</p>
+        </div>
+        <div class="demo__art">
+          <svg viewBox="0 0 220 160" role="img" aria-label="文件上传并计算哈希">
+            <rect x="64" y="16" width="92" height="104" rx="12"
+                  fill="rgba(74,171,234,.06)" stroke="rgba(74,171,234,.34)"/>
+            <path d="M110 84V50" stroke="#4AABEA" stroke-width="2" stroke-linecap="round"/>
+            <path d="M99 61l11-11 11 11" fill="none" stroke="#4AABEA" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M92 96h36" stroke="#35E0C8" stroke-width="2" stroke-linecap="round"/>
+            <text x="110" y="141" text-anchor="middle" fill="#8E96A8"
+                  font-family="ui-monospace,Menlo,monospace" font-size="10"
+                  letter-spacing="2">SHA-256</text>
+            <rect x="18" y="18" width="18" height="1" fill="rgba(255,255,255,.14)"/>
+            <rect x="18" y="18" width="1" height="18" fill="rgba(255,255,255,.14)"/>
+            <rect x="184" y="119" width="18" height="1" fill="rgba(255,255,255,.14)"/>
+            <rect x="201" y="102" width="1" height="18" fill="rgba(255,255,255,.14)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="demo__slide" data-index="1" aria-hidden="true">
+        <div class="demo__txt">
+          <div class="demo__num">02</div>
+          <h2>识别</h2>
+          <p>判断图像属于截图、文档、拼接还是自然照片，给出建议内核。</p>
+          <p class="demo__hint">系统只推荐，最终由你确认走哪条路径。</p>
+        </div>
+        <div class="demo__art">
+          <svg viewBox="0 0 220 160" role="img" aria-label="图像域识别与内核推荐">
+            <rect x="14" y="46" width="62" height="58" rx="9"
+                  fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.14)"/>
+            <path d="M22 92l12-15 9 10 7-7 8 12" fill="none" stroke="#4AABEA"
+                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="30" cy="61" r="3.2" fill="rgba(53,224,200,.8)"/>
+            <path d="M84 75h11M91 71l5 4-5 4" fill="none" stroke="rgba(255,255,255,.28)"
+                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="106" y="62" width="100" height="26" rx="13" fill="rgba(53,224,200,.09)"/>
+            <rect x="108" y="26" width="8" height="8" rx="2" fill="none"
+                  stroke="rgba(255,255,255,.22)"/>
+            <text x="124" y="34" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9.5">截图</text>
+            <rect x="108" y="48" width="8" height="8" rx="2" fill="none"
+                  stroke="rgba(255,255,255,.22)"/>
+            <text x="124" y="56" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9.5">文档</text>
+            <rect x="110" y="71" width="8" height="8" rx="2" fill="rgba(53,224,200,.2)"
+                  stroke="#35E0C8"/>
+            <text x="126" y="79.5" fill="#EDEEF2" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9.5">拼接</text>
+            <path d="M191 71l3 3 5-6" fill="none" stroke="#35E0C8" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="108" y="92" width="8" height="8" rx="2" fill="none"
+                  stroke="rgba(255,255,255,.22)"/>
+            <text x="124" y="100" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9.5">自然</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="demo__slide" data-index="2" aria-hidden="true">
+        <div class="demo__txt">
+          <div class="demo__num">03</div>
+          <h2>检测</h2>
+          <p>深度内核出热图，传统线索出量化分，两者融合成最终分。</p>
+          <p class="demo__hint">冲突时以同向性规则覆盖，并在结论里标注。</p>
+        </div>
+        <div class="demo__art">
+          <svg viewBox="0 0 220 160" role="img" aria-label="热图与融合评分">
+            <g>
+              <rect x="22" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="40" y="22" width="13" height="13" rx="3" fill="rgba(74,171,234,.45)"/>
+              <rect x="58" y="22" width="13" height="13" rx="3" fill="rgba(123,97,255,.75)"/>
+              <rect x="76" y="22" width="13" height="13" rx="3" fill="rgba(53,224,200,.8)"/>
+              <rect x="94" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="112" y="22" width="13" height="13" rx="3" fill="rgba(74,171,234,.3)"/>
+              <rect x="130" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="148" y="22" width="13" height="13" rx="3" fill="rgba(123,97,255,.4)"/>
+              <rect x="22" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.35)"/>
+              <rect x="40" y="40" width="13" height="13" rx="3" fill="rgba(123,97,255,.8)"/>
+              <rect x="58" y="40" width="13" height="13" rx="3" fill="rgba(53,224,200,.92)"/>
+              <rect x="76" y="40" width="13" height="13" rx="3" fill="rgba(123,97,255,.9)"/>
+              <rect x="94" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.4)"/>
+              <rect x="112" y="40" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="130" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.22)"/>
+              <rect x="148" y="40" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="22" y="58" width="13" height="13" rx="3" fill="rgba(123,97,255,.5)"/>
+              <rect x="40" y="58" width="13" height="13" rx="3" fill="rgba(53,224,200,.95)"/>
+              <rect x="58" y="58" width="13" height="13" rx="3" fill="rgba(53,224,200,1)"/>
+              <rect x="76" y="58" width="13" height="13" rx="3" fill="rgba(123,97,255,.85)"/>
+              <rect x="94" y="58" width="13" height="13" rx="3" fill="rgba(74,171,234,.55)"/>
+              <rect x="112" y="58" width="13" height="13" rx="3" fill="rgba(255,255,255,.09)"/>
+              <rect x="130" y="58" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="148" y="58" width="13" height="13" rx="3" fill="rgba(74,171,234,.18)"/>
+              <rect x="22" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="40" y="76" width="13" height="13" rx="3" fill="rgba(74,171,234,.3)"/>
+              <rect x="58" y="76" width="13" height="13" rx="3" fill="rgba(123,97,255,.55)"/>
+              <rect x="76" y="76" width="13" height="13" rx="3" fill="rgba(74,171,234,.35)"/>
+              <rect x="94" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+              <rect x="112" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
+              <rect x="130" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
+              <rect x="148" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
+            </g>
+            <rect x="22" y="106" width="139" height="6" rx="3" fill="rgba(255,255,255,.09)"/>
+            <rect x="22" y="106" width="98" height="6" rx="3" fill="url(#vl-score)"/>
+            <defs>
+              <linearGradient id="vl-score" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#4AABEA"/>
+                <stop offset=".55" stop-color="#7B61FF"/>
+                <stop offset="1" stop-color="#35E0C8"/>
+              </linearGradient>
+            </defs>
+            <text x="170" y="112" fill="#35E0C8" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9.5">0.83</text>
+            <text x="22" y="134" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9" letter-spacing="1.6">融合分 · 深度 + 传统</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="demo__slide" data-index="3" aria-hidden="true">
+        <div class="demo__txt">
+          <div class="demo__num">04</div>
+          <h2>归档</h2>
+          <p>一句话结论、可疑区域、证据解读与 PDF 报告，一并落进案例。</p>
+          <p class="demo__hint">报告标注所用内核与参数，可复算。</p>
+        </div>
+        <div class="demo__art">
+          <svg viewBox="0 0 220 160" role="img" aria-label="报告归档与可复算标注">
+            <rect x="36" y="18" width="96" height="118" rx="10"
+                  fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.16)"/>
+            <rect x="50" y="36" width="52" height="5" rx="2.5" fill="rgba(53,224,200,.7)"/>
+            <rect x="50" y="52" width="68" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
+            <rect x="50" y="64" width="60" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
+            <rect x="50" y="76" width="68" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
+            <rect x="50" y="94" width="40" height="26" rx="4" fill="rgba(123,97,255,.12)"
+                  stroke="rgba(123,97,255,.4)"/>
+            <circle cx="62" cy="107" r="7" fill="none" stroke="rgba(123,97,255,.6)"
+                    stroke-width="1.2" stroke-dasharray="3 3"/>
+            <rect x="74" y="103" width="10" height="3" rx="1.5" fill="rgba(255,255,255,.2)"/>
+            <rect x="74" y="110" width="7" height="3" rx="1.5" fill="rgba(255,255,255,.14)"/>
+            <rect x="132" y="96" width="48" height="26" rx="7" fill="rgba(74,171,234,.14)"
+                  stroke="rgba(74,171,234,.5)"/>
+            <text x="156" y="113" text-anchor="middle" fill="#4AABEA"
+                  font-family="ui-monospace,Menlo,monospace" font-size="9.5" letter-spacing="1.2">PDF</text>
+            <circle cx="158" cy="42" r="17" fill="none" stroke="rgba(53,224,200,.55)"
+                    stroke-width="1.3" stroke-dasharray="4 4"/>
+            <path d="M151 42l5 5 9-10" fill="none" stroke="#35E0C8" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="36" y="152" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+                  font-size="9" letter-spacing="1.6">内核 · 参数 · 可复算</text>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="demo__bar">
+      <div class="demo__dots" role="group" aria-label="演示步骤">
+        <button type="button" class="demo__dot is-on" aria-current="step"
+                aria-label="第 1 步：送检" data-index="0"></button>
+        <button type="button" class="demo__dot"
+                aria-label="第 2 步：识别" data-index="1"></button>
+        <button type="button" class="demo__dot"
+                aria-label="第 3 步：检测" data-index="2"></button>
+        <button type="button" class="demo__dot"
+                aria-label="第 4 步：归档" data-index="3"></button>
+      </div>
+      <div class="demo__nav">
+        <button type="button" class="demo__btn" id="demoPrev" disabled>上一步</button>
+        <button type="button" class="demo__btn" id="demoNext">下一步</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var AUTO_ADVANCE_MS = 1200;
+
+  var dialog = document.getElementById('demo');
+  var card = document.getElementById('demoCard');
+  var trigger = document.getElementById('demoOpen');
+  var closeBtn = document.getElementById('demoClose');
+  var prevBtn = document.getElementById('demoPrev');
+  var nextBtn = document.getElementById('demoNext');
+  var slides = Array.prototype.slice.call(dialog.querySelectorAll('.demo__slide'));
+  var dots = Array.prototype.slice.call(dialog.querySelectorAll('.demo__dot'));
+
+  var index = 0;
+  var autoTimer = null;
+  var lastFocused = null;
+  var isOpen = false;
+
+  /** 清除尚未触发的自动前进。 */
+  function cancelAutoAdvance() {
+    if (autoTimer !== null) {
+      clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+  }
+
+  /** 把当前步骤同步到 DOM（幻灯片、圆点、按钮状态）。 */
+  function render() {
+    slides.forEach(function (slide, i) {
+      var active = i === index;
+      slide.classList.toggle('is-on', active);
+      if (active) {
+        slide.removeAttribute('aria-hidden');
+      } else {
+        slide.setAttribute('aria-hidden', 'true');
+      }
+    });
+    dots.forEach(function (dot, i) {
+      var active = i === index;
+      dot.classList.toggle('is-on', active);
+      if (active) {
+        dot.setAttribute('aria-current', 'step');
+      } else {
+        dot.removeAttribute('aria-current');
+      }
+    });
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+  }
+
+  /**
+   * 跳转到指定步骤。
+   * @param {number} target 目标下标，越界时自动夹取。
+   * @param {boolean} manual 是否由用户操作触发（会取消自动前进）。
+   */
+  function goTo(target, manual) {
+    if (manual) {
+      cancelAutoAdvance();
+    }
+    var next = Math.max(0, Math.min(slides.length - 1, target));
+    if (next === index) {
+      return;
+    }
+    index = next;
+    render();
+  }
+
+  function openDialog() {
+    if (isOpen) {
+      return;
+    }
+    isOpen = true;
+    lastFocused = document.activeElement;
+    index = 0;
+    render();
+    dialog.classList.add('is-open');
+    dialog.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('is-locked');
+    document.addEventListener('keydown', onKeyDown, true);
+    card.focus();
+    cancelAutoAdvance();
+    autoTimer = setTimeout(function () {
+      autoTimer = null;
+      // 只自动前进一次：仍停在第一步且覆盖层开着时才推进到第二步。
+      if (isOpen && index === 0) {
+        index = 1;
+        render();
+      }
+    }, AUTO_ADVANCE_MS);
+  }
+
+  function closeDialog() {
+    if (!isOpen) {
+      return;
+    }
+    isOpen = false;
+    cancelAutoAdvance();
+    dialog.classList.remove('is-open');
+    dialog.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('is-locked');
+    document.removeEventListener('keydown', onKeyDown, true);
+    if (lastFocused && lastFocused !== document.body &&
+        typeof lastFocused.focus === 'function') {
+      lastFocused.focus();
+    } else {
+      trigger.focus();
+    }
+    lastFocused = null;
+  }
+
+  /** 关键盘：Esc 关闭、←/→ 切换步骤、Tab 在卡片内循环。 */
+  function onKeyDown(event) {
+    if (event.key === 'Escape' || event.key === 'Esc') {
+      event.preventDefault();
+      closeDialog();
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goTo(index + 1, true);
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goTo(index - 1, true);
+      return;
+    }
+    if (event.key === 'Tab') {
+      trapFocus(event);
+    }
+  }
+
+  /** 把 Tab 焦点限制在对话框卡片内部。 */
+  function trapFocus(event) {
+    var focusables = Array.prototype.slice
+      .call(card.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'))
+      .filter(function (el) {
+        return el.offsetParent !== null || el === card;
+      });
+    if (focusables.length === 0) {
+      event.preventDefault();
+      card.focus();
+      return;
+    }
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    var active = document.activeElement;
+
+    if (event.shiftKey) {
+      if (active === first || active === card) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  trigger.addEventListener('click', openDialog);
+  closeBtn.addEventListener('click', closeDialog);
+  prevBtn.addEventListener('click', function () {
+    goTo(index - 1, true);
+  });
+  nextBtn.addEventListener('click', function () {
+    goTo(index + 1, true);
+  });
+
+  dots.forEach(function (dot) {
+    dot.addEventListener('click', function () {
+      goTo(parseInt(dot.getAttribute('data-index'), 10) || 0, true);
+    });
+  });
+
+  // 点遮罩空白处关闭；点在卡片内部不关闭。
+  dialog.addEventListener('click', function (event) {
+    if (event.target === dialog) {
+      closeDialog();
+    }
+  });
+})();
+</script>
 </body>
 </html>
