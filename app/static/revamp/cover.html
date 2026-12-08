@@ -143,6 +143,12 @@ body::before{content:""; position:fixed; inset:0; pointer-events:none; opacity:.
   .foot{font-size:9px; letter-spacing:.12em}
   .foot .r{display:none}
 }
+/* 2026-12-08：窄屏隐藏英文右标并禁止各项被压窄，避免品牌与按钮折行 */
+@media (max-width:720px){
+  .nav{flex-wrap:nowrap}
+  .nav .navsub{display:none}
+  .nav b, .nav a{flex:0 0 auto; white-space:nowrap}
+}
 </style>
 </head>
 <body>
