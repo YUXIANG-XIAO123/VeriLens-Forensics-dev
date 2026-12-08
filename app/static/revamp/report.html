@@ -13,7 +13,7 @@
   口径：分数/档位/结论/报告编号/SHA256 一律取后端返回值。
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261210a">
+<link rel="stylesheet" href="revamp.css?v=20261211a">
 </head>
 <body>
 <div class="rv-wrap">
@@ -28,7 +28,9 @@
       <span class="ak-tag">鉴定报告</span>
     </div>
     <span class="rv-topbar__spacer"></span>
-    <a class="ak-button ak-button--outline" id="backBtn" href="/" style="text-decoration:none">返回工作台</a>
+    <!-- 2026-12-11：原来指向 "/"（封面页），文案却说「返回工作台」—— 改成 /workbench；
+         restore=1 是 JS 失效 / 新标签页打开时的兜底，工作台会按 sessionStorage 重建结果态。 -->
+    <a class="ak-button ak-button--outline" id="backBtn" href="/workbench?restore=1" style="text-decoration:none">返回工作台</a>
     <button type="button" class="ak-button ak-button--action" id="pdfBtn" disabled>生成 PDF 报告</button>
   </header>
 
@@ -76,7 +78,7 @@
   <p class="rv-footer">本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261210a"></script>
+<script src="revamp.js?v=20261211a"></script>
 <script>
 (function () {
   "use strict";
@@ -158,6 +160,24 @@
         + RV.esc(e && e.message) + '</div></section>');
     });
   });
+
+  /* ------------------------------------------------------- 返回工作台（2026-12-11）
+     两个问题一起修：原来 href="/" 跳到封面页；而且即使改成 /workbench，重载后结果态也没了。
+     策略：
+     ① 从工作台过来的（referrer 含 /workbench）→ history.back()，走 bfcache 回到点击那一帧；
+     ② bfcache 可能不生效（此时 history 回退会重新加载，且 referrer 通常为空）→
+        回退前先往 sessionStorage 放一个带时间戳的标记，工作台加载时读到就重建结果态；
+     ③ JS 完全不可用时，靠 href 的 ?restore=1 兜底。 */
+  (function () {
+    var back = $("backBtn");
+    if (!back) return;
+    back.addEventListener("click", function (ev) {
+      if (!document.referrer || document.referrer.indexOf("/workbench") < 0) return;  // 走 href
+      ev.preventDefault();
+      try { sessionStorage.setItem("vl_restore_result", String(Date.now())); } catch (e) { /* 隐私模式 */ }
+      history.back();
+    });
+  })();
 
   /* ------------------------------------------------------- 取数：会话缓存优先，其次深链复算 */
   var qs = new URLSearchParams(location.search);

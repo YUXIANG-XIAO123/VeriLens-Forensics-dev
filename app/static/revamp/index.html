@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261210a">
+<link rel="stylesheet" href="revamp.css?v=20261211a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -280,7 +280,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261210a"></script>
+<script src="revamp.js?v=20261211a"></script>
 <script>
 (function () {
   "use strict";
@@ -592,6 +592,27 @@
     setUploadNavLocked(false);
     setModeSwitchLocked(false);
     state.lockedMode = null;
+  }
+
+  /* ------------------------------------------------- 结果态恢复（2026-12-11）
+     从报告页「返回工作台」回来时不能把结果丢了。
+     - bfcache 命中时本函数不会执行（页面按原样还原，结果态与滚动位置都在）；
+     - 没命中（重载 / history 回退时 referrer 为空）时，用 sessionStorage 里的上一次
+       分析重建结果态。RV.readAnalysis() 存的就是 /api/analyze 的完整 data，可直接重绘，
+       不需要重新请求后端，也不写任何存证数据。 */
+  function restoreLastResult() {
+    var data = RV.readAnalysis();
+    if (!data || !data.final) return false;
+    var img = data.image || {}, f = data.final || {};
+    state.last = data;
+    enterResultMode(
+      img.original_name || img.filename || "已存证文件",
+      (f.score != null ? f.score + " 分 · " : "") + (f.risk_level || "—")
+        + (data.kernel_used ? " · " + RV.kernelLabel(data.kernel_used) : ""));
+    $("stagePanel").hidden = true;
+    RV.renderResult($("resultBox"), data);
+    updateRailSession(data);
+    return true;
   }
 
   function runAnalysis(payload) {
@@ -1223,13 +1244,24 @@
       },
       export: function () {
         // 复用既有「导出」按钮与其菜单逻辑，不在这里重写导出行为。
-        // 2026-12-08：必须延到下一个宏任务再 click —— 导出菜单挂了一个
-        // 「点外面就关」的 document 监听，同步点会在本次点击事件继续冒泡到
-        // document 时被立刻关掉（表现为菜单闪一下又消失）。
+        // 2026-12-08：click 必须延到下一个宏任务 —— 导出菜单挂了一个「点外面就关」的
+        //   document 监听，同步 click 会在本次点击事件继续冒泡到 document 时被立刻关掉。
+        // 2026-12-11：导出按钮在 upload 分区的结果摘要条里，只要本次会话有结果就该能用，
+        //   与当前停在哪个分区无关（原来停在「批量/待复核」时会被判成「不在当前视图」）。
         if (!state.last && !RV.readAnalysis()) return say("导出：先完成一次分析");
-        var btn = $("exportBtn");
-        if (!btn || $("runBar").hidden) return say("导出：结果摘要条不在当前视图");
-        setTimeout(function () { btn.click(); }, 0);
+        function fire() {
+          var btn = $("exportBtn");
+          if (!btn) return say("导出：导出按钮未就绪");
+          if ($("runBar").hidden) return say("导出：结果摘要条不在当前视图");
+          setTimeout(function () { btn.click(); }, 0);
+        }
+        var uploadSec = document.querySelector('.rv-section[data-panel="upload"]');
+        if (uploadSec && uploadSec.hidden) {
+          showSection("upload");     // 先切回结果所在的 upload 分区，再点导出
+          setTimeout(fire, 120);
+        } else {
+          fire();
+        }
       },
       batch: function () {
         // 批量操作在「待复核」分区（.rv-batch），先切分区再定位
@@ -1297,6 +1329,25 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
+
+  /* 2026-12-11：专业模式下侧栏是唯一导航，首屏就该有选中态 ——
+     原来要等用户点一次才算过 aria-selected，进来时左侧四项全是灰的。 */
+  showSection(qs.get("section") || "upload");
+
+  /* 2026-12-11：从报告页返回时保住结果态。只认两个来源 ——
+     URL 上的 ?restore=1（JS 失效 / 新标签页打开的兜底），或报告页回退前留下的 20 秒内标记
+     （history.back() 触发重新加载、referrer 为空时靠它）。标记读一次即清，不会长期残留。 */
+  (function () {
+    var want = qs.get("restore") === "1";
+    if (!want) {
+      try {
+        var t = parseInt(sessionStorage.getItem("vl_restore_result") || "0", 10);
+        want = !!t && (Date.now() - t) < 20000;
+      } catch (e) { want = false; }
+    }
+    try { sessionStorage.removeItem("vl_restore_result"); } catch (e) { /* 隐私模式忽略 */ }
+    if (want && !(deepCase && deepFile)) restoreLastResult();
+  })();
 
   renderStageIdle();
   updateRailSession(RV.readAnalysis());
