@@ -128,6 +128,49 @@ def get_case(case_id: str, upload_dir=None) -> dict:
 
 ANALYSIS_FIELDS = ("score", "risk_level", "risk_text", "final_channel", "kernel_used", "status")
 
+# 判读参数留痕（专业模式，2026-12）：与摘要一起写入档案，历史记录口径一致 ——
+#   默认参数时也写（值为默认、params_nondefault=false），不因「没调参」就缺字段。
+PARAM_FIELDS = ("w_deep", "conflict_deep_max", "conflict_trad_min", "deep_timeout")
+
+
+def _default_params() -> dict:
+    """判读参数默认值（与编排层同源，避免两处各写一份常量）。
+
+    用函数内延迟 import：storage 被编排层/routes 双向引用，模块级 import 会成环。
+    取不到时回落到契约默认值（0.7 / 15 / 40 / 60s），保证写入不失败。
+    """
+    try:
+        from .analysis import DEFAULT_PARAMS
+
+        return dict(DEFAULT_PARAMS)
+    except Exception:  # pragma: no cover —— 理论上不会失败，兜底不影响档案写入
+        return {"w_deep": 0.7, "conflict_deep_max": 15.0,
+                "conflict_trad_min": 40.0, "deep_timeout": 60.0}
+
+
+def _params_entry(raw) -> dict:
+    """把 `params_used` 规整成可写入 case.json 的四项数值（缺项补默认值）。
+
+    只保留白名单字段且只接受有限数值：档案里不写字符串 / NaN / 任意嵌套结构。
+    """
+    entry = _default_params()
+    if isinstance(raw, dict):
+        for name in PARAM_FIELDS:
+            value = raw.get(name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            if value != value or value in (float("inf"), float("-inf")):
+                continue
+            entry[name] = value
+    return {name: entry[name] for name in PARAM_FIELDS}
+
+
+def _nondefault_of(params: dict) -> bool:
+    """按 `params_used` 与默认值逐项比较，判断本次是否用了非默认参数。"""
+    defaults = _default_params()
+    return any(abs(float(params[name]) - float(defaults[name])) > 1e-9
+               for name in PARAM_FIELDS if name in params)
+
 
 def record_analysis(case_id: str, filename: str, summary: dict, upload_dir=None) -> dict:
     """记录某存证文件「最近一次分析」的摘要，供档案页展示。
@@ -135,6 +178,10 @@ def record_analysis(case_id: str, filename: str, summary: dict, upload_dir=None)
     - 只取白名单字段（ANALYSIS_FIELDS），其余忽略，避免把整份 payload 写进 case.json
     - 同一 (case_id, filename) 重复分析覆盖更新，不留历史版本
     - 案例或文件不存在时不新建，返回 success=False（分析本身不受影响）
+    - 判读参数（专业模式）：`params_used` 与 `params_nondefault` 一并写入，
+      默认参数时也写（值为默认、false），保证历史档案口径一致；
+      `params_nondefault` 以调用方传入值为准，但若 params_used 明显偏离默认值也会置真，
+      避免调用方漏传标记导致档案里「参数非默认却记成默认」。
     """
     upload_dir = _resolve_upload_dir(upload_dir)
     cid = sanitize_case_id(case_id)
@@ -148,6 +195,12 @@ def record_analysis(case_id: str, filename: str, summary: dict, upload_dir=None)
     analyses = meta.get("analyses")
     analyses = analyses if isinstance(analyses, dict) else {}
     entry = {k: summary.get(k) for k in ANALYSIS_FIELDS if k in summary}
+    # 判读参数留痕（专业模式）：始终写这两个键，默认参数下写默认值 + false
+    params_used = _params_entry(summary.get("params_used"))
+    entry["params_used"] = params_used
+    entry["params_nondefault"] = bool(
+        summary.get("params_nondefault") is True or _nondefault_of(params_used)
+    )
     entry["analyzed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     analyses[filename] = entry
     meta["analyses"] = analyses

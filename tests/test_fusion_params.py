@@ -313,6 +313,37 @@ def test_route_default_path_has_no_params_fields_change(fake_providers):
     assert final["score"] == 74
 
 
+def test_route_records_params_in_case_archive(fake_providers, tmp_path):
+    """同一文件分析两次（先默认、后非默认）：档案里两次的参数记录各自正确。"""
+    c = _client()
+    up = c.post("/api/upload",
+                data={"file": (io.BytesIO(_png_bytes()), "档案.png"), "case_id": "c-params"},
+                content_type="multipart/form-data").get_json()["data"]
+    ref = {"case_id": "c-params", "filename": up["filename"]}
+    meta_path = tmp_path / "uploads" / "c-params" / "case.json"
+
+    # 第一次：默认参数
+    assert c.post("/api/analyze", json=ref).status_code == 200
+    first = json.loads(meta_path.read_text(encoding="utf-8"))["analyses"][up["filename"]]
+    assert first["params_used"] == {"w_deep": 0.7, "conflict_deep_max": 15.0,
+                                    "conflict_trad_min": 40.0, "deep_timeout": 60.0}
+    assert first["params_nondefault"] is False
+    assert first["score"] == 74
+
+    # 第二次：非默认参数（w_deep=0.9 → 78）
+    r2 = c.post("/api/analyze", json={**ref, "params": {"w_deep": 0.9}})
+    assert r2.status_code == 200
+    second = json.loads(meta_path.read_text(encoding="utf-8"))["analyses"][up["filename"]]
+    assert second["params_used"]["w_deep"] == 0.9
+    assert second["params_nondefault"] is True
+    assert second["score"] == 78
+
+    # 档案详情接口同样能看到参数记录（不新增接口、不新增顶层字段）
+    files = c.get("/api/cases/c-params").get_json()["data"]["files"]
+    assert files[0]["analysis"]["params_used"]["w_deep"] == 0.9
+    assert files[0]["analysis"]["params_nondefault"] is True
+
+
 # ------------------------------------------------------- 6. 报告层：非默认留痕
 def _report_final(**overrides) -> dict:
     """构造一份最小 final（含 params_used），供报告 payload 测试。"""

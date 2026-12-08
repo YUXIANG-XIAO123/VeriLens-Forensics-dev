@@ -195,6 +195,7 @@ def api_analyze():
     # 2026-11-07 Owner：把本次结论写进案例存证，档案页可看到「上次判了多少」。
     #   只记摘要（分数/档位/最终分来源/实际内核/状态），不写整份 payload；
     #   同一文件重复分析覆盖为最近一次。记录失败不影响分析返回。
+    # 2026-12（专业模式）：判读参数一并留痕 —— 档案里能看出这次是默认参数还是调过权重/阈值/超时。
     try:
         storage.record_analysis(image["case_id"], image["filename"], {
             "score": final.get("score"),
@@ -203,6 +204,8 @@ def api_analyze():
             "final_channel": final.get("final_channel"),
             "kernel_used": result.get("kernel_used"),
             "status": final.get("status"),
+            "params_used": final.get("params_used"),
+            "params_nondefault": final.get("params_nondefault"),
         })
     except Exception:  # noqa: BLE001 —— 档案记录失败不应让分析请求失败
         pass

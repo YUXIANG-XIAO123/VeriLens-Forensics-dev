@@ -77,6 +77,54 @@ def test_record_analysis_rejects_unknown_case_or_file(tmp_path):
     assert record_analysis(up["case_id"], "no-such-file.png", {"score": 1}, upload_dir=tmp_path)["success"] is False
 
 
+def test_record_analysis_writes_default_params(tmp_path):
+    """默认参数也写：值为默认、params_nondefault=false（历史档案口径一致）。"""
+    up = _upload(tmp_path)
+    record_analysis(up["case_id"], up["filename"], {
+        "score": 74, "risk_level": "严重",
+        "params_used": {"w_deep": 0.7, "conflict_deep_max": 15.0,
+                        "conflict_trad_min": 40.0, "deep_timeout": 60.0},
+        "params_nondefault": False,
+    }, upload_dir=tmp_path)
+
+    meta = json.loads((tmp_path / up["case_id"] / "case.json").read_text(encoding="utf-8"))
+    entry = meta["analyses"][up["filename"]]
+    assert entry["params_used"] == {"w_deep": 0.7, "conflict_deep_max": 15.0,
+                                    "conflict_trad_min": 40.0, "deep_timeout": 60.0}
+    assert entry["params_nondefault"] is False
+
+
+def test_record_analysis_writes_nondefault_params(tmp_path):
+    """非默认参数：如实记录调整后的值，并标记 params_nondefault=true。"""
+    up = _upload(tmp_path)
+    record_analysis(up["case_id"], up["filename"], {
+        "score": 78, "risk_level": "严重",
+        "params_used": {"w_deep": 0.9, "conflict_deep_max": 20.0,
+                        "conflict_trad_min": 35.0, "deep_timeout": 90.0},
+        "params_nondefault": True,
+    }, upload_dir=tmp_path)
+
+    meta = json.loads((tmp_path / up["case_id"] / "case.json").read_text(encoding="utf-8"))
+    entry = meta["analyses"][up["filename"]]
+    assert entry["params_used"]["w_deep"] == 0.9
+    assert entry["params_used"]["deep_timeout"] == 90.0
+    assert entry["params_nondefault"] is True
+
+
+def test_record_analysis_params_missing_falls_back_to_defaults(tmp_path):
+    """老调用方不传 params_used 时补默认值，不写空值/不写非法结构。"""
+    up = _upload(tmp_path)
+    record_analysis(up["case_id"], up["filename"], {
+        "score": 36, "params_used": {"w_deep": "坏值", "nested": {"a": 1}},
+    }, upload_dir=tmp_path)
+
+    meta = json.loads((tmp_path / up["case_id"] / "case.json").read_text(encoding="utf-8"))
+    entry = meta["analyses"][up["filename"]]
+    assert entry["params_used"]["w_deep"] == 0.7          # 非数值被丢弃 → 默认
+    assert "nested" not in entry["params_used"]           # 白名单外字段不写入
+    assert entry["params_nondefault"] is False
+
+
 def test_file_without_analysis_has_no_field(tmp_path):
     """未分析过的文件不带 analysis 字段（前端显示「未分析」，而不是伪造 0 分）。"""
     up = _upload(tmp_path)
