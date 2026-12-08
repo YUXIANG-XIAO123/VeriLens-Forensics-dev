@@ -40,8 +40,11 @@ body.is-locked{overflow:hidden}
 .nav .links a:hover{color:var(--ink)}
 
 /* ---------- hero ---------- */
-.hero{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
-  gap:clamp(32px,5vw,88px);align-items:center;max-width:none;
+/* 背景与页面铺满，内容统一收在 1240px 版心内，三块左右边缘对齐。
+   注意：flex 列里 margin:auto 会取消 stretch，必须显式给 width:100% 才能既铺满又限宽。 */
+.hero,.rows,.foot{width:100%;max-width:1240px;margin-left:auto;margin-right:auto}
+.hero{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
+  gap:clamp(24px,3.2vw,56px);align-items:center;
   padding:clamp(30px,6vh,76px) 0 clamp(28px,5vh,60px)}
 .hero__l{display:grid;gap:22px;align-content:center;min-width:0}
 .hero h1{margin:0;font-family:var(--serif);font-weight:600;
@@ -58,7 +61,7 @@ body.is-locked{overflow:hidden}
 .cta .btn:active{transform:translateY(0)}
 
 /* ---------- flow diagram (hero right column) ---------- */
-.flow{width:100%;max-width:520px;justify-self:end;
+.flow{width:100%;
   border:1px solid rgba(123,97,255,.22);border-radius:16px;
   background:linear-gradient(180deg,rgba(16,19,28,.72),rgba(10,12,18,.5));
   padding:20px 22px 22px}
@@ -157,7 +160,7 @@ body.is-locked{overflow:hidden}
 @media (max-width:900px){
   .hero{grid-template-columns:minmax(0,1fr);gap:clamp(26px,6vw,40px);
     padding:34px 0 30px;align-items:start}
-  .flow{max-width:560px;justify-self:stretch}
+  .flow{max-width:none;justify-self:stretch}
   .demo__slide{grid-template-columns:minmax(0,1fr)}
   .demo__art{order:2}
 }
