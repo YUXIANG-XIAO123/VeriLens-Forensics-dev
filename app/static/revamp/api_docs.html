@@ -87,46 +87,65 @@ body.is-locked{overflow:hidden}
 .flow__name{font-size:16px;letter-spacing:.03em}
 .flow__note{flex:1 1 100%;font-size:13px;color:var(--dim);line-height:1.5;margin-left:0}
 
-/* ---------- 接口卡 ---------- */
-.api{display:grid;gap:14px;margin-top:clamp(6px,2vh,18px)}
+/* ---------- 接口文档 ---------- */
+.api{display:grid;gap:12px;margin-top:clamp(6px,2vh,18px)}
 .api__head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
-  padding-bottom:12px;border-bottom:1px solid var(--line)}
-.api__title{margin:0;font-family:var(--mono);font-size:11px;letter-spacing:.26em;
+  flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.api__title{margin:0;font-family:var(--mono);font-size:13px;letter-spacing:.12em;
   font-weight:400;color:var(--dim)}
-.api__meta{font-family:var(--mono);font-size:11px;letter-spacing:.06em;
-  color:rgba(255,255,255,.3)}
-.api__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.api__meta{margin:0;font-size:13px;line-height:1.6;color:rgba(255,255,255,.42)}
+.api__note{margin:0;font-size:13px;line-height:1.7;color:var(--dim)}
 
-.card{display:flex;flex-direction:column;gap:12px;min-width:0;
-  padding:18px 20px;border-radius:14px;
-  border:1px solid rgba(123,97,255,.22);
-  background:linear-gradient(180deg,rgba(16,19,28,.72),rgba(10,12,18,.5));
-  transition:border-color .15s ease,background .15s ease}
-.card:hover{border-color:rgba(123,97,255,.46)}
-.card__top{display:flex;align-items:center;gap:10px;min-width:0}
-.badge{flex:0 0 auto;font-family:var(--mono);font-size:11px;letter-spacing:.12em;
-  padding:2px 8px;border-radius:6px;line-height:1.6}
+.ep{display:grid;gap:14px;margin-top:16px;padding-top:28px;
+  border-top:1px solid rgba(255,255,255,.07);min-width:0}
+.ep:first-of-type{margin-top:6px}
+.ep__head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.badge{flex:0 0 auto;font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;
+  padding:3px 9px;border-radius:6px;line-height:1.5}
 .badge--post{color:var(--teal);border:1px solid rgba(53,224,200,.4);
   background:rgba(53,224,200,.1)}
 .badge--get{color:var(--blue);border:1px solid rgba(74,171,234,.4);
   background:rgba(74,171,234,.1)}
-.card__path{flex:1 1 auto;min-width:0;padding:0;text-align:left;cursor:pointer;
-  font-family:var(--mono);font-size:13px;color:var(--ink);overflow-wrap:anywhere;
-  background:none;border:0;transition:color .15s ease}
-.card__path:hover{color:var(--teal)}
-.card__use{margin:0;font-size:13.5px;line-height:1.6;color:rgba(237,238,242,.9)}
-.card__kv{list-style:none;margin:0;padding:0;display:grid;gap:5px}
-.card__kv li{display:flex;gap:9px;align-items:baseline;min-width:0;
-  font-size:12px;line-height:1.65;color:var(--dim)}
-.card__kv .k{flex:0 0 62px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;
-  color:rgba(255,255,255,.52)}
-.card__kv .v{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-.card__kv .kv--plain{color:var(--dim)}
-.card__foot{display:flex;justify-content:flex-end;margin-top:auto}
-.card__copy{font-size:12.5px;padding:7px 16px}
-.card__copy.is-copied{color:var(--teal);border-color:rgba(53,224,200,.5);
+.ep__path{font-family:var(--mono);font-size:15px;color:var(--ink);
+  overflow-wrap:anywhere;min-width:0}
+.ep__copy{margin-left:auto;font-size:13px;padding:6px 15px}
+.ep__desc{margin:0;font-size:14.5px;line-height:1.65;color:rgba(237,238,242,.9)}
+
+.ep__sec{display:grid;gap:10px;min-width:0}
+.ep__secTitle{margin:0;font-family:var(--mono);font-size:13px;letter-spacing:.12em;
+  font-weight:400;color:var(--dim)}
+.ep__sub{margin:0;font-family:var(--mono);font-size:13px;letter-spacing:.04em;
+  color:rgba(255,255,255,.5)}
+
+.tableWrap{overflow-x:auto;min-width:0}
+.ep__table{width:100%;min-width:560px;border-collapse:collapse;table-layout:fixed}
+.ep__table th{font-size:12px;font-weight:400;letter-spacing:.06em;color:var(--dim);
+  text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid rgba(255,255,255,.12);
+  white-space:nowrap}
+.ep__table td{font-size:13.5px;line-height:1.7;color:rgba(237,238,242,.82);
+  padding:9px 14px 9px 0;border-bottom:1px solid rgba(255,255,255,.05);
+  vertical-align:top;overflow-wrap:anywhere}
+.ep__table tbody tr:last-child td{border-bottom:0}
+.ep__table td:first-child{font-family:var(--mono);font-size:13px;color:var(--ink)}
+.ep__table td:first-child .req{color:var(--teal)}
+
+.code-block{display:grid;gap:0;border:1px solid rgba(123,97,255,.2);border-radius:12px;
+  background:rgba(8,10,16,.72);overflow:hidden}
+.code__bar{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;
+  border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.02)}
+.code__chips{display:flex;gap:6px}
+.chip{padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;
+  letter-spacing:.04em;color:var(--dim);border:1px solid rgba(255,255,255,.14);
+  background:transparent;transition:color .15s ease,border-color .15s ease,background .15s ease}
+.chip:hover{color:var(--ink);border-color:rgba(255,255,255,.3)}
+.chip.is-on{color:var(--ink);border-color:rgba(53,224,200,.5);background:rgba(53,224,200,.1)}
+.code__copy{margin-left:auto;font-size:13px;padding:5px 14px}
+.code__pre{margin:0;padding:14px 16px;overflow-x:auto}
+.code__pre code{font-family:var(--mono);font-size:13px;line-height:1.75;
+  color:rgba(237,238,242,.86);white-space:pre;display:block}
+.is-copied{color:var(--teal);border-color:rgba(53,224,200,.5);
   background:rgba(53,224,200,.1)}
-.card__copy.is-failed{color:#FF8A8A;border-color:rgba(255,138,138,.45)}
+.is-failed{color:#FF8A8A;border-color:rgba(255,138,138,.45)}
 
 /* ---------- foot ---------- */
 .foot{margin-top:26px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);
@@ -163,7 +182,7 @@ body.is-locked{overflow:hidden}
   font-size:clamp(23px,3.4vw,31px);line-height:1.25}
 .demo__txt p{margin:0 0 10px;font-size:14px;line-height:1.75;color:rgba(237,238,242,.88)}
 .demo__hint{margin:14px 0 0;padding-left:12px;border-left:2px solid rgba(123,97,255,.5);
-  font-size:12.5px;line-height:1.7;color:var(--dim)}
+  font-size:13px;line-height:1.7;color:var(--dim)}
 .demo__art{display:grid;place-items:center;min-height:150px;padding:10px;border-radius:14px;
   border:1px solid rgba(255,255,255,.07);
   background:radial-gradient(120% 90% at 30% 10%,rgba(74,171,234,.10),transparent 66%)}
@@ -193,7 +212,6 @@ body.is-locked{overflow:hidden}
   .hero{grid-template-columns:minmax(0,1fr);gap:clamp(26px,6vw,40px);
     padding:34px 0 30px;align-items:start}
   .flow{max-width:none;justify-self:stretch}
-  .api__grid{grid-template-columns:minmax(0,1fr)}
   .demo__slide{grid-template-columns:minmax(0,1fr)}
   .demo__art{order:2}
 }
@@ -208,15 +226,20 @@ body.is-locked{overflow:hidden}
   .cta .btn{width:100%;justify-content:center}
   .flow{padding:16px 16px 18px}
   .flow__list{gap:18px}
-  .api__grid{grid-template-columns:minmax(0,1fr);gap:12px}
-  .card{padding:16px}
-  .card__kv .k{flex:0 0 56px}
+  .ep{padding-top:22px}
+  .ep__table{min-width:520px}
+  .code__pre{padding:12px 12px}
+  /* 窄屏表格可横向滚动，给出可见滚动条提示还有内容 */
+  .tableWrap{scrollbar-width:thin;scrollbar-color:rgba(123,97,255,.5) transparent}
+  .tableWrap::-webkit-scrollbar{height:6px}
+  .tableWrap::-webkit-scrollbar-thumb{background:rgba(123,97,255,.5);border-radius:999px}
+  .tableWrap::-webkit-scrollbar-track{background:transparent}
   .demo__bar{gap:10px}
   .demo__nav{width:100%;margin-left:0}
   .demo__nav .demo__btn{flex:1}
 }
 @media (prefers-reduced-motion:reduce){
-  .demo,.demo__card,.demo__dot,.cta .btn,.card{transition:none}
+  .demo,.demo__card,.demo__dot,.cta .btn,.code-block{transition:none}
   .cta .btn:hover{transform:none}
 }
 </style>
@@ -304,76 +327,331 @@ body.is-locked{overflow:hidden}
   <section class="api" aria-labelledby="apiTitle">
     <div class="api__head">
       <h2 class="api__title" id="apiTitle">接口</h2>
-      <span class="api__meta">全部接口返回 JSON</span>
+      <p class="api__meta">全部接口返回 JSON；示例中的口令按部署配置填写</p>
     </div>
+    <p class="api__note">设置环境变量 VERILENS_AUTH=用户名:口令 后，全部页面与接口（含 /api/health）启用 HTTP Basic 口令门禁；未设置则不校验。</p>
 
-    <div class="api__grid">
+    <!-- ── POST /api/analyze ───────────────────────────────── -->
+    <article class="ep">
+      <div class="ep__head">
+        <span class="badge badge--post">POST</span>
+        <code class="ep__path">/api/analyze</code>
+        <button type="button" class="demo__btn ep__copy" data-copy="POST /api/analyze">复制</button>
+      </div>
+      <p class="ep__desc">送检一张图，返回结论与可疑区域</p>
 
-      <article class="card">
-        <div class="card__top">
-          <span class="badge badge--post">POST</span>
-          <button type="button" class="card__path" data-copy="POST /api/analyze"
-                  title="复制 POST /api/analyze">/api/analyze</button>
-        </div>
-        <p class="card__use">送检并给出结论</p>
-        <ul class="card__kv">
-          <li><span class="k">multipart</span><span class="v">file（必填）、case_id、kernel</span></li>
-          <li><span class="k">JSON</span><span class="v">case_id + filename（分析已存证文件）</span></li>
-        </ul>
-        <div class="card__foot">
-          <button type="button" class="demo__btn card__copy" data-copy="POST /api/analyze">复制</button>
-        </div>
-      </article>
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">请求参数</h3>
 
-      <article class="card">
-        <div class="card__top">
-          <span class="badge badge--post">POST</span>
-          <button type="button" class="card__path" data-copy="POST /api/report/generate"
-                  title="复制 POST /api/report/generate">/api/report/generate</button>
+        <p class="ep__sub">multipart（上传文件）</p>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:8%"><col style="width:58%"></colgroup>
+            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>file</td><td>file</td><td>是</td><td>待检图像文件，随请求体上传</td></tr>
+              <tr><td>case_id</td><td>string</td><td>否</td><td>案例编号，缺省归入 default</td></tr>
+              <tr><td>kernel</td><td>string</td><td>否</td><td>内核名，缺省 auto（由系统建议）</td></tr>
+              <tr><td>params</td><td>string</td><td>否</td><td>判读参数，表单里传 JSON 字符串，服务端按对象解析</td></tr>
+            </tbody>
+          </table>
         </div>
-        <p class="card__use">由分析结果生成 PDF</p>
-        <ul class="card__kv">
-          <li><span class="k">body</span><span class="v">/api/analyze 返回的 data（至少含 final）</span></li>
-          <li><span class="k">返回</span><span class="v">download_url</span></li>
-        </ul>
-        <div class="card__foot">
-          <button type="button" class="demo__btn card__copy" data-copy="POST /api/report/generate">复制</button>
-        </div>
-      </article>
 
-      <article class="card">
-        <div class="card__top">
-          <span class="badge badge--get">GET</span>
-          <button type="button" class="card__path" data-copy="GET /api/report/download"
-                  title="复制 GET /api/report/download">/api/report/download</button>
+        <p class="ep__sub">JSON（分析案例内已存证文件）</p>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:8%"><col style="width:58%"></colgroup>
+            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>case_id</td><td>string</td><td>是</td><td>案例编号</td></tr>
+              <tr><td>filename</td><td>string</td><td>是</td><td>案例内已存证的文件名，只接受裸文件名（不允许路径）</td></tr>
+              <tr><td>kernel</td><td>string</td><td>否</td><td>内核名，缺省 auto</td></tr>
+              <tr><td>params</td><td>object</td><td>否</td><td>判读参数对象</td></tr>
+            </tbody>
+          </table>
         </div>
-        <p class="card__use">取走已生成的报告</p>
-        <ul class="card__kv">
-          <li><span class="k">query</span><span class="v">report_id</span></li>
-          <li><span class="k">返回</span><span class="v">application/pdf</span></li>
-        </ul>
-        <div class="card__foot">
-          <button type="button" class="demo__btn card__copy" data-copy="GET /api/report/download">复制</button>
-        </div>
-      </article>
+      </section>
 
-      <article class="card">
-        <div class="card__top">
-          <span class="badge badge--get">GET</span>
-          <button type="button" class="card__path" data-copy="GET /api/health"
-                  title="复制 GET /api/health">/api/health</button>
-        </div>
-        <p class="card__use">服务状态与能力摘要</p>
-        <ul class="card__kv">
-          <li class="kv--plain">无参数</li>
-          <li><span class="k">返回</span><span class="v">JSON：service、status、api</span></li>
-        </ul>
-        <div class="card__foot">
-          <button type="button" class="demo__btn card__copy" data-copy="GET /api/health">复制</button>
-        </div>
-      </article>
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">返回字段</h3>
 
-    </div>
+        <p class="ep__sub">data</p>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:66%"></colgroup>
+            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>image</td><td>object</td><td>送检文件的存证信息与像素尺寸</td></tr>
+              <tr><td>kernel</td><td>string</td><td>请求时选择的内核</td></tr>
+              <tr><td>kernel_used</td><td>string</td><td>实际执行的内核（与「选择的模式」区分）</td></tr>
+              <tr><td>interpretation</td><td>object</td><td>结果解释状态：domain_match / kernel_maturity / selection_source / status</td></tr>
+              <tr><td>notices</td><td>array</td><td>状态提示，元素含 kind / label / message / level</td></tr>
+              <tr><td>final</td><td>object</td><td>融合结论</td></tr>
+              <tr><td>traditional</td><td>object</td><td>传统通道原始输出</td></tr>
+              <tr><td>deep</td><td>object</td><td>深度通道原始输出</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="ep__sub">final 子字段</p>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:66%"></colgroup>
+            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>score</td><td>number</td><td>最终分 0–100，失败时为 null</td></tr>
+              <tr><td>status</td><td>string</td><td>ok / degraded / failed</td></tr>
+              <tr><td>risk_level</td><td>string</td><td>低 / 轻度 / 中 / 高 / 严重 / 未知</td></tr>
+              <tr><td>risk_text</td><td>string</td><td>档位短语</td></tr>
+              <tr><td>conclusion</td><td>string</td><td>可直接展示的一句话结论</td></tr>
+              <tr><td>advice</td><td>string</td><td>档位对应的下一步建议</td></tr>
+              <tr><td>final_channel</td><td>string</td><td>最终分取自哪条通道：deep / fused / traditional</td></tr>
+              <tr><td>mode</td><td>string</td><td>走的判定路径：deep / traditional_fallback / none</td></tr>
+              <tr><td>evidence_conflict</td><td>boolean</td><td>深度与传统结论是否冲突</td></tr>
+              <tr><td>source</td><td>string</td><td>live / cached / fallback</td></tr>
+              <tr><td>type</td><td>object</td><td>图像类型判定：type / confidence / sources</td></tr>
+              <tr><td>localization</td><td>object</td><td>定位产物：source / boxes / boxes_from / mask_path / heatmap_path / overlay_path / basis</td></tr>
+              <tr><td>reading</td><td>object</td><td>证据解读：available / usability / headline / next_step / limits / basis / tech</td></tr>
+              <tr><td>detail</td><td>object</td><td>两路原始输出、权重、域门控与档位口径</td></tr>
+              <tr><td>params_used</td><td>object</td><td>本次生效的判读参数：w_deep / conflict_deep_max / conflict_trad_min / deep_timeout</td></tr>
+              <tr><td>params_nondefault</td><td>boolean</td><td>判读参数是否偏离默认值</td></tr>
+              <tr><td>deep_attempted</td><td>boolean</td><td>是否尝试过深度通道</td></tr>
+              <tr><td>method_note</td><td>string</td><td>方法说明</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="ep__sub">image 子字段</p>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:66%"></colgroup>
+            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>case_id</td><td>string</td><td>所属案例编号</td></tr>
+              <tr><td>filename</td><td>string</td><td>存证文件名</td></tr>
+              <tr><td>original_name</td><td>string</td><td>上传时的原始文件名</td></tr>
+              <tr><td>sha256</td><td>string</td><td>文件 SHA-256</td></tr>
+              <tr><td>size</td><td>number</td><td>文件大小（字节）</td></tr>
+              <tr><td>width</td><td>number</td><td>像素宽</td></tr>
+              <tr><td>height</td><td>number</td><td>像素高</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">示例</h3>
+        <div class="code-block">
+          <div class="code__bar">
+            <div class="code__chips" role="group" aria-label="示例环境">
+              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
+              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
+            </div>
+            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
+          </div>
+          <pre class="code__pre"><code>curl -X POST "__BASE__/api/analyze" \
+  -u 用户名:口令 \
+  -F "file=@./截图.png" \
+  -F "case_id=demo" \
+  -F "kernel=auto"</code></pre>
+        </div>
+      </section>
+    </article>
+
+    <!-- ── POST /api/report/generate ───────────────────────── -->
+    <article class="ep">
+      <div class="ep__head">
+        <span class="badge badge--post">POST</span>
+        <code class="ep__path">/api/report/generate</code>
+        <button type="button" class="demo__btn ep__copy" data-copy="POST /api/report/generate">复制</button>
+      </div>
+      <p class="ep__desc">由分析结果生成 PDF 报告</p>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">请求参数</h3>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:8%"><col style="width:58%"></colgroup>
+            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>（请求体）</td><td>object</td><td>是</td><td>直接提交 /api/analyze 返回的 data</td></tr>
+              <tr><td>final</td><td>object</td><td>是</td><td>至少需含 final；也可只提交 final 结论体</td></tr>
+              <tr><td>image</td><td>object</td><td>否</td><td>有则报告内附送检原图，缺省按无图标记并在报告内标注降级</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">返回字段</h3>
+        <p class="ep__sub">201 Created · data</p>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:66%"></colgroup>
+            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>report_id</td><td>string</td><td>报告编号</td></tr>
+              <tr><td>download_url</td><td>string</td><td>下载地址，形如 /api/report/download/&lt;report_id&gt;</td></tr>
+              <tr><td>filename</td><td>string</td><td>报告文件名</td></tr>
+              <tr><td>generated_at</td><td>string</td><td>生成时间</td></tr>
+              <tr><td>sha256</td><td>string</td><td>报告文件 SHA-256</td></tr>
+              <tr><td>size</td><td>number</td><td>报告大小（字节）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">示例</h3>
+        <div class="code-block">
+          <div class="code__bar">
+            <div class="code__chips" role="group" aria-label="示例环境">
+              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
+              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
+            </div>
+            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
+          </div>
+          <pre class="code__pre"><code>curl -X POST "__BASE__/api/report/generate" \
+  -u 用户名:口令 \
+  -H "Content-Type: application/json" \
+  --data-binary @analysis.json</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code__bar">
+            <span class="ep__sub">返回 201</span>
+            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
+          </div>
+          <pre class="code__pre"><code>{
+  "success": true,
+  "data": {
+    "report_id": "VL-20261208-194642-217ecf61",
+    "download_url": "/api/report/download/VL-20261208-194642-217ecf61",
+    "filename": "VL-20261208-194642-217ecf61.pdf",
+    "generated_at": "2026-12-08 19:46:42",
+    "sha256": "fe7f932f0049c6234e55125a6e44d3ec946546968078165c70fcfc4d8a6fae91",
+    "size": 738715
+  }
+}</code></pre>
+        </div>
+        <p class="api__note">analysis.json 即上一接口返回的 data 整体。</p>
+      </section>
+    </article>
+
+    <!-- ── GET /api/report/download ────────────────────────── -->
+    <article class="ep">
+      <div class="ep__head">
+        <span class="badge badge--get">GET</span>
+        <code class="ep__path">/api/report/download</code>
+        <button type="button" class="demo__btn ep__copy" data-copy="GET /api/report/download">复制</button>
+      </div>
+      <p class="ep__desc">取走已生成的报告</p>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">请求参数</h3>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:8%"><col style="width:58%"></colgroup>
+            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>report_id</td><td>string</td><td>是</td><td>报告编号，作为查询参数传入</td></tr>
+              <tr><td>inline</td><td>string</td><td>否</td><td>传 1 则在浏览器内联预览，不触发下载</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="api__note">也可用路径写法：GET /api/report/download/&lt;report_id&gt;</p>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">返回字段</h3>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:66%"></colgroup>
+            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>Content-Type</td><td>string</td><td>application/pdf</td></tr>
+              <tr><td>（响应体）</td><td>binary</td><td>PDF 文件流，按附件下载；编号缺失或不存在时返回 JSON 错误</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">示例</h3>
+        <div class="code-block">
+          <div class="code__bar">
+            <div class="code__chips" role="group" aria-label="示例环境">
+              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
+              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
+            </div>
+            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
+          </div>
+          <pre class="code__pre"><code>curl -L "__BASE__/api/report/download?report_id=VL-20261208-194642-217ecf61" \
+  -u 用户名:口令 \
+  -o 鉴定报告.pdf</code></pre>
+        </div>
+      </section>
+    </article>
+
+    <!-- ── GET /api/health ─────────────────────────────────── -->
+    <article class="ep">
+      <div class="ep__head">
+        <span class="badge badge--get">GET</span>
+        <code class="ep__path">/api/health</code>
+        <button type="button" class="demo__btn ep__copy" data-copy="GET /api/health">复制</button>
+      </div>
+      <p class="ep__desc">服务状态与接口清单</p>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">请求参数</h3>
+        <p class="api__note">无</p>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">返回字段</h3>
+        <div class="tableWrap">
+          <table class="ep__table">
+            <colgroup><col style="width:22%"><col style="width:12%"><col style="width:66%"></colgroup>
+            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>service</td><td>string</td><td>服务名</td></tr>
+              <tr><td>status</td><td>string</td><td>运行状态，正常为 running</td></tr>
+              <tr><td>api</td><td>array</td><td>接口清单，逐条为「方法 路径 (参数)」字符串</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ep__sec">
+        <h3 class="ep__secTitle">示例</h3>
+        <div class="code-block">
+          <div class="code__bar">
+            <div class="code__chips" role="group" aria-label="示例环境">
+              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
+              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
+            </div>
+            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
+          </div>
+          <pre class="code__pre"><code>curl "__BASE__/api/health" \
+  -u 用户名:口令</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code__bar">
+            <span class="ep__sub">返回 200</span>
+            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
+          </div>
+          <pre class="code__pre"><code>{
+  "service": "VeriLens · 明鉴",
+  "status": "running",
+  "api": [
+    "POST /api/upload (multipart: file, case_id?)",
+    "POST /api/cases (case_id, label?)",
+    "…（其余 13 项省略）"
+  ]
+}</code></pre>
+        </div>
+        <p class="api__note">api 为完整接口清单，示例中省略其余项。</p>
+      </section>
+    </article>
   </section>
 
   <div class="foot">
@@ -811,13 +1089,12 @@ body.is-locked{overflow:hidden}
   }
 
   /**
-   * 在卡片右下角的复制按钮上给出 1.5 秒反馈。
-   * @param {HTMLElement} card 接口卡元素。
+   * 在触发复制的按钮上给出 1.5 秒反馈。
+   * @param {HTMLElement} btn 被点击的按钮。
    * @param {string} label 反馈文案。
    * @param {string} stateClass 反馈状态类名。
    */
-  function flashCopyState(card, label, stateClass) {
-    var btn = card.querySelector('.card__copy');
+  function flashCopyState(btn, label, stateClass) {
     if (!btn) {
       return;
     }
@@ -835,17 +1112,77 @@ body.is-locked{overflow:hidden}
     }, COPY_RESET_MS);
   }
 
+  /** 统一处理一次复制 + 反馈。 */
+  function runCopy(btn, text) {
+    copyText(text).then(
+      function () { flashCopyState(btn, COPIED_LABEL, 'is-copied'); },
+      function () { flashCopyState(btn, FAILED_LABEL, 'is-failed'); }
+    );
+  }
+
+  // 接口标题旁的复制：复制「METHOD + 路径」
   Array.prototype.slice.call(document.querySelectorAll('[data-copy]')).forEach(function (el) {
     el.addEventListener('click', function () {
-      var card = el.closest('.card');
-      if (!card) {
+      runCopy(el, el.getAttribute('data-copy'));
+    });
+  });
+
+  // 代码块右上角的复制：复制该代码块的当前文本（含已切换的 base）
+  Array.prototype.slice.call(document.querySelectorAll('[data-copy-code]')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var block = btn.closest('.code-block');
+      var code = block ? block.querySelector('code') : null;
+      if (!code) {
         return;
       }
-      copyText(el.getAttribute('data-copy')).then(
-        function () { flashCopyState(card, COPIED_LABEL, 'is-copied'); },
-        function () { flashCopyState(card, FAILED_LABEL, 'is-failed'); }
-      );
+      runCopy(btn, code.textContent);
     });
+  });
+
+  /* ---------------- 示例代码块：线上 / 本地 base 切换 ---------------- */
+
+  var ONLINE_BASE = location.origin;
+  var LOCAL_BASE = 'http://127.0.0.1:5000';
+  var BASE_TOKEN = '__BASE__';
+
+  /**
+   * 取某个环境的 base 地址。
+   * @param {string} kind "online" 或 "local"。
+   * @returns {string} base，不含结尾斜杠。
+   */
+  function baseOf(kind) {
+    return kind === 'local' ? LOCAL_BASE : ONLINE_BASE;
+  }
+
+  Array.prototype.slice.call(document.querySelectorAll('.code-block')).forEach(function (block) {
+    var code = block.querySelector('code');
+    var chips = Array.prototype.slice.call(block.querySelectorAll('.chip'));
+    if (!code || chips.length === 0) {
+      return;
+    }
+    // 保留带占位符的原始模板，切换时整体重渲染
+    var template = code.textContent;
+
+    /**
+     * 渲染指定环境的代码。
+     * @param {string} kind "online" 或 "local"。
+     */
+    function render(kind) {
+      code.textContent = template.split(BASE_TOKEN).join(baseOf(kind));
+      chips.forEach(function (chip) {
+        var on = chip.getAttribute('data-base') === kind;
+        chip.classList.toggle('is-on', on);
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        render(chip.getAttribute('data-base'));
+      });
+    });
+
+    render('online');
   });
 })();
 </script>
