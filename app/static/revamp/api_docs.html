@@ -42,7 +42,7 @@ body.is-locked{overflow:hidden}
 /* ---------- hero ---------- */
 /* 背景与页面铺满，内容统一收在 1240px 版心内，三块左右边缘对齐。
    注意：flex 列里 margin:auto 会取消 stretch，必须显式给 width:100% 才能既铺满又限宽。 */
-.hero,.rows,.foot{width:100%;max-width:1240px;margin-left:auto;margin-right:auto}
+.hero,.api,.foot{width:100%;max-width:1240px;margin-left:auto;margin-right:auto}
 .hero{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
   gap:clamp(24px,3.2vw,56px);align-items:center;
   padding:clamp(30px,6vh,76px) 0 clamp(28px,5vh,60px)}
@@ -87,14 +87,46 @@ body.is-locked{overflow:hidden}
 .flow__name{font-size:14px;letter-spacing:.04em}
 .flow__note{flex:1 1 100%;font-size:11.5px;color:var(--dim);line-height:1.5;margin-left:0}
 
-/* ---------- endpoint rows ---------- */
-.rows{display:grid;gap:1px;background:rgba(123,97,255,.18);border:1px solid rgba(123,97,255,.18)}
-.row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-items:baseline;
-  background:rgba(10,12,18,.9);padding:14px 20px;transition:background .15s ease}
-.row:hover{background:rgba(16,19,28,.94)}
-.row .m{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--teal)}
-.row .p{font-family:var(--mono);font-size:12.5px;color:var(--ink);overflow-wrap:anywhere}
-.row .d{font-size:12px;color:var(--dim);text-align:right}
+/* ---------- 接口卡 ---------- */
+.api{display:grid;gap:14px;margin-top:clamp(6px,2vh,18px)}
+.api__head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+  padding-bottom:12px;border-bottom:1px solid var(--line)}
+.api__title{margin:0;font-family:var(--mono);font-size:11px;letter-spacing:.26em;
+  font-weight:400;color:var(--dim)}
+.api__meta{font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:rgba(255,255,255,.3)}
+.api__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+
+.card{display:flex;flex-direction:column;gap:12px;min-width:0;
+  padding:18px 20px;border-radius:14px;
+  border:1px solid rgba(123,97,255,.22);
+  background:linear-gradient(180deg,rgba(16,19,28,.72),rgba(10,12,18,.5));
+  transition:border-color .15s ease,background .15s ease}
+.card:hover{border-color:rgba(123,97,255,.46)}
+.card__top{display:flex;align-items:center;gap:10px;min-width:0}
+.badge{flex:0 0 auto;font-family:var(--mono);font-size:11px;letter-spacing:.12em;
+  padding:2px 8px;border-radius:6px;line-height:1.6}
+.badge--post{color:var(--teal);border:1px solid rgba(53,224,200,.4);
+  background:rgba(53,224,200,.1)}
+.badge--get{color:var(--blue);border:1px solid rgba(74,171,234,.4);
+  background:rgba(74,171,234,.1)}
+.card__path{flex:1 1 auto;min-width:0;padding:0;text-align:left;cursor:pointer;
+  font-family:var(--mono);font-size:13px;color:var(--ink);overflow-wrap:anywhere;
+  background:none;border:0;transition:color .15s ease}
+.card__path:hover{color:var(--teal)}
+.card__use{margin:0;font-size:13.5px;line-height:1.6;color:rgba(237,238,242,.9)}
+.card__kv{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.card__kv li{display:flex;gap:9px;align-items:baseline;min-width:0;
+  font-size:12px;line-height:1.65;color:var(--dim)}
+.card__kv .k{flex:0 0 62px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;
+  color:rgba(255,255,255,.52)}
+.card__kv .v{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.card__kv .kv--plain{color:var(--dim)}
+.card__foot{display:flex;justify-content:flex-end;margin-top:auto}
+.card__copy{font-size:12.5px;padding:7px 16px}
+.card__copy.is-copied{color:var(--teal);border-color:rgba(53,224,200,.5);
+  background:rgba(53,224,200,.1)}
+.card__copy.is-failed{color:#FF8A8A;border-color:rgba(255,138,138,.45)}
 
 /* ---------- foot ---------- */
 .foot{margin-top:26px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);
@@ -161,6 +193,7 @@ body.is-locked{overflow:hidden}
   .hero{grid-template-columns:minmax(0,1fr);gap:clamp(26px,6vw,40px);
     padding:34px 0 30px;align-items:start}
   .flow{max-width:none;justify-self:stretch}
+  .api__grid{grid-template-columns:minmax(0,1fr)}
   .demo__slide{grid-template-columns:minmax(0,1fr)}
   .demo__art{order:2}
 }
@@ -175,14 +208,15 @@ body.is-locked{overflow:hidden}
   .cta .btn{width:100%;justify-content:center}
   .flow{padding:16px 16px 18px}
   .flow__list{gap:15px}
-  .row{grid-template-columns:minmax(0,1fr);gap:2px;padding:12px 14px}
-  .row .d{text-align:left;margin-top:2px}
+  .api__grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .card{padding:16px}
+  .card__kv .k{flex:0 0 56px}
   .demo__bar{gap:10px}
   .demo__nav{width:100%;margin-left:0}
-  .demo__btn{flex:1}
+  .demo__nav .demo__btn{flex:1}
 }
 @media (prefers-reduced-motion:reduce){
-  .demo,.demo__card,.demo__dot,.cta .btn,.row{transition:none}
+  .demo,.demo__card,.demo__dot,.cta .btn,.card{transition:none}
   .cta .btn:hover{transform:none}
 }
 </style>
@@ -267,11 +301,80 @@ body.is-locked{overflow:hidden}
     </aside>
   </section>
 
-  <div class="rows">
-    <div class="row"><span class="m">POST</span><span class="p">/api/analyze</span><span class="d">一张图，返回结论与区域</span></div>
-    <div class="row"><span class="m">GET</span><span class="p">/api/report</span><span class="d">取结构化报告</span></div>
-    <div class="row"><span class="m">GET</span><span class="p">/api/health</span><span class="d">服务状态</span></div>
-  </div>
+  <section class="api" aria-labelledby="apiTitle">
+    <div class="api__head">
+      <h2 class="api__title" id="apiTitle">接口</h2>
+      <span class="api__meta">全部接口返回 JSON</span>
+    </div>
+
+    <div class="api__grid">
+
+      <article class="card">
+        <div class="card__top">
+          <span class="badge badge--post">POST</span>
+          <button type="button" class="card__path" data-copy="POST /api/analyze"
+                  title="复制 POST /api/analyze">/api/analyze</button>
+        </div>
+        <p class="card__use">送检并给出结论</p>
+        <ul class="card__kv">
+          <li><span class="k">multipart</span><span class="v">file（必填）、case_id、kernel</span></li>
+          <li><span class="k">JSON</span><span class="v">case_id + filename（分析已存证文件）</span></li>
+        </ul>
+        <div class="card__foot">
+          <button type="button" class="demo__btn card__copy" data-copy="POST /api/analyze">复制</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__top">
+          <span class="badge badge--post">POST</span>
+          <button type="button" class="card__path" data-copy="POST /api/report/generate"
+                  title="复制 POST /api/report/generate">/api/report/generate</button>
+        </div>
+        <p class="card__use">由分析结果生成 PDF</p>
+        <ul class="card__kv">
+          <li><span class="k">body</span><span class="v">/api/analyze 返回的 data（至少含 final）</span></li>
+          <li><span class="k">返回</span><span class="v">download_url</span></li>
+        </ul>
+        <div class="card__foot">
+          <button type="button" class="demo__btn card__copy" data-copy="POST /api/report/generate">复制</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__top">
+          <span class="badge badge--get">GET</span>
+          <button type="button" class="card__path" data-copy="GET /api/report/download"
+                  title="复制 GET /api/report/download">/api/report/download</button>
+        </div>
+        <p class="card__use">取走已生成的报告</p>
+        <ul class="card__kv">
+          <li><span class="k">query</span><span class="v">report_id</span></li>
+          <li><span class="k">返回</span><span class="v">application/pdf</span></li>
+        </ul>
+        <div class="card__foot">
+          <button type="button" class="demo__btn card__copy" data-copy="GET /api/report/download">复制</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card__top">
+          <span class="badge badge--get">GET</span>
+          <button type="button" class="card__path" data-copy="GET /api/health"
+                  title="复制 GET /api/health">/api/health</button>
+        </div>
+        <p class="card__use">服务状态与能力摘要</p>
+        <ul class="card__kv">
+          <li class="kv--plain">无参数</li>
+          <li><span class="k">返回</span><span class="v">JSON：service、status、api 清单</span></li>
+        </ul>
+        <div class="card__foot">
+          <button type="button" class="demo__btn card__copy" data-copy="GET /api/health">复制</button>
+        </div>
+      </article>
+
+    </div>
+  </section>
 
   <div class="foot">
     <span>内测阶段</span>
@@ -655,6 +758,94 @@ body.is-locked{overflow:hidden}
     if (event.target === dialog) {
       closeDialog();
     }
+  });
+
+  /* ---------------- 接口卡：点击复制 ---------------- */
+
+  var COPY_LABEL = '复制';
+  var COPIED_LABEL = '已复制';
+  var FAILED_LABEL = '复制失败';
+  var COPY_RESET_MS = 1500;
+
+  /**
+   * 把文本写入剪贴板。优先 Clipboard API，失败或缺权限时退回
+   * textarea + document.execCommand('copy')。
+   * @param {string} text 要复制的文本。
+   * @returns {Promise<void>} 成功 resolve，失败 reject。
+   */
+  function copyText(text) {
+    return new Promise(function (resolve, reject) {
+      var legacy = function () {
+        var area = document.createElement('textarea');
+        var ok = false;
+        try {
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.top = '-2000px';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          area.setSelectionRange(0, text.length);
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        } finally {
+          if (area.parentNode) {
+            area.parentNode.removeChild(area);
+          }
+        }
+        if (ok) {
+          resolve();
+        } else {
+          reject(new Error('execCommand copy rejected'));
+        }
+      };
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(resolve, legacy);
+        return;
+      }
+      legacy();
+    });
+  }
+
+  /**
+   * 在卡片右下角的复制按钮上给出 1.5 秒反馈。
+   * @param {HTMLElement} card 接口卡元素。
+   * @param {string} label 反馈文案。
+   * @param {string} stateClass 反馈状态类名。
+   */
+  function flashCopyState(card, label, stateClass) {
+    var btn = card.querySelector('.card__copy');
+    if (!btn) {
+      return;
+    }
+    if (btn.__resetTimer) {
+      clearTimeout(btn.__resetTimer);
+      btn.__resetTimer = null;
+    }
+    btn.textContent = label;
+    btn.classList.remove('is-copied', 'is-failed');
+    btn.classList.add(stateClass);
+    btn.__resetTimer = setTimeout(function () {
+      btn.textContent = COPY_LABEL;
+      btn.classList.remove('is-copied', 'is-failed');
+      btn.__resetTimer = null;
+    }, COPY_RESET_MS);
+  }
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-copy]')).forEach(function (el) {
+    el.addEventListener('click', function () {
+      var card = el.closest('.card');
+      if (!card) {
+        return;
+      }
+      copyText(el.getAttribute('data-copy')).then(
+        function () { flashCopyState(card, COPIED_LABEL, 'is-copied'); },
+        function () { flashCopyState(card, FAILED_LABEL, 'is-failed'); }
+      );
+    });
   });
 })();
 </script>
