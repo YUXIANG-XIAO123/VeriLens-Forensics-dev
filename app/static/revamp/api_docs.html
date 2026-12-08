@@ -26,13 +26,13 @@ body.is-locked{overflow:hidden}
 
 /* ---------- shell ---------- */
 .page{position:relative;width:100%;margin:0 auto;
-  padding:30px clamp(24px,4.5vw,72px) 50px;min-height:100vh;
+  padding:30px clamp(16px,2.4vw,34px) 50px;min-height:100vh;
   display:flex;flex-direction:column}
 
 /* ---------- nav ---------- */
 /* 品牌尺寸与首页 cover.html 对齐：标记 38px、品牌字 21px、小标 9.5px */
-.nav{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
-  width:100%;max-width:1240px;margin:0 auto}
+/* 导航贴两侧（与首页一致），不随 1240 版心：左右留白由 .page padding 承担 */
+.nav{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;width:100%}
 .nav img{width:38px;height:38px;flex:0 0 auto}
 .nav b{font-family:var(--serif);font-size:21px;letter-spacing:.16em;font-weight:600;white-space:nowrap}
 .nav .sub{font-family:var(--mono);font-size:9.5px;letter-spacing:.26em;color:rgba(255,255,255,.34);
@@ -135,12 +135,12 @@ body.is-locked{overflow:hidden}
   background:rgba(8,10,16,.72);overflow:hidden}
 .code__bar{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 14px;
   border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.02)}
+/* 环境标签：按当前 host 只展示有意义的那个（本机=本地 / 线上=部署域名） */
 .code__chips{display:flex;gap:6px}
-.chip{padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px;
-  letter-spacing:.04em;color:var(--dim);border:1px solid rgba(255,255,255,.14);
-  background:transparent;transition:color .15s ease,border-color .15s ease,background .15s ease}
-.chip:hover{color:var(--ink);border-color:rgba(255,255,255,.3)}
-.chip.is-on{color:var(--ink);border-color:rgba(53,224,200,.5);background:rgba(53,224,200,.1)}
+.code__env{padding:4px 12px;border-radius:999px;font-size:13.5px;letter-spacing:.04em;
+  color:var(--teal);border:1px solid rgba(53,224,200,.5);background:rgba(53,224,200,.1)}
+.code__env--online{color:var(--blue);border-color:rgba(74,171,234,.5);
+  background:rgba(74,171,234,.1)}
 .code__copy{margin-left:auto;font-size:13.5px;padding:5px 14px}
 .code__pre{margin:0;padding:16px 18px;overflow-x:auto}
 .code__pre code{font-family:var(--mono);font-size:13.5px;line-height:1.8;
@@ -218,7 +218,7 @@ body.is-locked{overflow:hidden}
   .demo__art{order:2}
 }
 @media (max-width:720px){
-  .page{padding:22px 18px 34px}
+  .page{padding:22px 16px 34px}
   .nav .sub{font-size:8.5px;letter-spacing:.14em;padding-left:9px}
   .nav .links{gap:14px}
   .hero{padding:26px 0 24px;gap:24px}
@@ -329,9 +329,8 @@ body.is-locked{overflow:hidden}
   <section class="api" aria-labelledby="apiTitle">
     <div class="api__head">
       <h2 class="api__title" id="apiTitle">接口</h2>
-      <p class="api__meta">全部接口返回 JSON；示例中的口令按部署配置填写</p>
+      <p class="api__meta">鉴权：HTTP Basic，账号口令由部署时的 VERILENS_AUTH 决定</p>
     </div>
-    <p class="api__note">设置环境变量 VERILENS_AUTH=用户名:口令 后，全部页面与接口（含 /api/health）启用 HTTP Basic 口令门禁；未设置则不校验。</p>
 
     <!-- ── POST /api/analyze ───────────────────────────────── -->
     <article class="ep">
@@ -445,10 +444,7 @@ body.is-locked{overflow:hidden}
         <h3 class="ep__secTitle">示例</h3>
         <div class="code-block">
           <div class="code__bar">
-            <div class="code__chips" role="group" aria-label="示例环境">
-              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
-              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
-            </div>
+            <span class="code__env">线上</span>
             <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
           </div>
           <pre class="code__pre"><code>curl -X POST "__BASE__/api/analyze" \
@@ -507,10 +503,7 @@ body.is-locked{overflow:hidden}
         <h3 class="ep__secTitle">示例</h3>
         <div class="code-block">
           <div class="code__bar">
-            <div class="code__chips" role="group" aria-label="示例环境">
-              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
-              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
-            </div>
+            <span class="code__env">线上</span>
             <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
           </div>
           <pre class="code__pre"><code>curl -X POST "__BASE__/api/report/generate" \
@@ -581,10 +574,7 @@ body.is-locked{overflow:hidden}
         <h3 class="ep__secTitle">示例</h3>
         <div class="code-block">
           <div class="code__bar">
-            <div class="code__chips" role="group" aria-label="示例环境">
-              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
-              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
-            </div>
+            <span class="code__env">线上</span>
             <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
           </div>
           <pre class="code__pre"><code>curl -L "__BASE__/api/report/download?report_id=VL-20261208-194642-217ecf61" \
@@ -627,10 +617,7 @@ body.is-locked{overflow:hidden}
         <h3 class="ep__secTitle">示例</h3>
         <div class="code-block">
           <div class="code__bar">
-            <div class="code__chips" role="group" aria-label="示例环境">
-              <button type="button" class="chip is-on" data-base="online" aria-pressed="true">线上</button>
-              <button type="button" class="chip" data-base="local" aria-pressed="false">本地</button>
-            </div>
+            <span class="code__env">线上</span>
             <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
           </div>
           <pre class="code__pre"><code>curl "__BASE__/api/health" \
@@ -1141,60 +1128,36 @@ body.is-locked{overflow:hidden}
     });
   });
 
-  /* ---------------- 示例代码块：线上 / 本地 base 切换 ---------------- */
+  /* ---------------- 示例代码块：按环境标注 + base 注入 ---------------- */
 
-  var ONLINE_BASE = location.origin;
   var BASE_TOKEN = '__BASE__';
+  var API_BASE = location.origin;
   var LOCAL_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0'];
 
-  /** 当前是否跑在本机（本机打开时「本地」才是真实环境，默认高亮本地）。 */
+  /**
+   * 当前是否跑在本机。本机打开时「本地」才是真实环境，
+   * 部署到域名上则只有「线上」有意义。
+   */
   var IS_LOCAL = LOCAL_HOSTS.indexOf(location.hostname) !== -1;
 
-  // 本地基址跟随当前 host 与端口，不写死 127.0.0.1：
-  // 本机打开时就是「你正在访问的这个地址」；在正式站点上则退回本机开发默认值。
-  var LOCAL_BASE = IS_LOCAL
-    ? location.protocol + '//' + location.hostname + ':' + (location.port || '5000')
-    : 'http://127.0.0.1:5000';
-
-  /**
-   * 取某个环境的 base 地址。
-   * @param {string} kind "online" 或 "local"。
-   * @returns {string} base，不含结尾斜杠。
-   */
-  function baseOf(kind) {
-    return kind === 'local' ? LOCAL_BASE : ONLINE_BASE;
-  }
+  // 环境标签只保留当前环境对应的那个，避免两档文本相同、点了看不出变化。
+  var ENV_LABEL = IS_LOCAL ? '本地' : '线上';
 
   Array.prototype.slice.call(document.querySelectorAll('.code-block')).forEach(function (block) {
     var code = block.querySelector('code');
-    var chips = Array.prototype.slice.call(block.querySelectorAll('.chip'));
-    if (!code || chips.length === 0) {
+    var env = block.querySelector('.code__env');
+    if (!code) {
       return;
     }
-    // 保留带占位符的原始模板，切换时整体重渲染
-    var template = code.textContent;
-
-    /**
-     * 渲染指定环境的代码。
-     * @param {string} kind "online" 或 "local"。
-     */
-    function render(kind) {
-      code.textContent = template.split(BASE_TOKEN).join(baseOf(kind));
-      chips.forEach(function (chip) {
-        var on = chip.getAttribute('data-base') === kind;
-        chip.classList.toggle('is-on', on);
-        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
+    if (env) {
+      env.textContent = ENV_LABEL;
+      env.classList.toggle('code__env--online', !IS_LOCAL);
+      env.title = IS_LOCAL
+        ? '当前在本机运行，示例指向本机地址'
+        : '示例指向当前站点';
     }
-
-    chips.forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        render(chip.getAttribute('data-base'));
-      });
-    });
-
-    // 默认档位按当前环境判定：本机默认「本地」，正式域名默认「线上」
-    render(IS_LOCAL ? 'local' : 'online');
+    // 只替换占位符，其余文本原样保留
+    code.textContent = code.textContent.split(BASE_TOKEN).join(API_BASE);
   });
 })();
 </script>
