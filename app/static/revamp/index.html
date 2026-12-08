@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261211a">
+<link rel="stylesheet" href="revamp.css?v=20261212a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -280,7 +280,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261211a"></script>
+<script src="revamp.js?v=20261212a"></script>
 <script>
 (function () {
   "use strict";
@@ -1096,16 +1096,18 @@
       var kernel = rawKernel ? RV.kernelLabel(rawKernel) : "—";
       var when = (a && a.analyzed_at) ? a.analyzed_at : "—";
       // 2026-11-19：整行可点，点击复看这张图的检测结果（与待复核条目同一套交互）
+      // 2026-12-08：与基准差异 / 分析时间属次级信息，用 rv-cell--muted 降一档；
+      // 文件名、分数、档位、检测方法保持正文色（只加 class，不改取值来源）
       html += '<tr class="rv-row" data-case="' + RV.esc(caseId || "") + '"'
         + ' data-file="' + RV.esc(v.filename) + '"'
         + ' data-kernel="' + RV.esc(rawKernel) + '"'
         + ' title="点击查看这张图的检测结果"><td>' + RV.esc(v.filename)
         + (v.is_base ? ' <span class="ak-tag">基准</span>' : '') + '</td>'
-        + '<td class="num">' + RV.esc(rateText(v)) + '</td>'
+        + '<td class="num rv-cell--muted">' + RV.esc(rateText(v)) + '</td>'
         + '<td class="num">' + RV.esc(score) + '</td>'
         + '<td>' + RV.esc(band) + '</td>'
         + '<td>' + RV.esc(kernel) + '</td>'
-        + '<td>' + RV.esc(when) + '</td></tr>';
+        + '<td class="rv-cell--muted">' + RV.esc(when) + '</td></tr>';
     });
     return html + '</tbody></table>';
   }

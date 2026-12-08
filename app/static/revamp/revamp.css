@@ -1675,3 +1675,82 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
 @media (max-width: 620px) {
   .rv-paramtable__grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-08：列表行辨识度（版本对比 / 队列 / 档案）
+   问题：行底与所在容器、面板几乎同色（面板 #1E232C、案例块 #14181F、行无底色），
+        行与行之间只靠一条极细 hairline，扫读时糊成一片。
+   做法：① 行/条目各自给底色，与所在容器拉开填充差；② 行间 1px 分隔线；
+        ③ 正文（文件名 / 分数 / 档位）用 --ak-text-primary，次级信息（与基准差异、
+        分析时间）用 --ak-text-secondary；④ 表头保持次级色。
+   三处分区各持一套变量，改一处不会牵连另一处（队列 / 档案 / 版本对比互不影响）。
+   --------------------------------------------------------------------------- */
+#pendingList,
+#archiveList {
+  --rv-row-bg: rgba(10, 13, 19, .55);
+  --rv-row-bg-hover: rgba(123, 97, 255, .16);
+  --rv-row-line: rgba(255, 255, 255, .08);
+}
+#sourceList {
+  --rv-row-bg: rgba(10, 13, 19, .55);
+  --rv-row-bg-hover: rgba(74, 171, 234, .16);
+  --rv-row-line: rgba(255, 255, 255, .08);
+  /* 案例块抬到面板之上，行才降得下来（案例块原本比面板还暗，行再深就无从分辨） */
+  --rv-case-bg: rgba(255, 255, 255, .05);
+}
+
+/* 队列 / 档案：条目本来就是卡片，这里只换底色与描边色，并提亮正文 */
+#pendingList .rv-item,
+#archiveList .rv-item {
+  color: var(--ak-text-primary);
+  background: var(--rv-row-bg);
+  border-color: var(--rv-row-line);
+  border-left-color: var(--ak-signal-info);
+}
+#pendingList .rv-item__t,
+#archiveList .rv-item__t { color: var(--ak-text-primary); }
+#pendingList .rv-item__m,
+#archiveList .rv-item__m { color: var(--ak-text-secondary); opacity: 1; }
+#pendingList .rv-item--btn:hover,
+#archiveList .rv-item--btn:hover {
+  background: var(--rv-row-bg-hover);
+  border-color: color-mix(in srgb, var(--ak-signal-info) 45%, transparent);
+  border-left-color: var(--ak-signal-info);
+}
+
+/* 版本对比：表格行自己带底 + 1px 分隔线；表头不动 */
+#sourceList .rv-case { background: var(--rv-case-bg); }
+#sourceList .rv-table th,
+#sourceList .rv-table td { border-bottom: 1px solid var(--rv-row-line); }
+#sourceList .rv-table th {
+  color: var(--ak-text-secondary);
+  background: transparent;
+  white-space: nowrap;   /* 专业模式内容区变窄，长表头不许折成「与基准差/异」 */
+}
+#sourceList .rv-table td { color: var(--ak-text-primary); background: var(--rv-row-bg); }
+#sourceList .rv-table tbody tr:last-child td { border-bottom: 0; }
+#sourceList .rv-table td.rv-cell--muted { color: var(--ak-text-secondary); }
+#sourceList .rv-row:hover td { background: var(--rv-row-bg-hover); }
+
+/* ---------------------------------------------------------------------------
+   2026-12-08：outline 按钮暗色化
+   vendor 的 .ak-button--outline 是「灰底 + 2px 白边 + 10px 投影」，在深底面板上
+   像贴了张白纸。这里只覆盖本项目 .rv-section 内的实例，不动 vendor。
+   disabled 用 0.45 透明度 + not-allowed，而不是 vendor 的整块灰。
+   --------------------------------------------------------------------------- */
+.rv-section .ak-button--outline {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, .18);
+  color: var(--ak-text-secondary);
+  box-shadow: none;
+}
+.rv-section .ak-button--outline:hover {
+  background: rgba(123, 97, 255, .14);
+  border-color: rgba(123, 97, 255, .55);
+  color: var(--ak-text-primary);
+}
+.rv-section .ak-button--outline:disabled,
+.rv-section .ak-button--outline[aria-disabled="true"] {
+  opacity: .45;
+  cursor: not-allowed;
+}
