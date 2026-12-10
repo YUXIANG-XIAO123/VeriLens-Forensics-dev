@@ -294,9 +294,10 @@
     navItems.forEach(function (b) {
       b.setAttribute("aria-selected", b.dataset.section === name ? "true" : "false");
     });
-    // 结果态且当前就在工作台时，「上传图片」作为当前步骤置灰；离开则恢复为入口
-    if (name === "upload") setUploadNavLocked($("workbench").dataset.mode === "result");
-    else setUploadNavLocked(false);
+    // 2026-12-10：结果态下「上传页」的锁定跨分区保持 —— 原来切到其他分区就会解锁，
+    //   回到上传页 tab 又变成可点，等于锁只在当前分区有效。现在一律按结果态计算，
+    //   唯一的解锁口是 exitResultMode()（重新送检 / 新建送检）。
+    setUploadNavLocked($("workbench").dataset.mode === "result");
     document.querySelectorAll(".rv-section").forEach(function (p) {
       p.hidden = (p.dataset.panel !== name);
     });
