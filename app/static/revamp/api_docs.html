@@ -846,8 +846,6 @@ body.is-locked{overflow:hidden}
 (function () {
   'use strict';
 
-  var AUTO_ADVANCE_MS = 1200;
-
   var dialog = document.getElementById('demo');
   var card = document.getElementById('demoCard');
   var trigger = document.getElementById('demoOpen');
@@ -858,17 +856,8 @@ body.is-locked{overflow:hidden}
   var dots = Array.prototype.slice.call(dialog.querySelectorAll('.demo__dot'));
 
   var index = 0;
-  var autoTimer = null;
   var lastFocused = null;
   var isOpen = false;
-
-  /** 清除尚未触发的自动前进。 */
-  function cancelAutoAdvance() {
-    if (autoTimer !== null) {
-      clearTimeout(autoTimer);
-      autoTimer = null;
-    }
-  }
 
   /** 把当前步骤同步到 DOM（幻灯片、圆点、按钮状态）。 */
   function render() {
@@ -895,14 +884,10 @@ body.is-locked{overflow:hidden}
   }
 
   /**
-   * 跳转到指定步骤。
+   * 跳转到指定步骤（只由用户操作触发，无任何自动播放）。
    * @param {number} target 目标下标，越界时自动夹取。
-   * @param {boolean} manual 是否由用户操作触发（会取消自动前进）。
    */
-  function goTo(target, manual) {
-    if (manual) {
-      cancelAutoAdvance();
-    }
+  function goTo(target) {
     var next = Math.max(0, Math.min(slides.length - 1, target));
     if (next === index) {
       return;
@@ -924,15 +909,6 @@ body.is-locked{overflow:hidden}
     document.body.classList.add('is-locked');
     document.addEventListener('keydown', onKeyDown, true);
     card.focus();
-    cancelAutoAdvance();
-    autoTimer = setTimeout(function () {
-      autoTimer = null;
-      // 只自动前进一次：仍停在第一步且覆盖层开着时才推进到第二步。
-      if (isOpen && index === 0) {
-        index = 1;
-        render();
-      }
-    }, AUTO_ADVANCE_MS);
   }
 
   function closeDialog() {
@@ -940,7 +916,6 @@ body.is-locked{overflow:hidden}
       return;
     }
     isOpen = false;
-    cancelAutoAdvance();
     dialog.classList.remove('is-open');
     dialog.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('is-locked');
@@ -963,12 +938,12 @@ body.is-locked{overflow:hidden}
     }
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      goTo(index + 1, true);
+      goTo(index + 1);
       return;
     }
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      goTo(index - 1, true);
+      goTo(index - 1);
       return;
     }
     if (event.key === 'Tab') {
@@ -1006,15 +981,15 @@ body.is-locked{overflow:hidden}
   trigger.addEventListener('click', openDialog);
   closeBtn.addEventListener('click', closeDialog);
   prevBtn.addEventListener('click', function () {
-    goTo(index - 1, true);
+    goTo(index - 1);
   });
   nextBtn.addEventListener('click', function () {
-    goTo(index + 1, true);
+    goTo(index + 1);
   });
 
   dots.forEach(function (dot) {
     dot.addEventListener('click', function () {
-      goTo(parseInt(dot.getAttribute('data-index'), 10) || 0, true);
+      goTo(parseInt(dot.getAttribute('data-index'), 10) || 0);
     });
   });
 
