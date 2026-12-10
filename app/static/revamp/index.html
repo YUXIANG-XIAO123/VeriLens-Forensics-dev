@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261218a">
+<link rel="stylesheet" href="revamp.css?v=20261219a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -280,7 +280,7 @@
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261218a"></script>
+<script src="revamp.js?v=20261219a"></script>
 <script>
 (function () {
   "use strict";
@@ -555,16 +555,23 @@
     return function stop() { clearInterval(timer); };
   }
 
-  var uploadNav = document.querySelector('.rv-nav__item[data-section="upload"]');
   function setUploadNavLocked(locked) {
-    /* 2026-12-08（B）：专业模式下侧栏也有「送检」入口（同 .rv-nav__item），
-       两处必须同步置灰，否则结果态从侧栏还能点回上传分区。 */
-    var all = document.querySelectorAll('.rv-nav__item[data-section="upload"]');
-    if (!uploadNav) return;
-    for (var i = 0; i < all.length; i++) {
-      if (locked) all[i].setAttribute("aria-disabled", "true");
-      else all[i].removeAttribute("aria-disabled");
+    /* 2026-12-10：锁的语义改成「只表示不能再送检一次」，不再拦导航。
+       结果态下仍然可以点回上传页查看刚才的结论，真正被禁用的是选图/拖拽动作。
+       - tab 只打 data-locked="1"（纯视觉标记，不参与拦截、不产生 pointer-events）
+       - #drop 打 aria-disabled、#fileInput 置 disabled：语义上把「送检入口」关掉
+         （结果态本来就收起送检区，这两条是防御性的） */
+    var tabs = document.querySelectorAll('.rv-nav__item[data-section="upload"]');
+    for (var i = 0; i < tabs.length; i++) {
+      if (locked) tabs[i].setAttribute("data-locked", "1");
+      else tabs[i].removeAttribute("data-locked");
     }
+    var drop = $("drop"), fi = $("fileInput");
+    if (drop) {
+      if (locked) drop.setAttribute("aria-disabled", "true");
+      else drop.removeAttribute("aria-disabled");
+    }
+    if (fi) fi.disabled = !!locked;
   }
 
   function setModeSwitchLocked(locked) {

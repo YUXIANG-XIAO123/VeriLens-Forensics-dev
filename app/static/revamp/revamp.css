@@ -2113,3 +2113,15 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   animation: none;
   opacity: 0;
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：结果态下「送检」入口只做淡标记，不再压暗填充
+   （锁的语义已改成「只拦再送检」：tab 仍可点回结果页，所以这里不降 opacity、
+   不加 pointer-events，只把未选中态的文字压淡一档；选中态保持满亮与深字。）
+   标记来自 index.html 的 data-locked="1"，见 setUploadNavLocked()。
+   --------------------------------------------------------------------------- */
+.rv-nav > .rv-nav__item[data-locked="1"] { color: rgba(248, 248, 245, .55); }
+.rv-nav > .rv-nav__item[data-locked="1"][aria-selected="true"] { color: var(--ak-text-inverse); }
+/* 专业模式下左栏是唯一导航，同一套淡标记也要落在「送检」上，否则专业视图里完全没有提示 */
+.rv-rail__item[data-locked="1"] { color: rgba(248, 248, 245, .55); }
+.rv-rail__item[data-locked="1"][aria-selected="true"] { color: #EDEAFF; }
