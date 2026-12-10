@@ -2189,3 +2189,28 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   transform: translateY(1px);
   transition-duration: var(--rv-t-press);
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：主操作（--action）底压深到 AA
+   vendor 的 #22BBFF + 白字只有 2.18:1，不达 AA。按方案 B 压深底色、保留白字
+   （白字与全站按钮一致，视觉语言不变）。只改底色/边框，transition、光扫、键程都不动。
+   悬停色说明：P0 给所有按钮的 hover 加了 filter:brightness(1.06)，所以「声明的 hover 色」
+   会被再提亮 6% —— #1280CC 经滤镜后是 #1388D8，白字只剩 3.79:1（直接取色也只有 4.21）。
+   因此悬停取 #0E73BB：经滤镜渲染为 #0F7AC6，白字 4.55:1，仍在 AA 内。
+   --------------------------------------------------------------------------- */
+.rv-wrap .ak-button--action {
+  background: #0F6FB3;
+  border-color: #0F6FB3;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-wrap .ak-button--action:hover:not(:disabled) {
+    background: #0E73BB;
+    border-color: #0E73BB;
+  }
+}
+.rv-wrap .ak-button--action:disabled,
+.rv-wrap .ak-button--action[aria-disabled="true"] {
+  background: #0F6FB3;   /* 禁用只降透明度，不改底，避免出现「亮蓝可用」的错觉 */
+  opacity: .45;
+  cursor: not-allowed;
+}
