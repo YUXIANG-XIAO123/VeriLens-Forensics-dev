@@ -1768,3 +1768,286 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
   opacity: .45;
   cursor: not-allowed;
 }
+
+/* ============================================================================
+   2026-12-08：按钮微动效 P0（按键行程 / 主操作光扫 / 描线下划 / 锁定反馈）
+   按《按钮微动效方案》落地，并按评审意见做了 5 处修订 + 3 处删减：
+     · 通用导航选中铺色走 ::after（:before 已被专业模式序号的计数器占用）
+     · 复选框不新增 ::after 勾线（.rv-batch__pick 的勾线由既有 ::after 画）
+     · 主操作「就绪柔光」整条删除（innerHTML 重绘会重放；<a> 上 :not(:disabled) 恒真）
+     · 内核卡不做扩散环（renderProKernels 重绘会重放，像闪烁）
+     · 列表行 hover 不位移（会带着行内「复核/移除」按钮一起动）
+   全部规则只加视觉，不改盒模型尺寸；悬停类规则统一包在 (hover:hover) and (pointer:fine) 里。
+   ============================================================================ */
+
+/* ---- 令牌（本文件此前无同名 --rv-*，已 grep 确认） ---- */
+body {
+  --rv-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --rv-ease-spring: cubic-bezier(.34, 1.2, .64, 1);
+  --rv-t-press: 110ms;
+  --rv-t-fast: 160ms;
+  --rv-t-base: 220ms;
+  --rv-t-state: 320ms;
+  --rv-t-sweep: 620ms;
+  --rv-lift: -1px;
+  --rv-press: .975;
+  --rv-accent: #4AABEA;
+  --rv-accent-2: #2BF;
+  --rv-ring: rgba(43, 187, 255, .45);
+}
+body[data-ui-mode="pro"] {
+  --rv-accent: #7B61FF;
+  --rv-accent-2: #22D3EE;
+  --rv-ring: rgba(123, 97, 255, .5);
+}
+
+/* ---- ① 按钮键程：hover 上浮 1px / press 收 0.975 ---- */
+.rv-wrap .ak-button {
+  transition: transform var(--rv-t-fast) var(--rv-ease-out),
+              filter var(--rv-t-fast) var(--rv-ease-out),
+              box-shadow var(--rv-t-fast) var(--rv-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-wrap .ak-button:hover:not(:disabled) {
+    transform: translateY(var(--rv-lift));
+    filter: brightness(1.06);
+  }
+}
+
+/* 按下：同特异性，必须写在 hover 之后，否则会被 hover 的 translateY 覆盖（实测过 w/h 不变） */
+.rv-wrap .ak-button:active:not(:disabled) {
+  transform: translateY(0) scale(var(--rv-press));
+  transition-duration: var(--rv-t-press);
+}
+/* 小文字按钮（面板头部 / 结果条上的 12px 按钮）：按键行程更收敛 */
+.rv-wrap .ak-button.rv-actbtn:active:not(:disabled) { transform: translateY(0) scale(.97); }
+
+/* ---- ② 主操作光扫：::before 走 z-index:-1 + isolation，overflow 只裁伪元素
+       （vendor 的外发光是 box-shadow，不受 overflow 影响，见验收记录） ---- */
+.rv-wrap .ak-button--action {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.rv-wrap .ak-button--action::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg,
+      transparent 30%, rgba(255, 255, 255, .38) 48%, transparent 66%);
+  transform: translateX(-120%);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-wrap .ak-button--action:hover:not(:disabled)::before {
+    animation: rv-btn-sweep var(--rv-t-sweep) var(--rv-ease-out);
+  }
+}
+@keyframes rv-btn-sweep {
+  0%   { transform: translateX(-120%); opacity: 0; }
+  12%  { opacity: 1; }
+  100% { transform: translateX(120%); opacity: 0; }
+}
+
+/* ---- ③ 描边按钮：底部 1px 渐变细线，从中间向两侧长出来 ---- */
+.rv-wrap .ak-button--outline { position: relative; overflow: hidden; }
+.rv-wrap .ak-button--outline::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--rv-accent), var(--rv-accent-2), transparent);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform var(--rv-t-base) var(--rv-ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-wrap .ak-button--outline:hover:not(:disabled)::before { transform: scaleX(1); }
+}
+
+/* ---- ④ 通用导航：选中铺色由 ::after 扫开；hover 的左侧薄雾改用 background-size ---- */
+.rv-nav > .rv-nav__item {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.rv-nav > .rv-nav__item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, var(--rv-accent), var(--rv-accent-2));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--rv-t-state) var(--rv-ease-out);
+  pointer-events: none;
+}
+.rv-nav > .rv-nav__item[aria-selected="true"]::after { transform: scaleX(1); }
+/* 选中态不再用实底铺色（交给 ::after）；文字色沿用原规则 */
+body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { background: transparent; }
+/* hover 薄雾：background-size 0 → 100%，合成友好、不占伪元素 */
+.rv-nav > .rv-nav__item {
+  background-image: linear-gradient(90deg,
+      color-mix(in srgb, var(--rv-accent) 26%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  transition: background-size var(--rv-t-base) var(--rv-ease-out),
+              color var(--rv-t-fast) var(--rv-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-nav > .rv-nav__item:hover:not([aria-selected="true"]) { background-size: 100% 100%; }
+}
+
+/* ---- ⑤ 专业左栏：下划线（中心向两端）、新建送检的柔光边与下沉 ---- */
+.rv-rail__item { position: relative; }
+.rv-rail__item::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 1px;
+  height: 1px;
+  background: linear-gradient(90deg, #7B61FF, #22D3EE);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform var(--rv-t-base) var(--rv-ease-out);
+  pointer-events: none;
+}
+.rv-rail__item[aria-selected="true"]::after { transform: scaleX(1); }
+.rv-rail__item { transition: transform var(--rv-t-press) var(--rv-ease-out); }
+.rv-rail__item:active { transform: translateX(1px); }
+.rv-rail__new {
+  transition: transform var(--rv-t-press) var(--rv-ease-out),
+              box-shadow var(--rv-t-base) var(--rv-ease-out),
+              background var(--rv-t-base) var(--rv-ease-out);
+}
+.rv-rail__new:active { transform: translateY(1px); }
+@media (hover: hover) and (pointer: fine) {
+  .rv-rail__new:hover { box-shadow: 0 0 0 1px var(--rv-ring), 0 6px 18px rgba(123, 97, 255, .28); }
+}
+
+/* ---- ⑥ 内核卡：hover 上浮 + 左侧渐变竖条从中间长满；选中常亮。不占用 ::after ---- */
+.rv-kernel {
+  position: relative;
+  transition: transform var(--rv-t-fast) var(--rv-ease-out),
+              border-color var(--rv-t-fast) var(--rv-ease-out),
+              background var(--rv-t-fast) var(--rv-ease-out);
+}
+.rv-kernel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: linear-gradient(180deg, #7B61FF, #22D3EE);
+  transform: scaleY(.2);
+  transform-origin: center;
+  transition: transform var(--rv-t-base) var(--rv-ease-out);
+  pointer-events: none;
+}
+.rv-kernel.is-on::before { transform: scaleY(1); }
+@media (hover: hover) and (pointer: fine) {
+  .rv-kernel:hover:not([disabled]) { transform: translateY(var(--rv-lift)); }
+  .rv-kernel:hover:not([disabled])::before { transform: scaleY(1); }
+}
+
+/* ---- ⑦ 列表行：只长竖条、不位移（避免带着行内按钮一起动） ---- */
+.rv-item--btn { position: relative; }
+.rv-item--btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(180deg, var(--rv-accent), var(--rv-accent-2));
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--rv-t-base) var(--rv-ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-item--btn:hover::after { transform: scaleY(1); }
+}
+
+/* ---- ⑧ 模式开关：只加按压反馈，滑块不动 ---- */
+.rv-mode__btn { transition: color var(--rv-t-fast) var(--rv-ease-out), transform var(--rv-t-press) var(--rv-ease-out); }
+.rv-mode__btn:active { transform: scale(.94); }
+
+/* ---- ⑨ 导出菜单：容器下落 + 条目错峰 45ms；条目 hover 用左内阴影 ---- */
+.rv-export__menu:not([hidden]) {
+  animation: rv-menu-in var(--rv-t-fast) var(--rv-ease-out) both;
+}
+.rv-export__menu:not([hidden]) button {
+  animation: rv-menu-item var(--rv-t-base) var(--rv-ease-out) both;
+}
+.rv-export__menu:not([hidden]) button:nth-child(1) { animation-delay: 0ms; }
+.rv-export__menu:not([hidden]) button:nth-child(2) { animation-delay: 45ms; }
+@keyframes rv-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes rv-menu-item {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-export__menu button:hover { box-shadow: inset 3px 0 0 #7B61FF; }
+}
+
+/* ---- ⑩ 页签按压 + 结果分区入场（新名字，不重定义既有 rv-gate-in） ---- */
+.rv-gtab, .rv-tab { transition: transform var(--rv-t-press) var(--rv-ease-out),
+                                 border-color var(--rv-t-fast) var(--rv-ease-out),
+                                 background var(--rv-t-fast) var(--rv-ease-out),
+                                 color var(--rv-t-fast) var(--rv-ease-out); }
+.rv-gtab:active, .rv-tab:active { transform: translateY(1px); }
+.rv-gate:not([hidden]) { animation: rv-gate-in-v2 .16s var(--rv-ease-out) both; }
+@keyframes rv-gate-in-v2 {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---- ⑪ 拖拽区：只加左上/右下取景角标（琥珀光晕已按评审删除） ---- */
+.rv-drop::before,
+.rv-drop::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  opacity: 0;
+  border: 1px solid var(--rv-accent-2);
+  transition: opacity var(--rv-t-fast) var(--rv-ease-out);
+  pointer-events: none;
+}
+.rv-drop::before { left: 10px; top: 10px; border-right: 0; border-bottom: 0; }
+.rv-drop::after { right: 10px; bottom: 10px; border-left: 0; border-top: 0; }
+.rv-drop.is-over::before,
+.rv-drop.is-over::after { opacity: .9; }
+
+/* ---- ⑫ 批量复选框：只加按压反馈（勾线仍由既有 :checked::after 画） ---- */
+.rv-batch__pick {
+  accent-color: var(--rv-accent);   /* 本页 appearance:none，勾线由 ::after 画；此声明在原生渲染时生效 */
+  transition: transform var(--rv-t-press) var(--rv-ease-out);
+}
+.rv-batch__pick:active { transform: scale(.9); }
+
+/* ---- ⑬ reduced-motion：只列新增动效，不用通配（否则会停掉进度条过渡） ---- */
+@media (prefers-reduced-motion: reduce) {
+  .ak-button--action::before, .ak-button--outline::before,
+  .rv-nav__item::after, .rv-kernel::before, .rv-item--btn::after,
+  .rv-export__menu:not([hidden]), .rv-export__menu:not([hidden]) button,
+  .rv-gate:not([hidden]), .rv-drop.is-over::before, .rv-drop.is-over::after { animation: none !important; }
+  .ak-button, .rv-nav__item, .rv-kernel, .rv-item--btn, .rv-rail__item, .rv-gtab, .rv-tab,
+  .rv-mode__btn, .rv-batch__pick,
+  /* 2026-12-08：伪元素自己的 transition 不继承宿主的 duration，必须单独列出来，
+     否则 reduced-motion 下下划线/竖条仍会滑 220~320ms */
+  .ak-button--action::before, .ak-button--outline::before,
+  .rv-nav > .rv-nav__item::after, .rv-kernel::before, .rv-item--btn::after,
+  .rv-rail__item::after, .rv-drop::before, .rv-drop::after { transition-duration: .001ms !important; }
+}
