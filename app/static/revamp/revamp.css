@@ -2051,3 +2051,26 @@ body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { bac
   .rv-nav > .rv-nav__item::after, .rv-kernel::before, .rv-item--btn::after,
   .rv-rail__item::after, .rv-drop::before, .rv-drop::after { transition-duration: .001ms !important; }
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：导航「选中 + 锁定」不再整块降透明
+   问题：revamp.css:411 的 .rv-nav__item[aria-disabled="true"]{opacity:.38} 会把
+        ::after 的渐变填充一起压到 38%，于是「上传图片」在结果态被锁时呈暗青，
+        而其他 tab 选中是亮青 —— 同一个控件两种色调，看着像坏了。
+   做法：宿主不再整体降透明，改为「文字降一档 + 只压填充」，色相保持不变。
+   范围：只作用于顶部导航 tab。左栏「送检」也带 .rv-nav__item 类，但它的 ::after 是
+        下划线（语义不同），让它继续走 411 的整块置灰，避免出现「文字灰了、竖线和
+        底色没灰」的半锁态。
+   --------------------------------------------------------------------------- */
+.rv-nav > .rv-nav__item[aria-disabled="true"] {
+  opacity: 1;                     /* 取消整块降透明 */
+  pointer-events: none;
+  cursor: not-allowed;
+  color: rgba(248, 248, 245, .42);
+}
+.rv-nav > .rv-nav__item[aria-disabled="true"]::after {
+  opacity: .42;                   /* 只压填充，色相不变 */
+}
+.rv-nav > .rv-nav__item[aria-disabled="true"][aria-selected="true"] {
+  color: rgba(248, 248, 245, .62); /* 暗填充上用浅字，别用原来的深字（会糊） */
+}
