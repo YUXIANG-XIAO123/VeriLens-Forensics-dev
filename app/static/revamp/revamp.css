@@ -1745,14 +1745,14 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
      悬停 #353840 ＝ 14% 白叠在常态色上（白灰，不用紫）
      按下 #43464d ＝ 20% 白叠在常态色上
    置灰仍用 opacity:.45，底色不变，所以不会又透出紫色。 */
-.rv-section .ak-button--outline {
+.rv-wrap .ak-button--outline {
   background: #141820;
   border: 1px solid rgba(255, 255, 255, .18);
   color: var(--ak-text-secondary);
   box-shadow: none;
 }
-.rv-section .ak-button--outline:hover,
-.rv-section .ak-button--outline:focus-visible {
+.rv-wrap .ak-button--outline:hover,
+.rv-wrap .ak-button--outline:focus-visible {
   background: #353840;
   border-color: rgba(255, 255, 255, .42);
   color: var(--ak-text-primary);
@@ -1760,11 +1760,11 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
      （实测像素 #393C45），这里归零，保证悬停色就是规格里的 #353840 */
   filter: none;
 }
-.rv-section .ak-button--outline:active {
+.rv-wrap .ak-button--outline:active {
   background: #43464d;
 }
-.rv-section .ak-button--outline:disabled,
-.rv-section .ak-button--outline[aria-disabled="true"] {
+.rv-wrap .ak-button--outline:disabled,
+.rv-wrap .ak-button--outline[aria-disabled="true"] {
   opacity: .45;
   cursor: not-allowed;
 }
@@ -2166,25 +2166,26 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
    .ak-button--primary 在 vendor 里**没有独立规则**（ak-ui 的变体只有
    action/outline/advanced/block/card/fab/light/start），于是它只吃到 .ak-button 的基础样式：
    灰底 rgba(128,128,128,.95) + 白边 + 两层投影 —— 在深色页面上就是一块浅灰实心块。
-   这里按项目自己的主操作风格覆盖，作用域限定 .rv-section，不碰 vendor。
+   这里按项目自己的主操作风格覆盖，不碰 vendor。作用域用 .rv-wrap（不是 .rv-section）：
+   报告页没有 .rv-section 只有 .rv-wrap，才能一并覆盖到。
    （全项目仅此一处用 --primary，已 grep 确认。）
    --------------------------------------------------------------------------- */
-.rv-section .ak-button--primary {
+.rv-wrap .ak-button--primary {
   background: rgba(123, 97, 255, .16);
   border: 1px solid rgba(123, 97, 255, .55);
   color: var(--ak-text-primary);
   box-shadow: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .rv-section .ak-button--primary:hover {
+  .rv-wrap .ak-button--primary:hover {
     background: rgba(123, 97, 255, .26);
     border-color: rgba(123, 97, 255, .8);
   }
 }
 /* 特异性说明：P0 的通用按下规则是 `.rv-wrap .ak-button:active:not(:disabled)`（0,4,0），
-   比 `.rv-section .ak-button--primary:active`（0,2,0）高；这里必须带 .rv-wrap 前缀（0,4,0 且更靠后）
-   才能让「保存复核」按下时用 +1px 下沉，而不是通用的 scale(.975)。 */
-.rv-wrap .rv-section .ak-button--primary:active {
+   比 `.rv-wrap .ak-button--primary:active`（0,3,0）高；这里再加 :not(:disabled) 凑到 0,4,0
+   且更靠后，才能让「保存复核」按下时用 +1px 下沉，而不是通用的 scale(.975)。 */
+.rv-wrap .ak-button--primary:active:not(:disabled) {
   transform: translateY(1px);
   transition-duration: var(--rv-t-press);
 }
