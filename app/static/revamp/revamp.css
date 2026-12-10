@@ -2074,3 +2074,12 @@ body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { bac
 .rv-nav > .rv-nav__item[aria-disabled="true"][aria-selected="true"] {
   color: rgba(248, 248, 245, .62); /* 暗填充上用浅字，别用原来的深字（会糊） */
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：白光扫只在专业模式保留，通用视图求稳不做扫光（用户点名只砍这一条，
+   键程 / 描线 / 导航铺色 / 内核竖条两个模式都保留）。
+   原 .ak-button--action::before 与 :hover 的 animation 都不动，这里按模式关掉显示。
+   选择器用 :not([data-ui-mode="pro"]) 而不是 [data-ui-mode="general"]：
+   报告页 <body> 没有 data-ui-mode（report.html:18），用前者才能覆盖「生成 PDF」那个主操作。
+   --------------------------------------------------------------------------- */
+body:not([data-ui-mode="pro"]) .ak-button--action::before { display: none; }
