@@ -2102,3 +2102,14 @@ body:not([data-ui-mode="pro"]) .ak-button--action::before { display: none; }
    用 [data-ui-mode="general"] 会漏掉它（与白光扫那条同一处理）。
    --------------------------------------------------------------------------- */
 body:not([data-ui-mode="pro"]) .rv-nav > .rv-nav__item[aria-selected="true"] { border-color: transparent; }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：通用模式关掉「通用/专业」切换胶囊上的白光扫
+   那道白光是 .rv-mode__thumb::after 的 rv-sheen，3.8s 一轮、无限循环（不是 hover 触发），
+   所以停在通用时也会周期性扫过。只关 ::after（白光），::before 的粒子漂移保留。
+   专业模式不受影响（那边的 animation-duration: 3s 与 reduced-motion 的 animation:none 都在）。
+   --------------------------------------------------------------------------- */
+body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
+  animation: none;
+  opacity: 0;
+}
