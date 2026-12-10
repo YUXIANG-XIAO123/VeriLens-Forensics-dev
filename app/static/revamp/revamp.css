@@ -2160,3 +2160,31 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
     transition-duration: .001ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：复核表单的「保存复核」按钮改深底紫边
+   .ak-button--primary 在 vendor 里**没有独立规则**（ak-ui 的变体只有
+   action/outline/advanced/block/card/fab/light/start），于是它只吃到 .ak-button 的基础样式：
+   灰底 rgba(128,128,128,.95) + 白边 + 两层投影 —— 在深色页面上就是一块浅灰实心块。
+   这里按项目自己的主操作风格覆盖，作用域限定 .rv-section，不碰 vendor。
+   （全项目仅此一处用 --primary，已 grep 确认。）
+   --------------------------------------------------------------------------- */
+.rv-section .ak-button--primary {
+  background: rgba(123, 97, 255, .16);
+  border: 1px solid rgba(123, 97, 255, .55);
+  color: var(--ak-text-primary);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-section .ak-button--primary:hover {
+    background: rgba(123, 97, 255, .26);
+    border-color: rgba(123, 97, 255, .8);
+  }
+}
+/* 特异性说明：P0 的通用按下规则是 `.rv-wrap .ak-button:active:not(:disabled)`（0,4,0），
+   比 `.rv-section .ak-button--primary:active`（0,2,0）高；这里必须带 .rv-wrap 前缀（0,4,0 且更靠后）
+   才能让「保存复核」按下时用 +1px 下沉，而不是通用的 scale(.975)。 */
+.rv-wrap .rv-section .ak-button--primary:active {
+  transform: translateY(1px);
+  transition-duration: var(--rv-t-press);
+}
