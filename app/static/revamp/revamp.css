@@ -2083,3 +2083,22 @@ body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { bac
    报告页 <body> 没有 data-ui-mode（report.html:18），用前者才能覆盖「生成 PDF」那个主操作。
    --------------------------------------------------------------------------- */
 body:not([data-ui-mode="pro"]) .ak-button--action::before { display: none; }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10（第二轮）：选中态一律满亮，锁定不再靠压暗表达
+   上一轮把「选中+锁定」的填充压到 42%，用户仍然觉得「选中是暗的」——诉求是
+   「选中就应该同一个亮度，锁定只表示不可点」。这里把 ::after 的 opacity 拉回 1、
+   文字回到底色反色，锁定与正常选中在视觉上完全一致（像素差 0）。
+   只作用于顶部 tab；左栏「送检」仍走 :411 的整块置灰（它是文字型条目 + 下划线）。
+   --------------------------------------------------------------------------- */
+.rv-nav > .rv-nav__item[aria-disabled="true"]::after { opacity: 1; }
+.rv-nav > .rv-nav__item[aria-disabled="true"][aria-selected="true"] { color: var(--ak-text-inverse); }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10：旧的琥珀描边（revamp.css:120 的 --ak-signal-action #F1C644）
+   与现在的青蓝渐变填充不搭，选中态右侧会露出一条黄线 —— 选中态去掉描边。
+   未选中 tab 的 18% 白边保持原样。
+   选择器用 :not([data-ui-mode="pro"])：报告页 <body> 没有 data-ui-mode，
+   用 [data-ui-mode="general"] 会漏掉它（与白光扫那条同一处理）。
+   --------------------------------------------------------------------------- */
+body:not([data-ui-mode="pro"]) .rv-nav > .rv-nav__item[aria-selected="true"] { border-color: transparent; }
