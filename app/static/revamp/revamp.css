@@ -1919,16 +1919,20 @@ body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { bac
   pointer-events: none;
 }
 .rv-rail__item[aria-selected="true"]::after { transform: scaleX(1); }
-.rv-rail__item { transition: transform var(--rv-t-press) var(--rv-ease-out); }
+.rv-rail__item {
+  transition: color var(--rv-t-fast) ease, background var(--rv-t-fast) ease,
+              border-color var(--rv-t-fast) ease, transform var(--rv-t-press) var(--rv-ease-out);
+}
 .rv-rail__item:active { transform: translateX(1px); }
 .rv-rail__new {
-  transition: transform var(--rv-t-press) var(--rv-ease-out),
-              box-shadow var(--rv-t-base) var(--rv-ease-out),
-              background var(--rv-t-base) var(--rv-ease-out);
+  transition: background var(--rv-t-fast) ease, box-shadow var(--rv-t-base) ease,
+              transform var(--rv-t-press) var(--rv-ease-out);
 }
 .rv-rail__new:active { transform: translateY(1px); }
 @media (hover: hover) and (pointer: fine) {
-  .rv-rail__new:hover { box-shadow: 0 0 0 1px var(--rv-ring), 0 6px 18px rgba(123, 97, 255, .28); }
+  .rv-rail__new:hover {
+    box-shadow: 0 0 0 1px rgba(123, 97, 255, .45), 0 0 18px rgba(123, 97, 255, .16);
+  }
 }
 
 /* ---- ⑥ 内核卡：hover 上浮 + 左侧渐变竖条从中间长满；选中常亮。不占用 ::after ---- */
@@ -1982,19 +1986,20 @@ body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { bac
 
 /* ---- ⑨ 导出菜单：容器下落 + 条目错峰 45ms；条目 hover 用左内阴影 ---- */
 .rv-export__menu:not([hidden]) {
+  transform-origin: top right;
   animation: rv-menu-in var(--rv-t-fast) var(--rv-ease-out) both;
 }
 .rv-export__menu:not([hidden]) button {
-  animation: rv-menu-item var(--rv-t-base) var(--rv-ease-out) both;
+  animation: rv-menu-item var(--rv-t-fast) var(--rv-ease-out) both;
 }
 .rv-export__menu:not([hidden]) button:nth-child(1) { animation-delay: 0ms; }
 .rv-export__menu:not([hidden]) button:nth-child(2) { animation-delay: 45ms; }
 @keyframes rv-menu-in {
-  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
   to   { opacity: 1; transform: none; }
 }
 @keyframes rv-menu-item {
-  from { opacity: 0; transform: translateY(-4px); }
+  from { opacity: 0; transform: translateY(-3px); }
   to   { opacity: 1; transform: none; }
 }
 @media (hover: hover) and (pointer: fine) {
@@ -2002,14 +2007,14 @@ body[data-ui-mode="general"] .rv-nav > .rv-nav__item[aria-selected="true"] { bac
 }
 
 /* ---- ⑩ 页签按压 + 结果分区入场（新名字，不重定义既有 rv-gate-in） ---- */
-.rv-gtab, .rv-tab { transition: transform var(--rv-t-press) var(--rv-ease-out),
-                                 border-color var(--rv-t-fast) var(--rv-ease-out),
-                                 background var(--rv-t-fast) var(--rv-ease-out),
-                                 color var(--rv-t-fast) var(--rv-ease-out); }
+.rv-gtab, .rv-tab { transition: border-color var(--rv-t-fast) ease,
+                                 background var(--rv-t-fast) ease,
+                                 color var(--rv-t-fast) ease,
+                                 transform var(--rv-t-press) var(--rv-ease-out); }
 .rv-gtab:active, .rv-tab:active { transform: translateY(1px); }
-.rv-gate:not([hidden]) { animation: rv-gate-in-v2 .16s var(--rv-ease-out) both; }
+.rv-gate:not([hidden]) { animation: rv-gate-in-v2 var(--rv-t-base) var(--rv-ease-out); }
 @keyframes rv-gate-in-v2 {
-  from { opacity: 0; transform: translateY(2px); }
+  from { opacity: 0; transform: translateY(3px); }
   to   { opacity: 1; transform: none; }
 }
 
@@ -2125,3 +2130,33 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
 /* 专业模式下左栏是唯一导航，同一套淡标记也要落在「送检」上，否则专业视图里完全没有提示 */
 .rv-rail__item[data-locked="1"] { color: rgba(248, 248, 245, .55); }
 .rv-rail__item[data-locked="1"][aria-selected="true"] { color: #EDEAFF; }
+
+/* ---------------------------------------------------------------------------
+   2026-12-10（P1）：复核单选「选中给底色」
+   .rv-review__opt 是复核表单里 维持 / 推翻 / 无法判断 三个标签（label 包 input[type=radio]）。
+   用 :has() 让整块跟着选中态走；**不给原生 radio 本身做样式**，它的原生表达保留。
+   不支持 :has() 的浏览器（较老版本）只是少了这块底色与紫边，radio 自身仍表达选中，不影响提交。
+   --------------------------------------------------------------------------- */
+.rv-review__opt {
+  transition: border-color var(--rv-t-fast) ease, background var(--rv-t-fast) ease,
+              transform var(--rv-t-press) var(--rv-ease-out);
+}
+.rv-review__opt:active { transform: scale(.98); }
+.rv-review__opt:has(input:checked) {
+  border-color: rgba(123, 97, 255, .85);
+  background: rgba(123, 97, 255, .12);
+}
+
+/* ---------------------------------------------------------------------------
+   2026-12-10（P1）：reduced-motion 补齐本轮新增项
+   菜单/分区的 animation 与左栏、页签、复核单选的过渡都在这里收掉；
+   颜色变化（背景/边框/文字）保留，只是不再有位移与淡入。
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .rv-export__menu:not([hidden]),
+  .rv-export__menu:not([hidden]) button,
+  .rv-gate:not([hidden]) { animation: none !important; }
+  .rv-rail__new, .rv-rail__item, .rv-review__opt, .rv-gtab, .rv-tab {
+    transition-duration: .001ms !important;
+  }
+}
