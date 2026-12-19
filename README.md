@@ -104,6 +104,8 @@ scripts\启动_仅本机.bat
 
 两者都会先打开封面页（`/`），工作台在 `/workbench`。
 
+脚本优先使用 `VERILENS_PYTHON` 指定的解释器；未设置时依次使用当前 conda 环境、仓库内 `.venv` 与 `PATH` 上的 `python`。换环境时可先 `set VERILENS_PYTHON=C:\path\to\python.exe`。
+
 ## 项目结构
 
 ```

@@ -90,6 +90,8 @@ scripts\启动_仅本机.bat
 
 Open `http://127.0.0.1:5000`. The first analysis loads the weights: 20–25 s cold, 3–4 s warm.
 
+Set `VERILENS_PYTHON` to pick a specific interpreter; otherwise the launch scripts use the active conda env, a repo-local `.venv`, then `python` on PATH.
+
 ## Layout
 
 ```
