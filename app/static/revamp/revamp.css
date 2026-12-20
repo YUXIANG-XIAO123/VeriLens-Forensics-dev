@@ -2356,13 +2356,22 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   .rv-paramtable__sum { padding: 0; }
 
   /* 2026-12-20（第三轮）：视口更高时把余量分给工作区，不在页脚下面留一片空 */
-  /* 2026-12-20（第五轮）：面板按内容定高，不再随视口拉高；内容始终顶对齐，页脚贴底。
-     2026-12-20（第六轮）：取消上下居中（短页会被推到屏幕中间），页脚用 margin-top:auto 贴底；
-     容器宽度上限 1440 → 1560，宽屏不再显得整体缩小。 */
-  .rv-body { margin-top: 0; margin-bottom: 0; }
+  /* 2026-12-20（第六轮）：取消上下居中（短页会被推到屏幕中间），页脚用 margin-top:auto 贴底；
+     容器宽度上限 1440 → 1560，宽屏不再显得整体缩小。
+     2026-12-20（第七轮）：内容顶对齐不变，把剩余高度交给最后一个区块（03 分析面板 / 列表面板）
+     铺到底部，页面不再在面板与页脚之间留一大块黑底；01/02 栅格本身不拉高。
+     专业模式不再强求一屏，内容高就正常滚动。 */
+  .rv-body { flex: 1 0 auto; display: flex; flex-direction: column; margin: 0; }
+  body[data-ui-mode="pro"] .rv-body { display: grid; grid-template-rows: minmax(0, 1fr); }
   body[data-ui-mode="pro"] .rv-rail { align-self: start; }
   /* 专业模式：01/02 外框仍等高（01 面板背景往下盖住内容较矮留下的区域，内容不拉伸） */
   body[data-ui-mode="pro"] .rv-grid { align-items: stretch; }
+  .rv-section:not([hidden]) { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; align-self: stretch; }
+  .rv-section > .rv-panel { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .rv-stack > #resultBox:empty { display: none; }
+  #workbench { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .rv-stack { flex: 1 0 auto; display: flex; flex-direction: column; }
+  #stagePanel { flex: 1 0 auto; }
   .rv-panel--original { display: flex; flex-direction: column; }
   .rv-panel--original .rv-drop { flex: 1 1 auto; }
   body[data-ui-mode="pro"] .rv-panel--original { align-items: start; }
