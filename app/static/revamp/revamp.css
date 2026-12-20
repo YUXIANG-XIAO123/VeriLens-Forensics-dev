@@ -2224,3 +2224,18 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   opacity: .45;
   cursor: not-allowed;
 }
+
+/* ---------------------------------------------------------------- 运行状态 / 自检（2026-12-20） */
+.rv-status__sum { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: var(--ak-space-4); color: var(--ak-text-secondary); font-size: .8125rem; }
+.rv-status__kv code { color: var(--ak-text-primary); font-family: var(--ak-font-mono); font-size: .75rem; }
+.rv-status__h { margin: var(--ak-space-4) 0 var(--ak-space-2); color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .08em; }
+.rv-status__row { gap: 6px 12px; align-items: baseline; }
+.rv-status__name { font-weight: 600; }
+.rv-status__code { color: #9C8CFF; font-family: var(--ak-font-mono); font-size: .625rem; letter-spacing: .04em; }
+.rv-status__chip { display: inline-block; padding: 1px 6px; border: 1px solid currentColor; border-radius: 999px; font-family: var(--ak-font-mono); font-size: .625rem; letter-spacing: .04em; white-space: nowrap; }
+.rv-status__chip.is-ok { color: var(--ak-signal-success); }
+.rv-status__chip.is-warn { color: #d29922; }
+.rv-status__chip.is-fail { color: var(--ak-signal-danger); }
+.rv-status__chip.is-off { color: var(--ak-text-secondary); }
+.rv-status__scope, .rv-status__detail, .rv-status__note { flex-basis: 100%; color: var(--ak-text-secondary); font-size: .8125rem; line-height: 1.55; overflow-wrap: anywhere; }
+.rv-status__note { color: #d29922; }

@@ -68,6 +68,17 @@ class OpenVMUNet(KernelAdapter):
     def available(self) -> bool:
         return model_loader.is_ready()
 
+    def note(self) -> str:
+        """未就绪原因（供内核清单与「运行状态」页展示）；就绪时无补充。"""
+        if self.available():
+            return ""
+        if not model_loader.weight_file_exists():
+            return (f"权重未就绪：{model_loader.get_weight_path()} 不存在"
+                    "（设置 VMUNET_WEIGHT_PATH 或放入 weights/vmunet_v2.pth）")
+        if not model_loader.torch_available():
+            return "未安装 PyTorch"
+        return "缺少 mamba_ssm / selective_scan 依赖（开源深度通道不可用）"
+
     def analyze(self, image_path: str) -> dict:
         t0 = time.time()
         if not model_loader.weight_file_exists():

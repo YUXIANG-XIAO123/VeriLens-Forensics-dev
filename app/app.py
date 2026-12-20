@@ -28,6 +28,7 @@ from .routes.analyze import analyze_bp
 from .routes.media import media_bp
 from .routes.report import report_bp
 from .routes.review import review_bp
+from .routes.status import status_bp
 from .routes.upload import upload_bp
 
 log = logging.getLogger(__name__)
@@ -104,6 +105,7 @@ def create_app() -> Flask:
     app.register_blueprint(report_bp)
     app.register_blueprint(media_bp)
     app.register_blueprint(review_bp)
+    app.register_blueprint(status_bp)
 
     @app.route("/")
     def index():

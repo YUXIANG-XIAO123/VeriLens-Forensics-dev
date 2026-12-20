@@ -146,6 +146,15 @@ class DocUNet(KernelAdapter):
     def available(self) -> bool:
         return is_ready()
 
+    def note(self) -> str:
+        """未就绪原因（供内核清单与「运行状态」页展示）；就绪时无补充。"""
+        if is_ready():
+            return ""
+        if not weight_file_exists():
+            return (f"权重未就绪：{get_weight_path()} 不存在"
+                    "（设置 DOC_UNET_WEIGHT_PATH 或放入 weights/doc_unet_tamper.pt）")
+        return "未安装 PyTorch"
+
     def analyze(self, image_path: str) -> dict:
         t0 = time.time()
         if not weight_file_exists():

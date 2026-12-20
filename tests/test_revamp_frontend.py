@@ -58,24 +58,26 @@ def test_revamp_index_has_four_sections():
     for sid in ("upload", "pending", "archive", "source"):
         assert f'data-section="{sid}"' in src, f"缺少分区入口 {sid}"
         assert f'data-panel="{sid}"' in src, f"缺少分区容器 {sid}"
-    for text in ("上传图片", "待复核", "历史档案", "版本对比"):
+    for text in ("上传图片", "待复核", "历史档案", "版本对比", "运行状态"):
         assert text in src, f"缺少分区文案 {text}"
     # 2026-11-19：只匹配导航按钮，避免把 JS 里的选择器字符串（data-section="upload"）也算进顺序
     # 2026-11-20：专业视图新增左栏，同样带 data-section；这里只看顶部导航 <nav class="rv-nav"> 内部
+    # 2026-12-20：新增「运行状态」分区（内核就绪 + 运行环境自检），排在历史档案之后
     nav_html = src.split('<nav class="rv-nav"', 1)[1].split("</nav>", 1)[0]
     assert re.findall(r'<button[^>]*data-section="(\w+)"', nav_html) == \
-        ["upload", "pending", "source", "archive"], \
-        "导航顺序应为 上传图片 → 待复核 → 同源对比 → 历史档案"
+        ["upload", "pending", "source", "archive", "status"], \
+        "导航顺序应为 上传图片 → 待复核 → 同源对比 → 历史档案 → 运行状态"
     # 2026-12-08：只匹配 <section ... data-panel="...">，避免把 JS 里的选择器字符串
     # （导出逻辑里的 document.querySelector('.rv-section[data-panel="upload"]')）也算进来
     assert re.findall(r'<section[^>]*data-panel="(\w+)"', src) == \
-        ["upload", "pending", "source", "archive"], "分区容器顺序应与导航一致"
+        ["upload", "pending", "source", "archive", "status"], "分区容器顺序应与导航一致"
 
-    # 专业左栏（2026-12-08）：工作区 4 项与顶栏一一对应（送检/队列/版本对比/档案）；
+    # 专业左栏（2026-12-08）：工作区项与顶栏一一对应（送检/队列/版本对比/档案/运行状态）；
     # 专业工具 4 项不带 data-section
     rail_html = src.split('class="rv-rail', 1)[1].split("</aside>", 1)[0]
-    assert re.findall(r'data-section="(\w+)"', rail_html) == ["upload", "pending", "source", "archive"], \
-        "专业左栏工作区顺序应为 送检 → 队列 → 版本对比 → 档案"
+    assert re.findall(r'data-section="(\w+)"', rail_html) == \
+        ["upload", "pending", "source", "archive", "status"], \
+        "专业左栏工作区顺序应为 送检 → 队列 → 版本对比 → 档案 → 运行状态"
     assert 'id="railNew"' in rail_html, "专业左栏缺少「新建送检」按钮"
     # 专业工具四项（2026-12-08）：只做锚点/触发器，不带 data-section，不得被删
     assert re.findall(r'class="rv-rail__tool"[^>]*>([^<]+)<', rail_html) == \

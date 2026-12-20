@@ -42,6 +42,7 @@
     <button type="button" class="rv-nav__item" role="tab" data-section="pending" aria-selected="false">待复核<span class="rv-nav__count" id="pendingCount"></span></button>
     <button type="button" class="rv-nav__item" role="tab" data-section="source" aria-selected="false">版本对比</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
+    <button type="button" class="rv-nav__item" role="tab" data-section="status" aria-selected="false">运行状态</button>
   </nav>
 
   <div class="rv-body">
@@ -55,6 +56,7 @@
       <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="pending" aria-selected="false">队列<span class="rv-nav__count" id="railPendingCount"></span></button>
       <button type="button" class="rv-nav__item rv-rail__item rv-rail__item--sub" role="tab" data-section="source" aria-selected="false">版本对比</button>
       <button type="button" class="rv-nav__item rv-rail__item" role="tab" data-section="archive" aria-selected="false">档案</button>
+      <button type="button" class="rv-nav__item rv-rail__item rv-rail__item--sub" role="tab" data-section="status" aria-selected="false">运行状态</button>
     </div>
     <!-- 2026-12-08（B）：专业工具四项只做锚点/触发器，不是分区 tab，故不带 .rv-nav__item
          也不带 data-section —— 避免被 showSection 的分区切换逻辑接管。 -->
@@ -275,6 +277,21 @@
     </section>
   </section>
 
+  <!-- ============================================================ 运行状态 -->
+  <section class="rv-section" data-panel="status" hidden>
+    <section class="rv-panel">
+      <div class="rv-panel__head rv-panel__head--act">
+        <span class="rv-eyebrow">Status</span>
+        <h2>运行状态</h2>
+        <p>内核就绪情况与运行环境自检：哪些可用、缺什么、怎么修</p>
+        <div class="rv-panel__acts">
+          <button type="button" class="ak-button ak-button--outline rv-actbtn" id="statusRefresh">重新检测</button>
+        </div>
+      </div>
+      <div class="rv-status" id="statusBody"><div class="rv-busy">加载中…</div></div>
+    </section>
+  </section>
+
   </div><!-- /.rv-body -->
 
   <p class="rv-footer">本页为 VeriLens · 明鉴 鉴定工作台。所有结论均为辅助线索，最终认定需人工复核。</p>
@@ -304,6 +321,7 @@
     if (name === "pending") renderPending();
     if (name === "archive") renderArchive();
     if (name === "source") renderSameSource();
+    if (name === "status") loadStatus();
   }
   navItems.forEach(function (b) {
     b.addEventListener("click", function () {
@@ -311,6 +329,58 @@
       showSection(b.dataset.section);
     });
   });
+
+  /* ---------------------------------------------------------------- 运行状态（2026-12-20） */
+  function statusChip(state) {
+    var m = { ok: ["正常", "is-ok"], warn: ["注意", "is-warn"], fail: ["异常", "is-fail"] }[state]
+      || ["—", ""];
+    return '<span class="rv-status__chip ' + m[1] + '">' + m[0] + '</span>';
+  }
+  function renderStatus(d) {
+    var box = $("statusBody");
+    if (!box) return;
+    if (!d) { box.innerHTML = '<div class="rv-empty">状态读取失败，点右上「重新检测」重试</div>'; return; }
+    var ks = d.kernels || [];
+    var sel = ks.filter(function (k) { return k.selectable !== false; });
+    var ready = sel.filter(function (k) { return k.available; }).length;
+    var html = '<div class="rv-status__sum">'
+      + '<span class="rv-status__kv">版本 <code>' + RV.esc(d.version || "未写入（本地运行目录无 VERSION）") + '</code></span>'
+      + '<span class="rv-status__kv">检测时间 <code>' + RV.esc(d.checked_at || "—") + '</code></span>'
+      + '<span class="rv-status__kv">可选内核 <code>' + ready + ' / ' + sel.length + ' 就绪</code></span>'
+      + '</div>';
+    html += '<h3 class="rv-status__h">执行内核</h3><div class="rv-items">';
+    html += ks.map(function (k) {
+      return '<div class="rv-item rv-status__row">'
+        + '<span class="rv-status__name">' + RV.esc(k.label) + '</span>'
+        + '<span class="rv-status__code">' + RV.esc(k.provider)
+        + (k.selectable === false ? " · 内部" : "") + '</span>'
+        + '<span class="rv-status__chip ' + (k.available ? "is-ok" : "is-off") + '">'
+        + (k.available ? "就绪" : "未就绪") + '</span>'
+        + (k.scope_note ? '<span class="rv-status__scope">' + RV.esc(k.scope_note) + '</span>' : '')
+        + (k.note ? '<span class="rv-status__note">' + RV.esc(k.note) + '</span>' : '')
+        + '</div>';
+    }).join("");
+    html += '</div>';
+    html += '<h3 class="rv-status__h">运行环境</h3><div class="rv-items">';
+    (d.checks || []).forEach(function (c) {
+      html += '<div class="rv-item rv-status__row">'
+        + '<span class="rv-status__name">' + RV.esc(c.label) + '</span>'
+        + statusChip(c.state)
+        + '<span class="rv-status__detail">' + RV.esc(c.detail || "") + '</span>'
+        + '</div>';
+    });
+    html += '</div>';
+    box.innerHTML = html;
+  }
+  function loadStatus() {
+    var box = $("statusBody");
+    if (box) box.innerHTML = '<div class="rv-busy">正在检测…</div>';
+    RV.getJSON("/api/status").then(function (d) {
+      renderStatus(d && d.success ? d.data : null);
+    }).catch(function () { renderStatus(null); });
+  }
+  var statusRefreshBtn = $("statusRefresh");
+  if (statusRefreshBtn) statusRefreshBtn.addEventListener("click", loadStatus);
 
   /* ---------------------------------------------------------------- 内核清单 */
   function fillKernels() {
