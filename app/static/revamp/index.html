@@ -346,14 +346,13 @@
     var html = '<div class="rv-status__sum">'
       + '<span class="rv-status__kv">版本 <code>' + RV.esc(d.version || "未写入（本地运行目录无 VERSION）") + '</code></span>'
       + '<span class="rv-status__kv">检测时间 <code>' + RV.esc(d.checked_at || "—") + '</code></span>'
-      + '<span class="rv-status__kv">可选内核 <code>' + ready + ' / ' + sel.length + ' 就绪</code></span>'
+      + '<span class="rv-status__kv">上线内核 <code>' + ready + ' / ' + sel.length + ' 就绪</code></span>'
       + '</div>';
-    html += '<h3 class="rv-status__h">执行内核</h3><div class="rv-items">';
-    html += ks.map(function (k) {
+    html += '<h3 class="rv-status__h">上线内核</h3><div class="rv-items">';
+    html += sel.map(function (k) {
       return '<div class="rv-item rv-status__row">'
         + '<span class="rv-status__name">' + RV.esc(k.label) + '</span>'
-        + '<span class="rv-status__code">' + RV.esc(k.provider)
-        + (k.selectable === false ? " · 内部" : "") + '</span>'
+        + '<span class="rv-status__code">' + RV.esc(k.provider) + '</span>'
         + '<span class="rv-status__chip ' + (k.available ? "is-ok" : "is-off") + '">'
         + (k.available ? "就绪" : "未就绪") + '</span>'
         + (k.scope_note ? '<span class="rv-status__scope">' + RV.esc(k.scope_note) + '</span>' : '')
