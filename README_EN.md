@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-6-6E40C9" alt="6 kernels">
-  <img src="https://img.shields.io/badge/tests-395%20passed-1F883D" alt="395 tests passing">
+  <img src="https://img.shields.io/badge/tests-404%20passed-1F883D" alt="404 tests passing">
   <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
 </p>
 
@@ -98,7 +98,7 @@ Set `VERILENS_PYTHON` to pick a specific interpreter; otherwise the launch scrip
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                395 tests and fixtures
+tests/                404 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```

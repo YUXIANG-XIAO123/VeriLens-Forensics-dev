@@ -63,7 +63,7 @@ PROFILE = {
     # 2026-09-18 Owner：统一域声明字段名（与其他内核对齐）
     "trained_domain": "natural_photo",
     "scope_note": ("适用：自然拍摄照片的局部篡改；"
-                   "不适用：UI 截图、手机拍摄的文档 / 票据；同图复制（copy-move）基本不适用"),
+                   "不适用：UI 截图、手机拍摄的文档 / 票据、同图复制"),
     "guardrail_note": "深度阳性面积 >55%（过半图判红）时不按篡改采信，转人工复核",
     "relation_to_auto": "本包 = auto 双通道（深度 + traditional）的封装，"
                         "结论与 auto 同口径；差别仅在「可被单独选择 / 调用 / 评测」并自带域声明。",
@@ -164,7 +164,7 @@ class DailyImageKernel(KernelAdapter):
     label = "自然照片"
     # Issue #84/#75：与 analyze meta（PROVIDER_PROFILE）中的 scope_note 同源同文
     scope_note = ("适用：自然拍摄照片的局部篡改；"
-                  "不适用：UI 截图、手机拍摄的文档 / 票据；同图复制（copy-move）基本不适用")
+                  "不适用：UI 截图、手机拍摄的文档 / 票据、同图复制")
 
     def available(self) -> bool:
         """任一通道可用即算可用（传统通道始终可用）。"""

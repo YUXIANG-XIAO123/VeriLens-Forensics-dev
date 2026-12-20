@@ -141,7 +141,7 @@ class DocUNet(KernelAdapter):
     domain = "doc"
     label = "文档与票据"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
-    scope_note = "实验性，泛化未完成；适用：手机拍摄的文档 / 收据；UI 截图实测不适用"
+    scope_note = "适用：手机拍摄的文档 / 收据；不适用：UI 截图"
 
     def available(self) -> bool:
         return is_ready()
@@ -208,7 +208,7 @@ class DocUNet(KernelAdapter):
                     "image_size": f"{w}x{h}",
                     "inference_config_version": INFERENCE_CONFIG_VERSION,
                     "trained_domain": "captured_documents",
-                    "scope_note": "适用：手机拍摄的文档/收据；UI 截图未验证且实测不适用",
+                    "scope_note": "适用：手机拍摄的文档 / 收据；不适用：UI 截图",
                 },
             }
         except Exception as exc:  # Fail Gracefully
