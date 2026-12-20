@@ -2350,19 +2350,17 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   .rv-prog__bar { height: 5px; }
   .rv-prog__meta { margin-top: 4px; font-size: .74rem; }
 
-  .rv-footer { margin-top: auto; padding-top: 12px; font-size: .6875rem; }
+  .rv-footer { margin-top: 0; padding-top: 12px; font-size: .6875rem; }
 
   /* 专业模式：01 送检 / 02 域确认并排，内核卡 2×2；参数台为 <details> 摘要折叠 */
   .rv-paramtable__sum { padding: 0; }
 
   /* 2026-12-20（第三轮）：视口更高时把余量分给工作区，不在页脚下面留一片空 */
-  .rv-body { flex: 1 0 auto; display: flex; flex-direction: column; }
-  body[data-ui-mode="pro"] .rv-body { display: grid; grid-template-rows: minmax(0, 1fr); }
+  /* 2026-12-20（第五轮）：面板按内容定高，不再随视口拉高；剩余高度平分到内容上下，
+     页脚贴底 —— 外部浏览器高屏不再出现“面板很长、里面大片空”。 */
+  .rv-body { margin-top: auto; margin-bottom: auto; }
   body[data-ui-mode="pro"] .rv-rail { align-self: start; }
-  .rv-section:not([hidden]) { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; align-self: stretch; }
-  .rv-section > .rv-panel { flex: 1 0 auto; display: flex; flex-direction: column; }
-  #workbench { flex: 1 0 auto; display: flex; flex-direction: column; }
-  .rv-workbench .rv-grid { flex: 1 0 auto; }
+  body[data-ui-mode="pro"] .rv-grid { align-items: start; }
   .rv-panel--original { display: flex; flex-direction: column; }
   .rv-panel--original .rv-drop { flex: 1 1 auto; }
   body[data-ui-mode="pro"] .rv-panel--original { align-items: start; }
