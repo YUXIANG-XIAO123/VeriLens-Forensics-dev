@@ -42,7 +42,6 @@
     <button type="button" class="rv-nav__item" role="tab" data-section="pending" aria-selected="false">待复核<span class="rv-nav__count" id="pendingCount"></span></button>
     <button type="button" class="rv-nav__item" role="tab" data-section="source" aria-selected="false">版本对比</button>
     <button type="button" class="rv-nav__item" role="tab" data-section="archive" aria-selected="false">历史档案</button>
-    <button type="button" class="rv-nav__item" role="tab" data-section="status" aria-selected="false">运行状态</button>
   </nav>
 
   <div class="rv-body">
@@ -126,6 +125,7 @@
         <div class="rv-field rv-gen" style="margin-top: var(--ak-space-4);">
           <label for="kernelSelect">检测模式</label>
           <select id="kernelSelect"><option value="" disabled selected>请选择检测模式</option></select>
+          <div class="rv-kernel-lights" id="kernelLights" aria-label="内核可用状态"></div>
         </div>
         <!-- 专业视图：内核按卡片选，带适用域（2026-11-20） -->
         <div class="rv-pro rv-kernels">
@@ -432,6 +432,15 @@
         o.disabled = !k.available;
         sel.appendChild(o);
       });
+      // 通用模式：内核可用状态指示灯（绿=可用 / 红=不可用），不单列运行状态分区
+      var lights = $("kernelLights");
+      if (lights) {
+        lights.innerHTML = list.filter(function (k) { return k.selectable !== false; }).map(function (k) {
+          var tip = (k.available ? "可用" : "不可用") + (k.note ? "：" + k.note : "");
+          return '<span class="rv-kl' + (k.available ? "" : " is-off") + '" title="' + RV.esc(tip) + '">'
+            + '<i aria-hidden="true"></i>' + RV.esc(k.label) + '</span>';
+        }).join("");
+      }
       renderProKernels();
       updateScopeNote();
     });

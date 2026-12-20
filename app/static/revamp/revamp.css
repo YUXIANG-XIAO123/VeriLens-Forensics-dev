@@ -2239,6 +2239,18 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
 .rv-status__chip.is-off { color: var(--ak-text-secondary); }
 .rv-status__scope, .rv-status__detail, .rv-status__note { flex-basis: 100%; color: var(--ak-text-secondary); font-size: .8125rem; line-height: 1.55; overflow-wrap: anywhere; }
 .rv-status__note { color: #d29922; }
+/* 通用模式：检测模式下方的内核可用指示灯（绿=可用，红=不可用；2026-12-20） */
+.rv-kernel-lights { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: .8125rem; color: var(--ak-text-secondary); }
+.rv-kl { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rv-kl i {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--ak-signal-success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ak-signal-success) 24%, transparent);
+}
+.rv-kl.is-off i {
+  background: var(--ak-signal-danger);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ak-signal-danger) 24%, transparent);
+}
 /* 图标 / 胶囊呼吸点 / 进场与加载动效（2026-12-20） */
 .rv-status__ico {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
