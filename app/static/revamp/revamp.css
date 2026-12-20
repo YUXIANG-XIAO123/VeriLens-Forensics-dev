@@ -2318,7 +2318,7 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   .rv-panel__acts { gap: 6px; }
   .rv-actbtn { height: 30px; padding: 0 11px; font-size: .75rem; }
 
-  .rv-drop { height: auto; min-height: 252px; }
+  .rv-drop { height: auto; min-height: 252px; max-height: 360px; }
   #previewBox { min-height: 24px; margin-top: 10px !important; }
   #previewBox .rv-metrics { margin-top: 0; }
   #domainBox { min-height: 3.4rem; }
@@ -2365,6 +2365,13 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   .rv-workbench .rv-grid { flex: 1 0 auto; }
   .rv-panel--original { display: flex; flex-direction: column; }
   .rv-panel--original .rv-drop { flex: 1 1 auto; }
+  body[data-ui-mode="pro"] .rv-panel--original { align-items: start; }
+  body[data-ui-mode="pro"] .rv-panel--original .rv-drop { flex: none; height: 170px; min-height: 0; max-height: none; }
+}
+/* 2026-12-20（第四轮）：单列宽度（≤1080）下投放区定高，避免被纵向余量拉到半屏高 */
+@media (max-width: 1080px) {
+  .rv-drop { flex: 0 0 auto; height: 250px; max-height: none; }
+  body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 180px; }
 }
 /* 03 分析：三步在两种模式下统一为横向三列（专业保留等宽字体 + 紫色当前项） */
 .rv-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 0; }
@@ -2384,8 +2391,8 @@ body[data-ui-mode="pro"] .rv-panel--domain #domainBox .rv-hint { font-size: .78r
 @media (min-width: 1261px) {
   body[data-ui-mode="pro"] .rv-body { gap: 16px; }
   body[data-ui-mode="pro"] .rv-grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 16px; }
-  body[data-ui-mode="pro"] .rv-panel--original { grid-template-columns: 172px minmax(0, 1fr); gap: 8px 14px; align-items: stretch; }
-  body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: auto; min-height: 168px; }
+  body[data-ui-mode="pro"] .rv-panel--original { grid-template-columns: 176px minmax(0, 1fr); gap: 8px 14px; align-items: start; }
+  body[data-ui-mode="pro"] .rv-panel--original .rv-drop { height: 170px; min-height: 0; }
   body[data-ui-mode="pro"] .rv-kernels { margin-top: 10px; }
   body[data-ui-mode="pro"] .rv-kernels__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   body[data-ui-mode="pro"] .rv-kernel { padding: 6px 9px; gap: 2px; }
