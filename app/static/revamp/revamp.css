@@ -2374,6 +2374,11 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   .rv-stack { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
   #stagePanel { flex: 0 0 auto; }
   #workbench[data-mode="result"] .rv-stack { justify-content: flex-start; }
+  /* 2026-12-20（第八轮）：通用模式把剩余高度给 01/02 栅格（整块往下延伸，填掉与 03 之间的黑带），
+     03 面板保持自然高度、贴底且上留 12px；01 的文件/大小条贴到面板底；专业模式维持上一轮居中微下拉。 */
+  body[data-ui-mode="general"] .rv-grid { flex: 1 1 auto; }
+  body[data-ui-mode="general"] .rv-stack { flex: 0 0 auto; justify-content: flex-start; }
+  body[data-ui-mode="general"] #workbench:not([data-mode="result"]) .rv-panel--original #previewBox { margin-top: auto !important; padding-top: 10px; }
   .rv-panel--original { display: flex; flex-direction: column; }
   .rv-panel--original .rv-drop { flex: 1 1 auto; }
   body[data-ui-mode="pro"] .rv-panel--original { align-items: start; }
