@@ -26,7 +26,7 @@ class TraditionalKernel(KernelAdapter):
     label = "拼接与合成"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
     scope_note = ("适用：拼接类篡改（不同来源图块压缩历史不一致）；"
-                  "不适用：UI 截图（实测恒为 0）、同图复制（copy-move）")
+                  "不适用：UI 截图、同图复制（copy-move）")
 
     def available(self) -> bool:
         # 无外部权重依赖，始终可用（Fail Gracefully 的兜底内核）
@@ -90,7 +90,7 @@ class TraditionalKernel(KernelAdapter):
                     # 2026-09-18 Owner：补域声明（供结果页展示"适用性说明"）
                     "trained_domain": "splicing",
                     "scope_note": ("适用：拼接类篡改（不同来源图块压缩历史不一致）；"
-                                   "不适用：UI 截图（实测恒为 0）、同图复制（copy-move）"),
+                                   "不适用：UI 截图、同图复制（copy-move）"),
                     "measured": {"splicing_pass_rate": "12/25 (48%)",
                                  "clean_photo_false_positive": "0/40",
                                  "note": "Columbia 数据集；未在其他域系统评测"},

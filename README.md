@@ -13,7 +13,7 @@
 <p align="center">中文 · <a href="./README_EN.md">English</a></p>
 
 <p align="center">
-  线上演示：<a href="https://helena-city-maintains-laid.trycloudflare.com/">helena-city-maintains-laid.trycloudflare.com</a><br>
+  线上演示：<a href="https://constantly-competitions-recall-treatments.trycloudflare.com/">constantly-competitions-recall-treatments.trycloudflare.com</a><br>
   <sub>访问口令单独发放，不在仓库中出现</sub>
 </p>
 
@@ -103,6 +103,8 @@ scripts\启动_仅本机.bat
 | `启动_局域网.bat` | `0.0.0.0:5000` | 同一网段的其它设备可访问，现场演示 |
 
 两者都会先打开封面页（`/`），工作台在 `/workbench`。
+
+脚本优先使用 `VERILENS_PYTHON` 指定的解释器；未设置时依次使用当前 conda 环境、仓库内 `.venv` 与 `PATH` 上的 `python`。换环境时可先 `set VERILENS_PYTHON=C:\path\to\python.exe`。
 
 ## 项目结构
 

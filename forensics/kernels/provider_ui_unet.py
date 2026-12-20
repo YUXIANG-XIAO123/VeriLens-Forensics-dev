@@ -223,7 +223,7 @@ class UIUnet(KernelAdapter):
     domain = "ui"
     label = "手机截图"
     # Issue #84/#75：与 analyze meta 中的 scope_note 同源同文
-    scope_note = "适用：转账 / 订单 / 账单 / 聊天记录类手机截图；拍摄件、扫描件、自然照片不适用"
+    scope_note = "适用：转账 / 订单 / 账单 / 聊天记录类手机截图；不适用：拍摄件、扫描件、自然照片"
 
     def available(self) -> bool:
         return is_ready()
@@ -345,7 +345,7 @@ class UIUnet(KernelAdapter):
                                          "（dewu/pinduoduo/taobao），且该数出自 T=0.90/K=3 标定，当前生效为 T=0.95/K=2"},
                     "type_reason": type_result["reason"],
                     "type_open": list(TYPE_OPEN_TYPES),
-                    "scope_note": "适用：手机截图；拍摄件/扫描件/自然照片请用其他内核",
+                    "scope_note": "适用：转账 / 订单 / 账单 / 聊天记录类手机截图；不适用：拍摄件、扫描件、自然照片",
                 },
             }
         except Exception as exc:
