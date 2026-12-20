@@ -2360,7 +2360,8 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
      页脚贴底 —— 外部浏览器高屏不再出现“面板很长、里面大片空”。 */
   .rv-body { margin-top: auto; margin-bottom: auto; }
   body[data-ui-mode="pro"] .rv-rail { align-self: start; }
-  body[data-ui-mode="pro"] .rv-grid { align-items: start; }
+  /* 专业模式：01/02 外框仍等高（01 面板背景往下盖住内容较矮留下的区域，内容不拉伸） */
+  body[data-ui-mode="pro"] .rv-grid { align-items: stretch; }
   .rv-panel--original { display: flex; flex-direction: column; }
   .rv-panel--original .rv-drop { flex: 1 1 auto; }
   body[data-ui-mode="pro"] .rv-panel--original { align-items: start; }
