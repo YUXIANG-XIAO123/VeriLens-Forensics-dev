@@ -2239,3 +2239,36 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
 .rv-status__chip.is-off { color: var(--ak-text-secondary); }
 .rv-status__scope, .rv-status__detail, .rv-status__note { flex-basis: 100%; color: var(--ak-text-secondary); font-size: .8125rem; line-height: 1.55; overflow-wrap: anywhere; }
 .rv-status__note { color: #d29922; }
+/* 图标 / 胶囊呼吸点 / 进场与加载动效（2026-12-20） */
+.rv-status__ico {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 30px; height: 30px; border-radius: 8px;
+  color: var(--ak-signal-info);
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background: color-mix(in srgb, var(--ak-signal-info) 9%, transparent);
+}
+.rv-status__ico svg { display: block; }
+.rv-status__row.is-off .rv-status__ico { color: var(--ak-text-secondary); background: transparent; }
+.rv-status__row { animation: rvStatusIn .32s ease both; }
+.rv-status__dot { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.rv-status__chip:not(.is-ok) .rv-status__dot { opacity: .6; }
+.rv-status__chip.is-ok .rv-status__dot { animation: rvStatusBreath 1.8s ease-in-out infinite; }
+.rv-status__loading { display: flex; align-items: center; gap: var(--ak-space-2); padding: var(--ak-space-3) 0; color: var(--ak-text-secondary); font-size: .8125rem; }
+.rv-status__spin {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ak-text-primary) 22%, transparent);
+  border-top-color: var(--ak-signal-info);
+  animation: rvStatusSpin .8s linear infinite;
+}
+#statusRefresh.is-loading::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
+  border-radius: 50%; border: 1.5px solid currentColor; border-top-color: transparent;
+  animation: rvStatusSpin .8s linear infinite;
+}
+@keyframes rvStatusIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes rvStatusBreath { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes rvStatusSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .rv-status__row, .rv-status__chip.is-ok .rv-status__dot, .rv-status__spin, #statusRefresh.is-loading::before { animation: none !important; }
+  .rv-status__dot { opacity: 1; }
+}

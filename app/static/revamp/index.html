@@ -331,10 +331,32 @@
   });
 
   /* ---------------------------------------------------------------- 运行状态（2026-12-20） */
+  /* 图标：16×16 手绘线性 SVG，只用 currentColor，按内核/检查项区分 */
+  var STATUS_ICON = {
+    doc_unet: '<path d="M4.5 2h5L12 4.5V14H4.5z"/><path d="M9.5 2v2.5H12"/><path d="M6.2 7.2h4M6.2 9.6h4M6.2 12h2.4"/>',
+    ui_unet: '<rect x="4.8" y="1.8" width="6.4" height="12.4" rx="1.5"/><path d="M7 12.2h2"/>',
+    traditional: '<rect x="2.4" y="4.4" width="7" height="7" rx=".6"/><path d="M5.4 4.4V2.8h7.6a.6.6 0 0 1 .6.6v7.6h-1.6"/><path d="M4.6 8.9h2.6"/>',
+    daily_image: '<rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M2.6 11.2l3.3-3.4 2.3 2.2 2.2-2 3 3"/><circle cx="10.9" cy="5.9" r="1"/>',
+    ai_generated: '<path d="M8 2l1.4 4.1L13.5 7.5 9.4 9 8 13l-1.4-4L2.5 7.5 6.6 6z"/>',
+    dfst: '<path d="M3 13l3.2-3.2"/><circle cx="8.6" cy="6.9" r="4"/><path d="M6.6 5.4a2.6 2.6 0 0 1 2.8-.6"/>',
+    open_vmunet: '<path d="M8 2l5 2.6v6.8L8 14l-5-2.6V4.6z"/><path d="M3 4.6L8 7l5-2.4M8 7v7"/>',
+    uploads: '<path d="M2.5 4.8l5.5-2.4 5.5 2.4v6.4L8 13.6l-5.5-2.4z"/><path d="M2.7 4.9L8 7.3l5.3-2.4M8 7.3v6.2"/>',
+    outputs: '<rect x="2.4" y="2.8" width="11.2" height="10.4" rx="1.2"/><path d="M2.4 6.3h11.2M5.6 2.8v3.5"/>',
+    weights: '<path d="M3 6.4l5-2.8 5 2.8v3.2l-5 2.8-5-2.8z"/><path d="M3 6.4l5 2.8 5-2.8M8 9.2v3.2"/>',
+    torch: '<rect x="3.4" y="3.4" width="9.2" height="9.2" rx="1.2"/><rect x="6" y="6" width="4" height="4" rx=".6"/><path d="M6 3.4V1.8M10 3.4V1.8M6 14.2v-1.6M10 14.2v-1.6M3.4 6H1.8M3.4 10H1.8M14.2 6h-1.6M14.2 10h-1.6"/>',
+    cache: '<ellipse cx="8" cy="4.1" rx="4.7" ry="1.8"/><path d="M3.3 4.1v7.8c0 1 2.1 1.8 4.7 1.8s4.7-.8 4.7-1.8V4.1"/><path d="M3.3 8c0 1 2.1 1.8 4.7 1.8s4.7-.8 4.7-1.8"/>'
+  };
+  function statusIcon(key) {
+    var body = STATUS_ICON[key] || STATUS_ICON.ai_generated;
+    return '<span class="rv-status__ico" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"'
+      + ' fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">'
+      + body + '</svg></span>';
+  }
   function statusChip(state) {
     var m = { ok: ["正常", "is-ok"], warn: ["注意", "is-warn"], fail: ["异常", "is-fail"] }[state]
       || ["—", ""];
-    return '<span class="rv-status__chip ' + m[1] + '">' + m[0] + '</span>';
+    return '<span class="rv-status__chip ' + m[1] + '"><span class="rv-status__dot" aria-hidden="true"></span>'
+      + m[0] + '</span>';
   }
   function renderStatus(d) {
     var box = $("statusBody");
@@ -349,11 +371,14 @@
       + '<span class="rv-status__kv">上线内核 <code>' + ready + ' / ' + sel.length + ' 就绪</code></span>'
       + '</div>';
     html += '<h3 class="rv-status__h">上线内核</h3><div class="rv-items">';
-    html += sel.map(function (k) {
-      return '<div class="rv-item rv-status__row">'
+    html += sel.map(function (k, i) {
+      return '<div class="rv-item rv-status__row' + (k.available ? "" : " is-off")
+        + '" style="animation-delay:' + (i * 35) + 'ms">'
+        + statusIcon(k.provider)
         + '<span class="rv-status__name">' + RV.esc(k.label) + '</span>'
         + '<span class="rv-status__code">' + RV.esc(k.provider) + '</span>'
         + '<span class="rv-status__chip ' + (k.available ? "is-ok" : "is-off") + '">'
+        + '<span class="rv-status__dot" aria-hidden="true"></span>'
         + (k.available ? "就绪" : "未就绪") + '</span>'
         + (k.scope_note ? '<span class="rv-status__scope">' + RV.esc(k.scope_note) + '</span>' : '')
         + (k.note ? '<span class="rv-status__note">' + RV.esc(k.note) + '</span>' : '')
@@ -361,8 +386,9 @@
     }).join("");
     html += '</div>';
     html += '<h3 class="rv-status__h">运行环境</h3><div class="rv-items">';
-    (d.checks || []).forEach(function (c) {
-      html += '<div class="rv-item rv-status__row">'
+    (d.checks || []).forEach(function (c, i) {
+      html += '<div class="rv-item rv-status__row" style="animation-delay:' + (80 + i * 35) + 'ms">'
+        + statusIcon(c.key)
         + '<span class="rv-status__name">' + RV.esc(c.label) + '</span>'
         + statusChip(c.state)
         + '<span class="rv-status__detail">' + RV.esc(c.detail || "") + '</span>'
@@ -371,12 +397,19 @@
     html += '</div>';
     box.innerHTML = html;
   }
+  function setStatusBusy(on) {
+    var btn = $("statusRefresh");
+    if (!btn) return;
+    btn.classList.toggle("is-loading", !!on);
+    btn.disabled = !!on;
+  }
   function loadStatus() {
     var box = $("statusBody");
-    if (box) box.innerHTML = '<div class="rv-busy">正在检测…</div>';
+    if (box) box.innerHTML = '<div class="rv-status__loading"><span class="rv-status__spin" aria-hidden="true"></span>正在检测…</div>';
+    setStatusBusy(true);
     RV.getJSON("/api/status").then(function (d) {
       renderStatus(d && d.success ? d.data : null);
-    }).catch(function () { renderStatus(null); });
+    }).catch(function () { renderStatus(null); }).then(function () { setStatusBusy(false); });
   }
   var statusRefreshBtn = $("statusRefresh");
   if (statusRefreshBtn) statusRefreshBtn.addEventListener("click", loadStatus);
