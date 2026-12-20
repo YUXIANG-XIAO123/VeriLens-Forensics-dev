@@ -2370,8 +2370,10 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
   .rv-section > .rv-panel { flex: 1 0 auto; display: flex; flex-direction: column; }
   .rv-stack > #resultBox:empty { display: none; }
   #workbench { flex: 1 0 auto; display: flex; flex-direction: column; }
-  .rv-stack { flex: 1 0 auto; display: flex; flex-direction: column; }
-  #stagePanel { flex: 1 0 auto; }
+  /* 03 分析保持自然高度、不拉长；剩余高度在它上下对半分，等于把它稍微往底部方向挪一点 */
+  .rv-stack { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; }
+  #stagePanel { flex: 0 0 auto; }
+  #workbench[data-mode="result"] .rv-stack { justify-content: flex-start; }
   .rv-panel--original { display: flex; flex-direction: column; }
   .rv-panel--original .rv-drop { flex: 1 1 auto; }
   body[data-ui-mode="pro"] .rv-panel--original { align-items: start; }
