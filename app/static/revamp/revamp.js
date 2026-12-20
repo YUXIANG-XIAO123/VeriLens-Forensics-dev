@@ -231,6 +231,12 @@
     return PROVIDER_CN[provider] || provider;
   }
 
+  /* 最终分取自哪条通道（final_channel）→ 界面中文；缺失时显式「—」，不猜 */
+  var CHANNEL_CN = { deep: "模型检测", fused: "综合判断", traditional: "规则检测" };
+  function channelLabel(ch) {
+    return CHANNEL_CN[ch] || "—";
+  }
+
   /* 适用域声明：一律取内核自述 scope_note；未登记时如实兜底（不硬编码映射表） */
   function scopeNote(provider) {
     var k = KERNEL_INDEX[provider];
@@ -959,7 +965,7 @@
     pushHistory: pushHistory, prevRun: prevRun,
     exportJSON: exportJSON, summaryText: summaryText, copyText: copyText,
     addReview: addReview, listReview: listReview, removeReview: removeReview, reviewQueue: reviewQueue, LAST_KEY: LAST_KEY,
-    loadKernels: loadKernels, kernelLabel: kernelLabel, scopeNote: scopeNote,
+    loadKernels: loadKernels, kernelLabel: kernelLabel, channelLabel: channelLabel, scopeNote: scopeNote,
     renderResult: renderResult, renderMethodNote: renderMethodNote,
     noteBlock: noteBlock,
     analyzeFile: analyzeFile, analyzeArchived: analyzeArchived
