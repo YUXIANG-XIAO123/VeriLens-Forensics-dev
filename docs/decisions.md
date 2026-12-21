@@ -1,14 +1,14 @@
 # Decisions · 决策总表
 
 > 用途：把散落在各文档的拍板项收敛为一张表（评审 P2-⑧ 处置），避免 D/E/R 编号漂移。
-> 更新：2026-10-28（D11 标定完成，维持现值）｜ 状态：🟢已拍板 / 🟡待拍板 / ⏳待外部
+> 更新：2026-12-21（D2：DFST-UNet 资源已接入；D11 标定 10-28）｜ 状态：🟢已拍板 / 🟡待拍板 / ⏳待外部
 
 | 编号 | 决策 | 内容 | 状态 | 日期/来源 |
 |---|---|---|---|---|
 | D0 | 项目定位 | 截图证据真伪鉴定系统（四连问 + 证据链 PDF） | 🟢 | 09-05~09 |
 | D0.1 | 命名 | VeriLens · 明鉴；repo `YUXIANG-XIAO123/VeriLens-Forensics`（private） | 🟢 | 09-08/09 |
 | D0.2 | 执行档位 | Gear 1 demo 主线（现在）；Gear 2 DFST-UNet 复现=条件触发 | 🟢 | 09-09 |
-| D2 | 老师 DFST-UNet 资源 | 权重+model.py/config+预处理+测试图；对接人=周子健；3-5 天无回音走开源 | 🟡（待要） | 09-09 挂 #3 |
+| D2 | 老师 DFST-UNet 资源 | **已拿到并接入**：权重 `weights/dfst_natural.pth` + 模型定义 `fusion_su_modify.py`（不入库，`forensics/config_local.py` 指路径；口径见 `docs/深度内核跨域_DFST-UNet_20261116.md`）；11-16 接入自然照片深度通道（`daily_image` 优先 dfst、`open_vmunet` 回退）；对外表述「实验室已有成果 / 基线」 | 🟢 已接入 | 09-09 挂 #3；11-16 接入（69152cc） |
 | D3 | 算力 | 主线不需服务器级；深度=服务器模型（服务器（规格见内部渠道），团队有权限）；A2 测试 09-10。**使用范围限定**：已获授权=仅 A2 探测（跑推理/起停 app）；不复制代码、不下发权重、测完 kill——非「可随意使用」 | 🟢 | 09-09 确认（09-09 F4 补限定） |
 | D4 | 队伍 | 4 人：肖(Owner)/子健(Backend&Inference)/杨发(Forensics&Frontend)/健豪(Competition Advisor·Test&Demo Engineer) | 🟢 | 09-09 |
 | D6 | 论文发表状态 | 待问老师（首发口径） | ⏳ | — |
