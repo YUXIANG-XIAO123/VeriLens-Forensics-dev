@@ -6,7 +6,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-6-6E40C9" alt="6 个内核">
-  <img src="https://img.shields.io/badge/tests-404%20passed-1F883D" alt="404 项测试通过">
+  <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 项测试通过">
   <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
 </p>
 
@@ -49,8 +49,10 @@
 
 <p align="center">通用：结论、位置、建议 · 专业：判定依据、通道明细、判读参数台</p>
 
-通用视图回答「结论是什么」，三个问题按需展开。专业视图把判定链路摊开：融合权重、两条
-通道各自的分数、定位来源、可拖动的判读参数，适合需要复核结论的人。
+通用视图回答「结论是什么」，结论卡下方按需展开三个问题，检测模式下方有内核可用状态灯。
+专业视图把判定链路摊开：融合权重、两条通道各自的分数、定位来源、可拖动的判读参数，右侧
+另有运行状态与自检面板。工作台顶部是四个分区：上传图片、待复核、版本对比、历史档案；
+后三页以统计条、搜索筛选与缩略图卡片呈现，点图可放大。
 
 ## 能力与边界
 
@@ -87,11 +89,14 @@
 **本机跑**：
 
 ```bat
-git clone https://github.com/YUXIANG-XIAO123/VeriLens-Forensics.git
-cd VeriLens-Forensics
+git clone https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev.git
+cd VeriLens-Forensics-dev
 pip install -r requirements.txt
 scripts\启动_仅本机.bat
 ```
+
+权重、示例数据与本机配置不入库：到本仓 Releases 下载 `weights-20261221` 的附件，解压到
+仓库根目录后再启动。
 
 浏览器打开 `http://127.0.0.1:5000`。首次分析要加载权重，冷启动 20–25 秒，之后 3–4 秒。
 
@@ -112,7 +117,7 @@ scripts\启动_仅本机.bat
 app/                  Flask 应用、路由与服务编排
 app/static/revamp/    工作台前端（通用 / 专业双视图）
 forensics/            取证内核、融合决策、证据解读
-tests/                404 项测试与样本清单
+tests/                430 项测试与样本清单
 docs/                 验收记录、评测、决策与协作规范
 scripts/              启动与运维脚本
 ```

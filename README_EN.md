@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-6-6E40C9" alt="6 kernels">
-  <img src="https://img.shields.io/badge/tests-404%20passed-1F883D" alt="404 tests passing">
+  <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 tests passing">
   <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
 </p>
 
@@ -51,6 +51,13 @@ replaces the accuracy claim with three things that survive scrutiny:
 
 <p align="center">General: verdict, location, advice · Pro: decision basis, channel details, tunable read-out panel</p>
 
+The general view answers what the verdict is, with the three questions expanding on demand and
+per-kernel readiness lights under the detection-mode selector. The pro view lays out the decision
+chain — fusion weights, per-channel scores, localization source, tunable read-out panel — with a
+runtime status and self-check panel on the right. Four tabs sit at the top of the workbench: upload,
+pending review, version compare, archive; the later three use stat bars, search and filter controls
+and thumbnail cards, with a lightbox on click.
+
 ## Capability and limits
 
 | Setting | Detection rate | Note |
@@ -82,11 +89,14 @@ Not claimed:
 ## Quick start
 
 ```bat
-git clone https://github.com/YUXIANG-XIAO123/VeriLens-Forensics.git
-cd VeriLens-Forensics
+git clone https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev.git
+cd VeriLens-Forensics-dev
 pip install -r requirements.txt
 scripts\启动_仅本机.bat
 ```
+
+Weights, sample data and local config are not committed: download the attachment of release
+`weights-20261221` in this repository and extract it at the repo root before launching.
 
 Open `http://127.0.0.1:5000`. The first analysis loads the weights: 20–25 s cold, 3–4 s warm.
 
@@ -98,7 +108,7 @@ Set `VERILENS_PYTHON` to pick a specific interpreter; otherwise the launch scrip
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                404 tests and fixtures
+tests/                430 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```
