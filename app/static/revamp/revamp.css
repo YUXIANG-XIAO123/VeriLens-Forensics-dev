@@ -1474,6 +1474,8 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
   border: 1px solid rgba(53, 224, 200, .5); border-radius: 2px;
   color: #35E0C8; font-size: .6875rem; letter-spacing: .03em;
 }
+/* 2026-12-21：display:inline-block 会盖掉 HTML 的 [hidden]，未改参数时这个徽标也一直显示；补显式规则 */
+.rv-param-badge[hidden] { display: none; }
 
 /* 滑块作用标签（2026-11-26）：直接写在名字后面，先说清楚它会改什么 */
 .rv-param__tag {
