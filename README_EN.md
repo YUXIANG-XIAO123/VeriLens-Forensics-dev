@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/kernels-6-6E40C9" alt="6 kernels">
+  <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
   <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 tests passing">
   <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
 </p>
@@ -77,14 +77,17 @@ Not claimed:
 
 ## Kernels
 
+Four kernels are offered in the intake selector: `ui_unet`, `doc_unet`, `traditional`, `daily_image`. Three more are not listed standalone: `dfst` and `open_vmunet` are the deep channels inside `daily_image`, and `ai_generated` screens whole images for AI generation.
+
 | provider | Domain | Status |
 |---|---|---|
 | `ui_unet` | UI screenshots | Primary kernel, three-tier rates above |
 | `doc_unet` | Documents / receipts | Experimental, always quote with its rate |
 | `traditional` | Splicing and compositing | Four-clue weighted; dominant on screenshots |
-| `daily_image` | Natural photos | Capability bundle (open deep model + traditional) |
-| `open_vmunet` | Natural photos | Open baseline, wrapped by `daily_image` |
-| `teacher_dfstunet` | Natural photos | Placeholder, awaiting weights and clearance |
+| `daily_image` | Natural photos | Capability bundle: lab deep model `dfst` first, open `open_vmunet` fallback, plus traditional |
+| `dfst` | Natural photos | Lab DFST-UNet deep channel, preferred inside `daily_image`; weights and model code not in repo |
+| `open_vmunet` | Natural photos | Open baseline, fallback inside `daily_image` |
+| `ai_generated` | Whole image | AI-generated screening, Swin-B whole-image classifier; image-level probability only, no localization |
 
 ## Quick start
 

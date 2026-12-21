@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-6-6E40C9" alt="6 个内核">
+  <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-7-6E40C9" alt="7 个内核">
   <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 项测试通过">
   <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
 </p>
@@ -73,14 +73,17 @@
 
 ## 内核
 
+送检下拉可选 4 个：`ui_unet`、`doc_unet`、`traditional`、`daily_image`。另 3 个不单独出现在下拉：`dfst`、`open_vmunet` 是 `daily_image` 内部的深度通道，`ai_generated` 做整图 AI 生成鉴别。
+
 | provider | 适用域 | 状态 |
 |---|---|---|
 | `ui_unet` | UI 截图 | 主力内核，三档口径见上 |
 | `doc_unet` | 文档 / 票据 | 实验性，引用须带检出率 |
 | `traditional` | 拼接与合成 | 四线索加权，截图域承担主要判别 |
-| `daily_image` | 自然照片 | 能力包（开源深度 + 传统） |
-| `open_vmunet` | 自然照片 | 开源基线，由 `daily_image` 封装使用 |
-| `teacher_dfstunet` | 自然照片 | 空壳，等授权与权重 |
+| `daily_image` | 自然照片 | 能力包：实验室深度 `dfst` 优先，开源深度 `open_vmunet` 回退，加传统通道 |
+| `dfst` | 自然照片 | 实验室 DFST-UNet 深度通道，`daily_image` 内部优先；权重与模型定义不入库 |
+| `open_vmunet` | 自然照片 | 开源基线，`daily_image` 内部回退用 |
+| `ai_generated` | 整图 | AI 生成鉴别，Swin-B 整图分类；只给图像级概率，不定位 |
 
 ## 快速开始
 
