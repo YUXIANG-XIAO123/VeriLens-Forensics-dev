@@ -123,7 +123,7 @@ def build_reading(final: dict, deep: dict | None = None,
             "usability": "unusable",
             "headline": "本次未取得可用的分析结果",
             "next_step": "该结果不能支持篡改判断，也不能排除篡改；若仍需判断，请按既有凭证核验流程处理。",
-            "limits": ["两条通道均未产出可用于解释的分数。"],
+            "limits": ["两项检测都没有给出可用于解释的分数。"],
             "basis": [],
             "tech": tech,
         }
@@ -144,7 +144,7 @@ def build_reading(final: dict, deep: dict | None = None,
         limits = [
             "该内核为整幅图像分类，不提供篡改区域定位；结果里没有红框与掩膜属于正常。",
             "分数只说明整图是否存在生成迹象，不说明局部拼接或局部重绘。",
-            "需要指出改动位置时，请改用 DFST 或传统线索内核。",
+            "需要指出改动位置时，请改用带定位功能的检测方法重测。",
         ]
         if maturity == "experimental":
             limits.insert(0, "该内核仍为实验性，引用其分数须同时给出检出率与样本量。")
@@ -205,9 +205,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "传统通道本次不可用，只有单通道出分",
-            "next_step": "先当参考；需要交叉印证的话，等环境恢复后重跑，或直接人工核对。",
-            "limits": ["单通道结果缺少交叉印证，分数不能单独作为判断依据。"],
+            "headline": "规则检测这次不可用，本次只有模型检测出分",
+            "next_step": "先当参考；需要对照的话，等环境恢复后重测，或直接人工核对。",
+            "limits": ["只有一项检测出分，缺少另一项对照，分数不能单独作为判断依据。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -217,9 +217,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "深度通道本次不可用，分数来自传统线索",
+            "headline": "模型检测这次不可用，分数来自规则检测",
             "next_step": _ASK_EVIDENCE,
-            "limits": ["定位与分数均来自传统线索，不含深度通道的独立印证。"],
+            "limits": ["位置和分数都来自规则检测，缺少模型检测的对照。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -229,9 +229,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "两条通道线索不一致，最终分采用传统线索",
+            "headline": "模型与规则检测结论不一致，最终分按规则检测结果给出",
             "next_step": _ASK_EVIDENCE,
-            "limits": ["模型没看到明显改动，最终分是规则给的。"],
+            "limits": ["模型检测未发现明显改动，本次最终分来自规则检测。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -241,9 +241,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "两条通道线索不一致，最终分未采用传统线索",
-            "next_step": "两条线索对不上，建议人工对照证据图看一眼。",
-            "limits": ["对不上只是提示，最终分不是规则给的。"],
+            "headline": "模型与规则检测结论不一致，最终分不采用规则检测结果",
+            "next_step": "两边结论对不上，建议拿原始文件和标出的区域人工对照看一眼。",
+            "limits": ["两边对不上只作提示，本次最终分并非按规则检测给出。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -283,7 +283,7 @@ def build_reading(final: dict, deep: dict | None = None,
         "limits": [
             "未检出不等于未修改。在一组 12 对真实 PS 改价样本中，形成有效区分的结果为 11/12；"
             "其中一张原图本身已过线，故不计入有效检出（该批 12 张改图均过线，不存在被漏检的改图）。"
-            "该结果仅适用于该批样本和传统线索路径，不代表本图的判断概率或总体检出率。",
+            "该结果仅适用于该批样本和规则检测路径，不代表本图的判断概率或总体检出率。",
             _SCOPE_NOTE,
         ],
         "basis": _basis_basic(final, tech),

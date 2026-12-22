@@ -424,7 +424,7 @@ def test_report_pdf_traditional_channel_wording(tmp_path):
     analysis = _mock_analysis(tmp_path, **final)
     r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
     compact = "".join(_pdf_text(r["data"]["path"]).split())
-    assert "采用传统线索" in compact
+    assert "最终分按规则检测结果给出" in compact
     assert "模型发现异常" not in compact
 
 

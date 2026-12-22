@@ -87,7 +87,7 @@ def test_branch5_degraded():
     r = build_reading(_final(score=50.0, status="degraded"), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "单通道" in r["headline"]
+    assert "只有模型检测出分" in r["headline"]
 
 
 def test_branch6_fallback():
@@ -96,7 +96,7 @@ def test_branch6_fallback():
                              localization={"source": "traditional"}), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "深度通道本次不可用" in r["headline"]
+    assert "模型检测这次不可用" in r["headline"]
 
 
 def test_branch7_conflict_traditional():
@@ -105,7 +105,7 @@ def test_branch7_conflict_traditional():
                              localization={"source": "traditional"}), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "最终分采用传统线索" in r["headline"]
+    assert "最终分按规则检测结果给出" in r["headline"]
 
 
 def test_branch8_conflict_not_traditional():
@@ -114,7 +114,7 @@ def test_branch8_conflict_not_traditional():
                              localization={"source": "deep"}), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "未采用传统线索" in r["headline"]
+    assert "不采用规则检测结果" in r["headline"]
 
 
 def test_branch9_above_threshold():
