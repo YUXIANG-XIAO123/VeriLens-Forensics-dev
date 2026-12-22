@@ -275,24 +275,31 @@
           + '" width="' + (Number(b.w) || 0) + '" height="' + (Number(b.h) || 0)
           + '" vector-effect="non-scaling-stroke"></rect>';
       }).join("");
+      var origCap = "原图 · " + (byHeat
+        ? "红框为热图强度最高的区域（参考，不作为改动区域认定）"
+        : "红框为系统认为最可能被改动的区域（按可能性排序）");
+      /* 2026-12-22：原图与红框同包一层 .rv-markwrap —— 图按视口限高后红框仍贴着图走；
+         图可点开灯箱看原尺寸（data-preview 由 index.html 的 resultBox 委托绑定） */
       out += '<figure class="rv-fig--wide"><div class="rv-frame rv-frame--marked">'
-        + '<img src="' + esc(orig) + '"' + dim + ' alt="原图（标出可能改动的区域）">'
+        + '<div class="rv-markwrap">'
+        + '<img src="' + esc(orig) + '"' + dim + ' alt="原图（标出可能改动的区域）"'
+        + ' data-preview="' + esc(orig) + '" data-caption="' + esc(origCap) + '" title="点击放大">'
         + '<svg class="rv-marks' + (byHeat ? " rv-marks--ref" : "") + '" viewBox="0 0 1 1"'
         + ' preserveAspectRatio="none" aria-hidden="true">'
-        + rects + '</svg></div>'
-        + '<figcaption>原图 · '
-        + (byHeat
-          ? "红框为热图强度最高的区域（参考，不作为改动区域认定）"
-          : "红框为系统认为最可能被改动的区域（按可能性排序）")
-        + '</figcaption></figure>';
+        + rects + '</svg></div></div>'
+        + '<figcaption>' + esc(origCap) + '</figcaption></figure>';
     }
     if (mask) {
-      out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '"' + dim + ' alt="掩膜定位图"></div>'
-        + '<figcaption>' + esc(srcName) + ' 掩膜（Q2 · 定位证据）</figcaption></figure>';
+      var maskCap = esc(srcName) + ' 掩膜（Q2 · 定位证据）';
+      out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '"' + dim + ' alt="掩膜定位图"'
+        + ' data-preview="' + esc(mask) + '" data-caption="' + maskCap + '" title="点击放大"></div>'
+        + '<figcaption>' + maskCap + '</figcaption></figure>';
     }
     if (heat) {
-      out += '<figure><div class="rv-frame"><img src="' + esc(heat) + '"' + dim + ' alt="热力图"></div>'
-        + '<figcaption>' + esc(srcName) + ' 热力图（可疑度分布）</figcaption></figure>';
+      var heatCap = esc(srcName) + ' 热力图（可疑度分布）';
+      out += '<figure><div class="rv-frame"><img src="' + esc(heat) + '"' + dim + ' alt="热力图"'
+        + ' data-preview="' + esc(heat) + '" data-caption="' + heatCap + '" title="点击放大"></div>'
+        + '<figcaption>' + heatCap + '</figcaption></figure>';
     }
     if (!out) {
       out = '<div class="rv-empty">本次未产出证据图。</div>';

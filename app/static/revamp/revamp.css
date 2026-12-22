@@ -343,16 +343,25 @@ img:not([src]), img[src=""] { display: none; }
 }
 
 /* ---------------------------------------------------------------- 图幅 */
-.rv-frame { padding: var(--ak-space-3); background: color-mix(in srgb, var(--ak-surface-inverse) 82%, transparent); border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent); }
-.rv-frame img { display: block; width: 100%; height: auto; }
-/* 2026-11-20：原图上叠一层红框，标出系统认为最可能被改动的区域 */
+.rv-frame {
+  display: flex; justify-content: center;
+  padding: var(--ak-space-3);
+  background: color-mix(in srgb, var(--ak-surface-inverse) 82%, transparent);
+  border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
+}
+/* 2026-12-22：长图按视口限高，整张能看全（此前按列宽满铺，一张手机长图可撑到 2000px+）；
+   点图走灯箱看原尺寸。 */
+.rv-frame img {
+  display: block; width: auto; max-width: 100%; height: auto;
+  max-height: min(66vh, 580px);
+  cursor: zoom-in;
+}
+/* 2026-11-20：原图上叠一层红框，标出系统认为最可能被改动的区域；
+   2026-12-22：红框改为贴着图（.rv-markwrap），图片限高/变窄后仍对齐。 */
 .rv-frame--marked { position: relative; }
-.rv-frame--marked .rv-marks {
-  position: absolute;
-  left: var(--ak-space-3);
-  top: var(--ak-space-3);
-  width: calc(100% - 2 * var(--ak-space-3));
-  height: calc(100% - 2 * var(--ak-space-3));
+.rv-markwrap { position: relative; max-width: 100%; line-height: 0; }
+.rv-markwrap .rv-marks {
+  position: absolute; inset: 0; width: 100%; height: 100%;
   pointer-events: none;
 }
 .rv-marks rect {

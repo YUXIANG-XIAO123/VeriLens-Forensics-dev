@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261221a">
+<link rel="stylesheet" href="revamp.css?v=20261222a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -365,7 +365,7 @@
   </figure>
 </div>
 
-<script src="revamp.js?v=20261220a"></script>
+<script src="revamp.js?v=20261222a"></script>
 <script>
 (function () {
   "use strict";
@@ -1588,6 +1588,12 @@
       img.classList.add("is-bad");
       var cap = $("lightboxCap");
       if (cap) cap.textContent = "图片无法加载（文件可能已不在存档中）";
+    });
+    /* 2026-12-22：结果区证据图（原图 / 掩膜 / 热力图）点击放大 —— 图在正文里限高，点开看原尺寸 */
+    var resBox = $("resultBox");
+    if (resBox) resBox.addEventListener("click", function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest("[data-preview]") : null;
+      if (t && resBox.contains(t)) openLightbox(t.dataset.preview, t.dataset.caption);
     });
     ["arcKernel", "arcRisk", "arcSort"].forEach(function (id) {
       var el = $(id);
