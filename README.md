@@ -131,6 +131,7 @@ scripts/              启动与运维脚本
 |---|---|
 | [docs/development-handbook.md](docs/development-handbook.md) | 开发与协作规范 |
 | [docs/decisions.md](docs/decisions.md) | 决策总表（D 编号） |
+| [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | 自动化测试记录（430 通过、1 跳过，2026-12-30） |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A 验收记录 |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | 深度与传统通道对比 |
 | [docs/四内核能力矩阵_20260918.md](docs/四内核能力矩阵_20260918.md) | 内核能力矩阵 |

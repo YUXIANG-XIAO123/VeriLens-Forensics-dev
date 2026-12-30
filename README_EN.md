@@ -123,6 +123,7 @@ scripts/              Launch and maintenance scripts
 |---|---|
 | [docs/development-handbook.md](docs/development-handbook.md) | Development and collaboration rules |
 | [docs/decisions.md](docs/decisions.md) | Decision log |
+| [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | Automated test record (430 passed, 1 skipped, 2026-12-30) |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A acceptance record |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | Deep vs traditional comparison |
 | [docs/四内核能力矩阵_20260918.md](docs/四内核能力矩阵_20260918.md) | Kernel capability matrix |
