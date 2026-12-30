@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-7-6E40C9" alt="7 个内核">
   <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 项测试通过">
-  <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
+  <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
 <p align="center">中文 · <a href="./README_EN.md">English</a></p>
@@ -98,8 +98,8 @@ pip install -r requirements.txt
 scripts\启动_仅本机.bat
 ```
 
-权重、示例数据与本机配置不入库：到本仓 Releases 下载 `weights-20261221` 的附件，解压到
-仓库根目录后再启动。
+权重、示例数据与本机配置不入库。仓库随附评测指标、报告与可复现脚本；运行所需权重可按文档
+自行构建或向维护者申请，获取后放到仓库根目录的 `weights/` 下再启动。
 
 浏览器打开 `http://127.0.0.1:5000`。首次分析要加载权重，冷启动 20–25 秒，之后 3–4 秒。
 
@@ -154,6 +154,6 @@ scripts/              启动与运维脚本
 
 ## 声明
 
-- 本仓为 **private**，未公开授权。对外引用数据、截图或结论前须取得 Owner 同意
+- 本仓已公开，供学习、研究与交流使用；对外引用数据、截图或结论前请注明出处
 - 报告中所有分数与档位来自 `POST /api/analyze`，前端不参与判分；专业视图的参数台只做本地复算，不改变归档结论
 - 第三方模型与数据集的使用遵循各自许可，权重不入库

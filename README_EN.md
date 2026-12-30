@@ -7,11 +7,11 @@
 <p align="center">Domain-aware tamper evidence screening and forensic archiving</p>
 
 <p align="center">
-  <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
   <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 tests passing">
-  <img src="https://img.shields.io/badge/status-private-6E7781" alt="private">
+  <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
 <p align="center"><a href="./README.md">中文</a> · English</p>
@@ -98,8 +98,9 @@ pip install -r requirements.txt
 scripts\启动_仅本机.bat
 ```
 
-Weights, sample data and local config are not committed: download the attachment of release
-`weights-20261221` in this repository and extract it at the repo root before launching.
+Weights, sample data and local config are not committed. The repo ships evaluation metrics,
+reports and reproducible scripts; build the weights per the docs or ask the maintainer, then
+place them under `weights/` at the repo root before launching.
 
 Open `http://127.0.0.1:5000`. The first analysis loads the weights: 20–25 s cold, 3–4 s warm.
 
@@ -145,8 +146,8 @@ scripts/              Launch and maintenance scripts
 
 ## Notice
 
-- This repository is **private**. Quoting its data, screenshots or conclusions externally
-  requires the owner's approval
+- This repository is public for learning, research and discussion. Please credit the source
+  when quoting its data, screenshots or conclusions
 - Every score and band comes from `POST /api/analyze`; the front end does not score. The pro
   view's read-out panel recomputes locally and never alters an archived conclusion
 - Third-party models and datasets follow their own licenses; weights are not committed
