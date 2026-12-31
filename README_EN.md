@@ -122,7 +122,6 @@ scripts/              Launch and maintenance scripts
 | Document | Content |
 |---|---|
 | [docs/development-handbook.md](docs/development-handbook.md) | Development and collaboration rules |
-| [docs/decisions.md](docs/decisions.md) | Decision log |
 | [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | Automated test record (430 passed, 1 skipped, 2026-12-30) |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A acceptance record |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | Deep vs traditional comparison |
@@ -147,8 +146,9 @@ scripts/              Launch and maintenance scripts
 
 ## Notice
 
-- This repository is public for learning, research and discussion. Please credit the source
-  when quoting its data, screenshots or conclusions
+- This repository is currently public for demonstration and review only. All rights are
+  reserved; no open-source license is granted. Do not copy, redistribute or reuse without
+  permission
 - Every score and band comes from `POST /api/analyze`; the front end does not score. The pro
   view's read-out panel recomputes locally and never alters an archived conclusion
 - Third-party models and datasets follow their own licenses; weights are not committed
