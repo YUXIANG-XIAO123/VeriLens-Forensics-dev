@@ -20,6 +20,7 @@ from typing import Any
 from forensics.evidence_reading import build_reading
 from forensics.fusion import CONFLICT_DEEP_MAX, CONFLICT_TRAD_MIN, W_DEEP, fuse
 from forensics.kernels import get_provider, list_providers
+from forensics.kernels.base import redact_paths
 from forensics.kernels.provider_daily_image import select_deep_provider
 from forensics.method_note import describe_method
 
@@ -595,7 +596,7 @@ def cache_stats() -> dict:
         "latest_write": (
             datetime.fromtimestamp(latest).strftime("%Y-%m-%d %H:%M:%S") if latest else None
         ),
-        "cache_dir": str(directory),
+        "cache_dir": redact_paths(str(directory)),
     }
 
 
@@ -658,6 +659,6 @@ def clear_cache(case_id: str | None = None) -> dict:
             "case_id": cid,
             "removed": removed,
             "freed_bytes": freed,
-            "cache_dir": str(directory),
+            "cache_dir": redact_paths(str(directory)),
         },
     }

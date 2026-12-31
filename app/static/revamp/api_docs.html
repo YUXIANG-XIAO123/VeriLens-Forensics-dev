@@ -4,517 +4,748 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="/static/revamp/">
-<title>VeriLens · API 开放平台</title>
-<style>
-:root{
-  --bg:#06080D; --ink:#EDEEF2; --dim:#8E96A8;
-  --blue:#4AABEA; --violet:#7B61FF; --teal:#35E0C8;
-  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
-  --card:rgba(10,12,18,.72);
-  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
-  --serif:"Noto Serif SC","Songti SC","Times New Roman",serif;
-}
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
-  font:15px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;
-  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
-  background-size:64px 64px;mask-image:radial-gradient(circle at 40% 0%,#000,transparent 74%)}
-body.is-locked{overflow:hidden}
-
-/* ---------- shell ---------- */
-.page{position:relative;width:100%;margin:0 auto;
-  padding:30px clamp(16px,2.4vw,34px) 50px;min-height:100vh;
-  display:flex;flex-direction:column}
-
-/* ---------- nav ---------- */
-/* 品牌尺寸与首页 cover.html 对齐：标记 38px、品牌字 21px、小标 9.5px */
-/* 导航贴两侧（与首页一致），不随 1240 版心：左右留白由 .page padding 承担 */
-.nav{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;width:100%}
-.nav img{width:38px;height:38px;flex:0 0 auto}
-.nav b{font-family:var(--serif);font-size:21px;letter-spacing:.16em;font-weight:600;white-space:nowrap}
-.nav .sub{font-family:var(--mono);font-size:9.5px;letter-spacing:.26em;color:rgba(255,255,255,.34);
-  padding-left:12px;margin-left:2px;border-left:1px solid rgba(255,255,255,.14);white-space:nowrap}
-.nav .links{margin-left:auto;display:flex;gap:22px;flex:0 0 auto}
-.nav .links a{color:var(--dim);text-decoration:none;font-size:12.5px;letter-spacing:.04em;white-space:nowrap}
-.nav .links a:hover{color:var(--ink)}
-
-/* ---------- hero ---------- */
-/* 背景与页面铺满，内容统一收在 1240px 版心内，三块左右边缘对齐。
-   注意：flex 列里 margin:auto 会取消 stretch，必须显式给 width:100% 才能既铺满又限宽。 */
-.hero,.api,.foot{width:100%;max-width:1240px;margin-left:auto;margin-right:auto}
-.hero{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
-  gap:clamp(24px,3.2vw,56px);align-items:center;
-  padding:clamp(30px,6vh,76px) 0 clamp(28px,5vh,60px)}
-.hero__l{display:grid;gap:22px;align-content:center;min-width:0}
-.hero h1{margin:0;font-family:var(--serif);font-weight:600;
-  font-size:clamp(34px,5vw,60px);line-height:1.2;letter-spacing:.02em}
-.hero h1 span{display:block}
-.hero h1 .l2{background:linear-gradient(92deg,var(--blue),var(--violet) 60%,var(--teal));
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-.cta{display:flex;gap:12px;margin-top:6px}
-.cta .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 24px;border-radius:999px;
-  text-decoration:none;font:inherit;font-size:13.5px;letter-spacing:.04em;color:var(--ink);
-  border:1px solid var(--line-strong);background:rgba(255,255,255,.02);cursor:pointer;
-  transition:border-color .15s ease,background .15s ease,transform .15s ease}
-.cta .btn:hover{border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.06);transform:translateY(-1px)}
-.cta .btn:active{transform:translateY(0)}
-
-/* ---------- flow diagram (hero right column) ---------- */
-.flow{width:100%;
-  border:1px solid rgba(123,97,255,.22);border-radius:16px;
-  background:linear-gradient(180deg,rgba(16,19,28,.72),rgba(10,12,18,.5));
-  padding:20px 22px 22px}
-.flow__top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
-  padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
-.flow__kick{font-family:var(--mono);font-size:12px;letter-spacing:.24em;color:var(--dim)}
-.flow__count{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:rgba(53,224,200,.72)}
-.flow__list{position:relative;list-style:none;margin:0;padding:0;display:grid;gap:22px}
-.flow__list::before{content:"";position:absolute;left:18.5px;top:18px;bottom:18px;width:1px;
-  background:linear-gradient(180deg,rgba(53,224,200,.55),rgba(74,171,234,.4) 45%,rgba(123,97,255,.5))}
-.flow__item{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);
-  column-gap:16px;align-items:center}
-.flow__node{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
-  background:#0A0C12;border:1px solid rgba(255,255,255,.14);color:var(--dim)}
-.flow__node svg{width:18px;height:18px;display:block}
-.flow__item:nth-child(1) .flow__node{border-color:rgba(53,224,200,.5);color:var(--teal);
-  box-shadow:0 0 0 4px rgba(53,224,200,.07)}
-.flow__item:nth-child(2) .flow__node{border-color:rgba(74,171,234,.45);color:var(--blue)}
-.flow__item:nth-child(3) .flow__node{border-color:rgba(123,97,255,.5);color:#9C89FF}
-.flow__item:nth-child(4) .flow__node{border-color:rgba(53,224,200,.45);color:var(--teal)}
-.flow__body{display:flex;align-items:baseline;gap:9px;min-width:0;flex-wrap:wrap}
-.flow__n{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;color:rgba(255,255,255,.3)}
-.flow__name{font-size:16px;letter-spacing:.03em}
-.flow__note{flex:1 1 100%;font-size:13px;color:var(--dim);line-height:1.5;margin-left:0}
-
-/* ---------- 接口文档 ---------- */
-.api{display:grid;gap:12px;margin-top:clamp(6px,2vh,18px)}
-.api__head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
-  flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.api__title{margin:0;font-family:var(--mono);font-size:13px;letter-spacing:.12em;
-  font-weight:400;color:var(--dim)}
-.api__note{margin:0;font-size:13.5px;line-height:1.7;color:var(--dim)}
-
-.ep{display:grid;gap:16px;margin-top:16px;padding-top:32px;
-  border-top:1px solid rgba(255,255,255,.07);min-width:0}
-.ep:first-of-type{margin-top:6px}
-.ep__head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
-.badge{flex:0 0 auto;font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;
-  padding:3px 9px;border-radius:6px;line-height:1.5}
-.badge--post{color:var(--teal);border:1px solid rgba(53,224,200,.4);
-  background:rgba(53,224,200,.1)}
-.badge--get{color:var(--blue);border:1px solid rgba(74,171,234,.4);
-  background:rgba(74,171,234,.1)}
-.ep__path{font-family:var(--mono);font-size:16px;color:var(--ink);
-  overflow-wrap:anywhere;min-width:0}
-.ep__copy{margin-left:auto;font-size:13.5px;padding:6px 15px}
-.ep__desc{margin:0;font-size:15.5px;line-height:1.65;color:rgba(237,238,242,.9)}
-
-.ep__sec{display:grid;gap:10px;min-width:0}
-.ep__secTitle{margin:0;font-family:var(--mono);font-size:13.5px;letter-spacing:.12em;
-  font-weight:400;color:var(--dim)}
-.ep__sub{margin:0;font-family:var(--mono);font-size:13px;letter-spacing:.04em;
-  color:rgba(255,255,255,.5)}
-
-.tableWrap{overflow-x:auto;min-width:0}
-.ep__table{width:100%;min-width:560px;border-collapse:collapse;table-layout:fixed}
-.ep__table th{font-size:12.5px;font-weight:400;letter-spacing:.06em;color:var(--dim);
-  text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid rgba(255,255,255,.12);
-  white-space:nowrap}
-.ep__table td{font-size:14px;line-height:1.75;color:rgba(237,238,242,.82);
-  padding:11px 14px 11px 0;border-bottom:1px solid rgba(255,255,255,.05);
-  vertical-align:top;overflow-wrap:anywhere}
-.ep__table tbody tr:last-child td{border-bottom:0}
-.ep__table td:first-child{font-family:var(--mono);color:var(--ink)}
-.ep__table td:first-child .req{color:var(--teal)}
-
-.code-block{display:grid;gap:0;border:1px solid rgba(123,97,255,.2);border-radius:12px;
-  background:rgba(8,10,16,.72);overflow:hidden}
-.code__bar{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 14px;
-  border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.02)}
-/* 环境标签：按当前 host 只展示有意义的那个（本机=本地 / 线上=部署域名） */
-.code__chips{display:flex;gap:6px}
-.code__env{padding:4px 12px;border-radius:999px;font-size:13.5px;letter-spacing:.04em;
-  color:var(--teal);border:1px solid rgba(53,224,200,.5);background:rgba(53,224,200,.1)}
-.code__env--online{color:var(--blue);border-color:rgba(74,171,234,.5);
-  background:rgba(74,171,234,.1)}
-.code__copy{margin-left:auto;font-size:13.5px;padding:5px 14px}
-.code__pre{margin:0;padding:16px 18px;overflow-x:auto}
-.code__pre code{font-family:var(--mono);font-size:13.5px;line-height:1.8;
-  color:rgba(237,238,242,.86);white-space:pre;display:block}
-.is-copied{color:var(--teal);border-color:rgba(53,224,200,.5);
-  background:rgba(53,224,200,.1)}
-.is-failed{color:#FF8A8A;border-color:rgba(255,138,138,.45)}
-
-/* ---------- foot ---------- */
-.foot{margin-top:26px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);
-  display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:11px;font-family:var(--mono);
-  letter-spacing:.06em}
-
-/* ---------- demo overlay ---------- */
-.demo{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
-  padding:clamp(16px,4vw,48px);background:rgba(4,6,10,.86);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  opacity:0;visibility:hidden;pointer-events:none;
-  /* 打开时 visibility 立即生效（保证卡片能立刻接收焦点），关闭时延后 220ms 再隐藏 */
-  transition:opacity .22s ease,visibility 0s linear .22s}
-.demo.is-open{opacity:1;visibility:visible;pointer-events:auto;
-  transition:opacity .22s ease,visibility 0s linear 0s}
-.demo__card{width:min(760px,100%);max-height:100%;overflow:auto;outline:none;
-  background:rgba(12,14,21,.97);border:1px solid rgba(123,97,255,.26);border-radius:18px;
-  padding:clamp(20px,3.2vw,32px);box-shadow:0 40px 120px rgba(0,0,0,.62);
-  transform:translateY(10px) scale(.99);transition:transform .22s ease}
-.demo.is-open .demo__card{transform:none}
-.demo__top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
-.demo__kick{font-family:var(--mono);font-size:10.5px;letter-spacing:.26em;color:var(--dim)}
-.demo__x{width:32px;height:32px;flex:0 0 auto;border-radius:50%;cursor:pointer;
-  border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--dim);
-  display:grid;place-items:center;transition:border-color .15s ease,color .15s ease}
-.demo__x:hover{border-color:rgba(255,255,255,.4);color:var(--ink)}
-.demo__x svg{width:13px;height:13px;display:block}
-
-.demo__slide{display:none;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
-  gap:clamp(18px,3vw,36px);align-items:center}
-.demo__slide.is-on{display:grid}
-.demo__num{font-family:var(--mono);font-size:11.5px;letter-spacing:.26em;color:var(--teal)}
-.demo__txt h2{margin:6px 0 14px;font-family:var(--serif);font-weight:600;letter-spacing:.02em;
-  font-size:clamp(23px,3.4vw,31px);line-height:1.25}
-.demo__txt p{margin:0 0 10px;font-size:14px;line-height:1.75;color:rgba(237,238,242,.88)}
-.demo__hint{margin:14px 0 0;padding-left:12px;border-left:2px solid rgba(123,97,255,.5);
-  font-size:13px;line-height:1.7;color:var(--dim)}
-.demo__art{display:grid;place-items:center;min-height:150px;padding:10px;border-radius:14px;
-  border:1px solid rgba(255,255,255,.07);
-  background:radial-gradient(120% 90% at 30% 10%,rgba(74,171,234,.10),transparent 66%)}
-.demo__art svg{display:block;width:100%;height:auto}
-
-.demo__bar{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);
-  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.demo__dots{display:flex;align-items:center;gap:8px}
-.demo__dot{width:9px;height:9px;padding:0;border-radius:999px;cursor:pointer;
-  border:1px solid rgba(255,255,255,.26);background:transparent;
-  transition:width .2s ease,background .2s ease,border-color .2s ease}
-.demo__dot:hover{border-color:rgba(255,255,255,.55)}
-.demo__dot.is-on{width:24px;border-color:transparent;
-  background:linear-gradient(90deg,var(--blue),var(--violet))}
-.demo__nav{display:flex;gap:10px;margin-left:auto}
-.demo__btn{padding:8px 18px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;
-  letter-spacing:.04em;color:var(--ink);border:1px solid var(--line-strong);
-  background:rgba(255,255,255,.03);
-  transition:border-color .15s ease,background .15s ease,opacity .15s ease}
-.demo__btn:hover:not(:disabled){border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.07)}
-.demo__btn:disabled{opacity:.32;cursor:not-allowed}
-
-:focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:4px}
-
-/* ---------- responsive ---------- */
-@media (max-width:900px){
-  .hero{grid-template-columns:minmax(0,1fr);gap:clamp(26px,6vw,40px);
-    padding:34px 0 30px;align-items:start}
-  .flow{max-width:none;justify-self:stretch}
-  .demo__slide{grid-template-columns:minmax(0,1fr)}
-  .demo__art{order:2}
-}
-@media (max-width:720px){
-  .page{padding:22px 16px 34px}
-  .nav .sub{font-size:8.5px;letter-spacing:.14em;padding-left:9px}
-  .nav .links{gap:14px}
-  .hero{padding:26px 0 24px;gap:24px}
-  .hero h1{font-size:clamp(28px,8vw,38px)}
-  .hero__l{gap:18px}
-  .cta{flex-direction:column}
-  .cta .btn{width:100%;justify-content:center}
-  .flow{padding:16px 16px 18px}
-  .flow__list{gap:18px}
-  .ep{padding-top:26px}
-  .ep__table{min-width:600px}
-  .code__pre{padding:14px 14px}
-  /* 窄屏表格可横向滚动，给出可见滚动条提示还有内容 */
-  .tableWrap{scrollbar-width:thin;scrollbar-color:rgba(123,97,255,.5) transparent}
-  .tableWrap::-webkit-scrollbar{height:6px}
-  .tableWrap::-webkit-scrollbar-thumb{background:rgba(123,97,255,.5);border-radius:999px}
-  .tableWrap::-webkit-scrollbar-track{background:transparent}
-  .demo__bar{gap:10px}
-  .demo__nav{width:100%;margin-left:0}
-  .demo__nav .demo__btn{flex:1}
-}
-@media (prefers-reduced-motion:reduce){
-  .demo,.demo__card,.demo__dot,.cta .btn,.code-block{transition:none}
-  .cta .btn:hover{transform:none}
-}
-</style>
+<title>VeriLens · API 开放平台（内测）</title>
+<meta name="description" content="VeriLens 明鉴 API 开放平台（内测）：按域挂内核的单张图片篡改取证接口。HTTP Basic 口令、单张同步返回；价格与套餐为示意。">
+<link rel="stylesheet" href="api_docs.css?v=20261231a">
+<script defer src="api_docs.js?v=20261231a"></script>
 </head>
 <body>
 <div class="page">
 
-  <nav class="nav">
-    <img src="assets/mark_mingjian.svg" alt="">
-    <b>明鉴</b><span class="sub">API 开放平台</span>
-    <div class="links">
-      <a href="/">首页</a>
-    </div>
+  <nav class="nav" aria-label="站点">
+  <img src="assets/mark_mingjian.svg" alt="" width="38" height="38">
+  <b>明鉴</b><span class="sub">API 开放平台</span>
+  <div class="links">
+  <a href="/">首页</a>
+  <a href="/workbench">工作台</a>
+  <a class="nav__cta" href="#apply">申请内测</a>
+  </div>
   </nav>
 
-  <section class="hero">
-    <div class="hero__l">
-      <h1>
-        <span class="l1">把鉴别能力</span>
-        <span class="l2">接进业务</span>
-      </h1>
-      <div class="cta">
-        <button type="button" class="btn" id="demoOpen" aria-haspopup="dialog">看它怎么工作</button>
-      </div>
-    </div>
+  <section class="hero" id="top" aria-labelledby="heroTitle">
+  <div class="hero__l">
+  <p class="hero__kick">API 开放平台 · 内测</p>
+  <h1 id="heroTitle">
+  <span class="l1">把鉴别能力</span>
+  <span class="l2">接进业务</span>
+  </h1>
+  <p class="hero__sub">按域出结论，标出可疑区域，说明证据能不能用；检出率与失效条件，跟结论一起给。</p>
+  <div class="cta">
+  <a class="btn btn--main" href="#apply">申请内测</a>
+  <button type="button" class="btn" id="demoOpen" aria-haspopup="dialog">看它怎么工作</button>
+  </div>
+  <p class="hero__meta">内测阶段 · HTTP Basic 口令 · 单张图片同步 · 不承诺可用性</p>
+  </div>
 
-    <aside class="flow" aria-label="处理流程示意">
-      <div class="flow__top">
-        <span class="flow__kick">处理流程</span>
-        <span class="flow__count">4 步</span>
-      </div>
-      <ol class="flow__list">
-        <li class="flow__item">
-          <span class="flow__node" aria-hidden="true">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M8 11V2.4"/><path d="M4.6 5.8L8 2.4l3.4 3.4"/><path d="M2.6 12.6h10.8"/>
-            </svg>
-          </span>
-          <div class="flow__body">
-            <span class="flow__n">01</span><span class="flow__name">上传</span>
-            <span class="flow__note">截图 / 文档 · SHA-256 存证</span>
-          </div>
-        </li>
-        <li class="flow__item">
-          <span class="flow__node" aria-hidden="true">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M8 2.2l5.6 2.8L8 7.8 2.4 5z"/><path d="M2.4 9.2L8 12l5.6-2.8"/>
-            </svg>
-          </span>
-          <div class="flow__body">
-            <span class="flow__n">02</span><span class="flow__name">域识别</span>
-            <span class="flow__note">截图 / 文档 / 拼接 / 自然照片</span>
-          </div>
-        </li>
-        <li class="flow__item">
-          <span class="flow__node" aria-hidden="true">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="6" cy="8" r="3.3"/><circle cx="10.4" cy="8" r="3.3"/>
-            </svg>
-          </span>
-          <div class="flow__body">
-            <span class="flow__n">03</span><span class="flow__name">双核</span>
-            <span class="flow__note">深度热图 + 传统量化分</span>
-          </div>
-        </li>
-        <li class="flow__item">
-          <span class="flow__node" aria-hidden="true">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="8" cy="8" r="5.7"/><path d="M5.4 8.2l1.8 1.9 3.5-3.9"/>
-            </svg>
-          </span>
-          <div class="flow__body">
-            <span class="flow__n">04</span><span class="flow__name">结论</span>
-            <span class="flow__note">结论 · 可疑区域 · PDF 报告</span>
-          </div>
-        </li>
-      </ol>
-    </aside>
+  <aside class="flow" aria-label="处理流程示意">
+  <div class="flow__top">
+  <span class="flow__kick">处理流程</span>
+  <span class="flow__count">4 步</span>
+  </div>
+  <ol class="flow__list">
+  <li class="flow__item">
+  <span class="flow__node" aria-hidden="true">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+  stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 11V2.4"/><path d="M4.6 5.8L8 2.4l3.4 3.4"/><path d="M2.6 12.6h10.8"/>
+  </svg>
+  </span>
+  <div class="flow__body">
+  <span class="flow__n">01</span><span class="flow__name">上传</span>
+  <span class="flow__note">截图 / 文档 · SHA-256 存证</span>
+  </div>
+  </li>
+  <li class="flow__item">
+  <span class="flow__node" aria-hidden="true">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+  stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 2.2l5.6 2.8L8 7.8 2.4 5z"/><path d="M2.4 9.2L8 12l5.6-2.8"/>
+  </svg>
+  </span>
+  <div class="flow__body">
+  <span class="flow__n">02</span><span class="flow__name">域识别</span>
+  <span class="flow__note">截图 / 文档 / 拼接 / 自然照片</span>
+  </div>
+  </li>
+  <li class="flow__item">
+  <span class="flow__node" aria-hidden="true">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+  stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="6" cy="8" r="3.3"/><circle cx="10.4" cy="8" r="3.3"/>
+  </svg>
+  </span>
+  <div class="flow__body">
+  <span class="flow__n">03</span><span class="flow__name">双核</span>
+  <span class="flow__note">深度热图 + 传统量化分</span>
+  </div>
+  </li>
+  <li class="flow__item">
+  <span class="flow__node" aria-hidden="true">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+  stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="8" cy="8" r="5.7"/><path d="M5.4 8.2l1.8 1.9 3.5-3.9"/>
+  </svg>
+  </span>
+  <div class="flow__body">
+  <span class="flow__n">04</span><span class="flow__name">结论</span>
+  <span class="flow__note">结论 · 可疑区域 · PDF 报告</span>
+  </div>
+  </li>
+  </ol>
+  </aside>
   </section>
 
-  <section class="api" aria-labelledby="apiTitle">
-    <div class="api__head">
-      <h2 class="api__title" id="apiTitle">接口</h2>
-    </div>
+  <main class="main">
 
-    <!-- ── POST /api/analyze ───────────────────────────────── -->
-    <article class="ep">
-      <div class="ep__head">
-        <span class="badge badge--post">POST</span>
-        <code class="ep__path">/api/analyze</code>
-        <button type="button" class="demo__btn ep__copy" data-copy="POST /api/analyze">复制</button>
-      </div>
-      <p class="ep__desc">送检一张图，返回结论与可疑区域</p>
+  <nav class="toc" id="toc" aria-label="本页目录">
+  <ol class="toc__list">
+  <li><a class="toc__link" href="#scene">01 场景</a></li>
+  <li><a class="toc__link" href="#limits">02 能力与边界</a></li>
+  <li><a class="toc__link" href="#access">03 接入方式</a></li>
+  <li><a class="toc__link" href="#quickstart">04 快速开始</a></li>
+  <li><a class="toc__link" href="#api">05 接口参考</a></li>
+  <li><a class="toc__link" href="#vs">06 同行对照</a></li>
+  <li><a class="toc__link" href="#pricing">07 价目与算账</a></li>
+  </ol>
+  </nav>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">请求参数</h3>
+  <!-- ══════════════ 01 场景 ══════════════ -->
+  <section class="band" id="scene" aria-labelledby="sceneTitle">
+  <div class="band__head">
+  <p class="band__kick">01 / 场景</p>
+  <h2 class="band__title" id="sceneTitle">你的材料，走哪条链路</h2>
+  <p class="band__lead">明鉴按域挂内核，不同域的能力差得很远。选一类最接近你的材料，看它会走哪个内核、你能拿到什么、以及什么时候不该用它。</p>
+  </div>
 
-        <p class="ep__sub">multipart（上传文件）</p>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:8%"><col style="width:60%"></colgroup>
-            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>file</td><td>file</td><td>是</td><td>待检图像文件，随请求体上传</td></tr>
-              <tr><td>case_id</td><td>string</td><td>否</td><td>案例编号，缺省归入 default</td></tr>
-              <tr><td>kernel</td><td>string</td><td>否</td><td>内核名，缺省 auto（由系统建议）</td></tr>
-              <tr><td>params</td><td>string</td><td>否</td><td>判读参数，表单里传 JSON 字符串，服务端按对象解析</td></tr>
-            </tbody>
-          </table>
-        </div>
+  <div class="scene" data-scene>
+  <div class="scene__btns" role="radiogroup" aria-label="材料类型">
+  <button type="button" class="scene__btn is-on" role="radio" aria-checked="true" tabindex="0">内容平台 · 截图审核</button>
+  <button type="button" class="scene__btn" role="radio" aria-checked="false" tabindex="-1">二手交易／保险理赔 · 凭证截图</button>
+  <button type="button" class="scene__btn" role="radio" aria-checked="false" tabindex="-1">票据／发票／文档扫描件</button>
+  <button type="button" class="scene__btn" role="radio" aria-checked="false" tabindex="-1">媒体 · 网传截图核查</button>
+  <button type="button" class="scene__btn" role="radio" aria-checked="false" tabindex="-1">企业内部举报 · 材料初筛</button>
+  </div>
 
-        <p class="ep__sub">JSON（分析案例内已存证文件）</p>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:8%"><col style="width:60%"></colgroup>
-            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>case_id</td><td>string</td><td>是</td><td>案例编号</td></tr>
-              <tr><td>filename</td><td>string</td><td>是</td><td>案例内已存证的文件名，只接受裸文件名（不允许路径）</td></tr>
-              <tr><td>kernel</td><td>string</td><td>否</td><td>内核名，缺省 auto</td></tr>
-              <tr><td>params</td><td>object</td><td>否</td><td>判读参数对象</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+  <div class="scene__card" aria-live="polite">
+  <dl class="scene__dl">
+  <div class="scene__row">
+  <dt>走哪个内核</dt>
+  <dd id="sceneKernel">ui_unet（kernel=auto 时由系统推荐，最终由你确认）</dd>
+  </div>
+  <div class="scene__row">
+  <dt>你会拿到</dt>
+  <dd id="sceneGets">0–100 可疑度与风险档（低/轻度/中/高/严重/未知）；可疑区域框、掩膜、热力图；一句话结论与下一步建议</dd>
+  </div>
+  <div class="scene__row">
+  <dt>现在能承诺到</dt>
+  <dd id="scenePromise">训练分布内 94%（历史数据，当前权重下不可复跑）；跨设备 holdout 19%；128 张未篡改手机截图中「中」及以上 12 张</dd>
+  </div>
+  <div class="scene__row">
+  <dt>不该用它的情形</dt>
+  <dd id="sceneAvoid">换设备或重压缩过的图；深色主题、横屏、平板未验证；人脸换脸与整图 AI 生成不在这个内核里</dd>
+  </div>
+  </dl>
+  </div>
+  </div>
+  </section>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">返回字段</h3>
+  <!-- ══════════════ 02 能力与边界 ══════════════ -->
+  <section class="band" id="limits" aria-labelledby="limitsTitle">
+  <div class="band__head">
+  <p class="band__kick">02 / 能力与边界</p>
+  <h2 class="band__title" id="limitsTitle">一次调用拿回四样东西，以及它们的有效期</h2>
+  <p class="band__lead">不是一句「疑似篡改」。四个问题各有一个字段回答，每个字段都能对着原图核对。</p>
+  </div>
 
-        <p class="ep__sub">data</p>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:68%"></colgroup>
-            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>image</td><td>object</td><td>送检文件的存证信息与像素尺寸</td></tr>
-              <tr><td>kernel</td><td>string</td><td>请求时选择的内核</td></tr>
-              <tr><td>kernel_used</td><td>string</td><td>实际执行的内核（与「选择的模式」区分）</td></tr>
-              <tr><td>interpretation</td><td>object</td><td>结果解释状态：domain_match / kernel_maturity / selection_source / status</td></tr>
-              <tr><td>notices</td><td>array</td><td>状态提示，元素含 kind / label / message / level</td></tr>
-              <tr><td>final</td><td>object</td><td>融合结论</td></tr>
-              <tr><td>traditional</td><td>object</td><td>传统通道原始输出</td></tr>
-              <tr><td>deep</td><td>object</td><td>深度通道原始输出</td></tr>
-            </tbody>
-          </table>
-        </div>
+  <div class="facts__grid">
+  <div class="facts__card">
+  <h3 class="facts__k">一 · 改没改</h3>
+  <p class="facts__v">可疑度 0–100 与风险档：低、轻度、中、高、严重，异常时为未知。档位是区间判定，不是概率校准。</p>
+  </div>
+  <div class="facts__card">
+  <h3 class="facts__k">二 · 改在哪</h3>
+  <p class="facts__v">原图区域标注、掩膜、热力图，三者同一坐标系。定位主要来自传统通道——深度内核在截图域响应饱和。</p>
+  </div>
+  <div class="facts__card">
+  <h3 class="facts__k">三 · 怎么改的</h3>
+  <p class="facts__v">手法说明（拼接、局部重绘、文字替换等）与判定依据；深度与传统两条通道的原始分、融合权重都在返回里。</p>
+  </div>
+  <div class="facts__card">
+  <h3 class="facts__k">四 · 能不能用</h3>
+  <p class="facts__v">证据解读：可用、受限、不可用，附解读理由与限制。</p>
+  </div>
+  </div>
 
-        <p class="ep__sub">final 子字段</p>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:68%"></colgroup>
-            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>score</td><td>number</td><td>最终分 0–100，失败时为 null</td></tr>
-              <tr><td>status</td><td>string</td><td>ok / degraded / failed</td></tr>
-              <tr><td>risk_level</td><td>string</td><td>低 / 轻度 / 中 / 高 / 严重 / 未知</td></tr>
-              <tr><td>risk_text</td><td>string</td><td>档位短语</td></tr>
-              <tr><td>conclusion</td><td>string</td><td>可直接展示的一句话结论</td></tr>
-              <tr><td>advice</td><td>string</td><td>档位对应的下一步建议</td></tr>
-              <tr><td>final_channel</td><td>string</td><td>最终分取自哪条通道：deep / fused / traditional</td></tr>
-              <tr><td>mode</td><td>string</td><td>走的判定路径：deep / traditional_fallback / none</td></tr>
-              <tr><td>evidence_conflict</td><td>boolean</td><td>深度与传统结论是否冲突</td></tr>
-              <tr><td>source</td><td>string</td><td>live / cached / fallback</td></tr>
-              <tr><td>type</td><td>object</td><td>图像类型判定：type / confidence / sources</td></tr>
-              <tr><td>localization</td><td>object</td><td>定位产物：source / boxes / boxes_from / mask_path / heatmap_path / overlay_path / basis</td></tr>
-              <tr><td>reading</td><td>object</td><td>证据解读：available / usability / headline / next_step / limits / basis / tech</td></tr>
-              <tr><td>detail</td><td>object</td><td>两路原始输出、权重、域门控与档位口径</td></tr>
-              <tr><td>params_used</td><td>object</td><td>本次生效的判读参数：w_deep / conflict_deep_max / conflict_trad_min / deep_timeout</td></tr>
-              <tr><td>params_nondefault</td><td>boolean</td><td>判读参数是否偏离默认值</td></tr>
-              <tr><td>deep_attempted</td><td>boolean</td><td>是否尝试过深度通道</td></tr>
-              <tr><td>method_note</td><td>string</td><td>方法说明</td></tr>
-            </tbody>
-          </table>
-        </div>
+  <p class="note" style="margin-top:14px">证据解读的取值只有三档：<code>usable</code> 可用（仅供辅助筛查）｜<code>limited</code> 受限（需人工复核）｜<code>unusable</code> 不可用（不能据此判断）。未知取值一律按「受限 · 需人工复核」处理。</p>
+  <p class="note">报告与存证：PDF 报告标注所用内核与本次生效的判读参数（<code>w_deep</code>、<code>conflict_deep_max</code>、<code>conflict_trad_min</code>、<code>deep_timeout</code>），参数为默认值时报告里不单列参数行、只在 <code>params_nondefault</code> 里标记；送检文件落盘并记 SHA-256。</p>
+  <p class="note">SHA-256 只证明从它被计算的那一刻起文件没再变过，不能证明采集之前就是真的。</p>
 
-        <p class="ep__sub">image 子字段</p>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:68%"></colgroup>
-            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>case_id</td><td>string</td><td>所属案例编号</td></tr>
-              <tr><td>filename</td><td>string</td><td>存证文件名</td></tr>
-              <tr><td>original_name</td><td>string</td><td>上传时的原始文件名</td></tr>
-              <tr><td>sha256</td><td>string</td><td>文件 SHA-256</td></tr>
-              <tr><td>size</td><td>number</td><td>文件大小（字节）</td></tr>
-              <tr><td>width</td><td>number</td><td>像素宽</td></tr>
-              <tr><td>height</td><td>number</td><td>像素高</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">三档口径（分层检出率）</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="三档口径表，可左右滚动">
+  <table class="tbl">
+  <caption class="sr-only">分层检出率口径</caption>
+  <thead><tr><th scope="col">口径</th><th scope="col">检出率</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>训练分布内</td><td>94%</td><td>历史数据，当前权重下不可复跑</td></tr>
+  <tr><td>跨设备 holdout</td><td>19%</td><td>换设备或重压缩之后</td></tr>
+  <tr><td>真实手工改图</td><td>11 / 12</td><td>真机改图样本，报告期内（n=12，不外推）</td></tr>
+  </tbody>
+  </table>
+  </div>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">示例</h3>
-        <div class="code-block">
-          <div class="code__bar">
-            <span class="code__env">线上</span>
-            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
-          </div>
-          <pre class="code__pre"><code>curl -X POST "__BASE__/api/analyze" \
+  <p class="band__lead" style="margin-top:14px">128 张未篡改的手机截图里，被判到「中」及以上的有 12 张（9.4%）；干净图的传统通道最高分 44.0，真实改图的传统通道最低分 45.6，中间只隔 1.6 分。这条余量很薄，是我们不承诺单一检出率的原因。</p>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">内核状态（<code>GET /api/kernels</code> 的真实字段）</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="内核状态表，可左右滚动">
+  <table class="tbl">
+  <caption class="sr-only">内核状态与适用域</caption>
+  <thead><tr><th scope="col">provider</th><th scope="col">适用／不适用</th><th scope="col">状态</th></tr></thead>
+  <tbody>
+  <tr><td>ui_unet</td><td>手机截图。适用：转账 / 订单 / 账单 / 聊天记录类手机截图；不适用：拍摄件、扫描件、自然照片</td><td>主力内核，三档口径见上</td></tr>
+  <tr><td>traditional</td><td>拼接与合成。适用：拼接类篡改（不同来源图块压缩历史不一致）；不适用：UI 截图、同图复制（copy-move）</td><td>可用；截图域承担主要判别</td></tr>
+  <tr><td>doc_unet</td><td>文档与票据。适用：手机拍摄的文档 / 收据；不适用：UI 截图</td><td>实验性，不对外售卖</td></tr>
+  <tr><td>daily_image</td><td>自然照片。适用：自然拍摄照片的局部篡改；不适用：UI 截图、手机拍摄的文档 / 票据、同图复制</td><td>能力包；实测波动，需专项评估</td></tr>
+  </tbody>
+  </table>
+  </div>
+  <p class="note">接口返回 7 条，此处只列其中可选（<code>selectable</code>）的 4 条；其余 3 条为内部通道，不对外选用。判读参数只对部分内核生效，以 <code>accepts_params</code> 为准（自然照片内核不吃判读参数）。</p>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">限制</h3>
+  <ul class="list">
+  <li>只支持单张图片：无批量、无异步回调、无视频与音频，PDF 不能直接送检。</li>
+  <li>Windows 本地运行为主，未提供容器镜像。</li>
+  <li>推理耗时：冷启动 20–25 秒（首次加载权重），之后单张 3–4 秒。不承诺可用性、并发与响应时间。</li>
+  <li>没有多租户密钥体系、没有控制台、没有配额与限流中间件。</li>
+  </ul>
+  </section>
+
+  <!-- ══════════════ 03 接入方式 ══════════════ -->
+  <section class="band" id="access" aria-labelledby="accessTitle">
+  <div class="band__head">
+  <p class="band__kick">03 / 接入</p>
+  <h2 class="band__title" id="accessTitle">接入方式</h2>
+  <p class="band__lead">一条 HTTP Basic 口令、三个通用约定、一份「当前版本未提供」的清单。</p>
+  </div>
+
+  <div class="facts__grid">
+  <div class="facts__card">
+  <h3 class="facts__k">认证</h3>
+  <p class="facts__v">内测阶段是 HTTP Basic 口令，由维护者发放（服务端 <code>VERILENS_AUTH=用户名:口令</code>）；未配置口令的环境即完全开放，仅限本机或内网。</p>
+  <p class="facts__v">401 会带 <code>WWW-Authenticate: Basic realm="VeriLens"</code>，正文一句话「需要口令才能访问。」</p>
+  </div>
+  <div class="facts__card">
+  <h3 class="facts__k">限额</h3>
+  <p class="facts__v">单图 20MB、整请求 24MB（超出返回 413 + 中文 JSON）、像素上限 4000×4000、格式 <code>.png</code> <code>.jpg</code> <code>.jpeg</code> <code>.bmp</code> <code>.webp</code>。</p>
+  <p class="facts__v"><code>case_id</code> 只留字母数字 <code>_</code> <code>-</code> 且 ≤64 字符、<code>filename</code> 只接受裸名、<code>audit?limit=</code> 取 1..200。</p>
+  </div>
+  <div class="facts__card">
+  <h3 class="facts__k">返回约定</h3>
+  <p class="facts__v">成功 <code>{"success": true, "data": {...}}</code>；失败 <code>{"success": false, "message": "中文原因"}</code>。</p>
+  <p class="facts__v">没有 <code>code</code> 字段，没有版本前缀，时间字符串不带时区（形如 <code>2026-12-08 19:46:42</code>）。</p>
+  </div>
+  <div class="facts__card facts--gap">
+  <h3 class="facts__k">当前版本未提供</h3>
+  <ul class="list">
+  <li>多租户密钥与配额</li>
+  <li>限流与并发承诺</li>
+  <li>跨域响应头（浏览器端请同源或改用服务端调用）</li>
+  <li>版本前缀与 SDK／回调</li>
+  </ul>
+  <p class="facts__sub">列在这里是为了让集成前就能确认，不是「即将支持」。</p>
+  </div>
+  </div>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">状态码</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="状态码表，可左右滚动">
+  <table class="tbl">
+  <caption class="sr-only">状态码与返回形态</caption>
+  <thead><tr><th scope="col">状态码</th><th scope="col">含义</th><th scope="col">正文</th></tr></thead>
+  <tbody>
+  <tr><td>200</td><td>成功</td><td><code>{"success": true, "data": …}</code></td></tr>
+  <tr><td>201</td><td>已创建（案例、报告）</td><td><code>{"success": true, "data": …}</code></td></tr>
+  <tr><td>400</td><td>参数不合法（缺文件、类型或大小不合、<code>case_id</code> 非法、<code>params</code> 非对象）</td><td>中文 <code>message</code></td></tr>
+  <tr><td>401</td><td>未带口令或口令不符</td><td>一句话中文，另带 <code>WWW-Authenticate</code></td></tr>
+  <tr><td>404</td><td>路径不存在，或案例／文件／报告不存在</td><td><code>{"success": false, "message": "接口不存在：/api/xxx"}</code></td></tr>
+  <tr><td>413</td><td>单次请求体超过 24MB</td><td>中文 <code>message</code></td></tr>
+  <tr><td>500</td><td>服务内部异常</td><td>中文 <code>message</code></td></tr>
+  <tr><td>503</td><td>深度与传统两路都没出结果，仍带 <code>data</code></td><td><code>{"success": false, "message": …, "data": …}</code></td></tr>
+  </tbody>
+  </table>
+  </div>
+
+  <details class="fold" style="margin-top:14px">
+  <summary>怎么拿到口令</summary>
+  <p class="calc__assume">口令由维护者设置 <code>VERILENS_AUTH=用户名:口令</code> 后单独告知，渠道和发送你的演示口令是同一个。本页本身也在口令后面，当前不支持自助注册、没有申请表单——需要的话用下一节的接入申请模板。</p>
+  </details>
+
+  <p class="disclaim">当前版本是内测版：单一部署、单一口令、无配额与计费。接口路径与返回字段是真实的、可直接调通；本页的价格、套餐与同行对照为示意，最终以商务报价与合同为准。</p>
+  </section>
+
+  <!-- ══════════════ 04 快速开始 ══════════════ -->
+  <section class="band" id="quickstart" aria-labelledby="quickstartTitle">
+  <div class="band__head">
+  <p class="band__kick">04 / 快速开始</p>
+  <h2 class="band__title" id="quickstartTitle">快速开始</h2>
+  <p class="band__lead">先用 <code>GET /api/health</code> 确认服务在线，再送一张你自己的图——不要用我们的样例图，用你每天真正会收到的那种。</p>
+  </div>
+
+  <div class="qs" data-tabs>
+  <div class="qs__tabs" role="tablist" aria-label="示例语言">
+  <button type="button" class="qs__tab" role="tab" id="qsTabCurl" aria-controls="qsPanelCurl" aria-selected="true" tabindex="0" data-lang="curl">curl</button>
+  <button type="button" class="qs__tab" role="tab" id="qsTabPy" aria-controls="qsPanelPy" aria-selected="false" tabindex="-1" data-lang="python">Python</button>
+  <button type="button" class="qs__tab" role="tab" id="qsTabNode" aria-controls="qsPanelNode" aria-selected="false" tabindex="-1" data-lang="node">Node</button>
+  </div>
+
+  <div class="qs__panels">
+  <div class="qs__panel code-block" role="tabpanel" id="qsPanelCurl" aria-labelledby="qsTabCurl" data-lang="curl">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 curl 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code># 1) 健康检查：确认服务在线并拿到接口清单
+curl "__BASE__/api/health" -u 用户名:口令
+
+# 2) 送检一张图（multipart，字段名必须是 file）
+curl -X POST "__BASE__/api/analyze" -u 用户名:口令 \
+  -F "file=@./截图.png" -F "case_id=demo" -F "kernel=auto"</code></pre>
+  </div>
+
+  <div class="qs__panel code-block" role="tabpanel" id="qsPanelPy" aria-labelledby="qsTabPy" data-lang="python">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 Python 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>import requests  # 仅依赖 requests
+
+BASE = "__BASE__"
+AUTH = ("用户名", "口令")          # HTTP Basic，口令由维护者发放
+
+with open("截图.png", "rb") as fp:
+    r = requests.post(
+        BASE + "/api/analyze",
+        auth=AUTH,
+        files={"file": ("截图.png", fp, "image/png")},
+        data={"case_id": "demo", "kernel": "auto"},
+        timeout=120,               # 单图同步分析；深度通道可能较慢
+    )
+
+body = r.json()                    # 4xx 时同样返回 JSON，看 body["message"]
+if not body["success"]:
+    raise SystemExit(body["message"])
+final = body["data"]["final"]
+print(final["score"], final["risk_level"], final["conclusion"])</code></pre>
+  </div>
+
+  <div class="qs__panel code-block" role="tabpanel" id="qsPanelNode" aria-labelledby="qsTabNode" data-lang="node">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 Node 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>// 浏览器端直连需要 CORS —— 当前版本未下发跨域头，请用 Node / 服务端调用
+import { readFile } from "node:fs/promises";
+
+const BASE = "__BASE__";
+const auth = "Basic " + Buffer.from("用户名:口令").toString("base64");
+
+const form = new FormData();
+form.append("file", new Blob([await readFile("截图.png")], { type: "image/png" }), "截图.png");
+form.append("case_id", "demo");
+
+const res = await fetch(BASE + "/api/analyze", { method: "POST", headers: { Authorization: auth }, body: form });
+const body = await res.json();
+if (!body.success) throw new Error(body.message);   // 中文原因
+console.log(body.data.final.score, body.data.final.risk_level, body.data.final.conclusion);</code></pre>
+  </div>
+  </div>
+  </div>
+
+  <ol class="list list--num" style="margin-top:16px">
+  <li>复制 curl，先跑一次 <code>GET /api/health</code>：确认在线，同时拿到当前的路由清单。</li>
+  <li>送一张你自己的图，记下返回里的 <code>final.conclusion</code> 与 <code>final.localization</code>。</li>
+  <li>要留档时，把同一份 <code>data</code> 交给 <code>POST /api/report/generate</code> 生成 PDF。</li>
+  </ol>
+  </section>
+
+  <!-- ══════════════ 05 接口参考 ══════════════ -->
+  <section class="api" id="api" aria-labelledby="apiTitle">
+  <div class="api__head">
+  <p class="band__kick">05 / 接口</p>
+  <h2 class="api__title" id="apiTitle">接口参考</h2>
+  </div>
+  <p class="api__lead">22 条，你大概只会用到 5 个。先看 <code>POST /api/analyze</code> 的返回，再决定要不要往下读。</p>
+  <ul class="chips">
+  <li>HTTP Basic 口令</li>
+  <li>单图 ≤ 20MB / 请求 ≤ 24MB</li>
+  <li>冷启动 20–25s，之后 3–4s</li>
+  <li>返回 {success, data|message}</li>
+  </ul>
+  <p class="api__note">先看五个字段：<code>final.score</code> · <code>final.risk_level</code> · <code>final.conclusion</code> · <code>final.reading</code> · <code>final.localization</code>。其余 17 条只列摘要，完整字段见 <code>docs/API接入指南.md</code>。</p>
+
+  <!-- ── 分析与识别 ── -->
+  <details class="grp" id="grp-analyze" open>
+  <summary class="grp__summary"><span class="grp__title">分析与识别</span><span class="grp__count">3 条 · 1 详 2 简</span></summary>
+  <div class="grp__body">
+
+  <article class="ep" id="ep-analyze" data-method="POST" data-path="/api/analyze">
+  <div class="ep__head">
+  <span class="badge badge--post">POST</span>
+  <code class="ep__path">/api/analyze</code>
+  <button type="button" class="btn-ghost ep__copy" data-copy="POST /api/analyze" aria-label="复制 POST /api/analyze">复制</button>
+  </div>
+  <p class="ep__desc">送检一张图，返回可疑度、可疑区域与证据解读</p>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">请求参数</h3>
+  <p class="ep__sub">multipart（上传文件）</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="multipart 请求参数，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/analyze 的 multipart 请求参数</caption>
+  <thead><tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">必填</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>file</td><td>file</td><td>是</td><td>待检图像文件，随请求体上传</td></tr>
+  <tr><td>case_id</td><td>string</td><td>否</td><td>案例编号，缺省归入 default</td></tr>
+  <tr><td>kernel</td><td>string</td><td>否</td><td>内核名，缺省 auto（由系统建议）</td></tr>
+  <tr><td>params</td><td>string</td><td>否</td><td>判读参数，表单里传 JSON 字符串，服务端按对象解析</td></tr>
+  </tbody>
+  </table>
+  </div>
+
+  <p class="ep__sub">JSON（分析案例内已存证文件）</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="JSON 请求参数，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/analyze 的 JSON 请求参数</caption>
+  <thead><tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">必填</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>case_id</td><td>string</td><td>是</td><td>案例编号</td></tr>
+  <tr><td>filename</td><td>string</td><td>是</td><td>案例内已存证的文件名，只接受裸文件名（不允许路径）</td></tr>
+  <tr><td>kernel</td><td>string</td><td>否</td><td>内核名，缺省 auto</td></tr>
+  <tr><td>params</td><td>object</td><td>否</td><td>判读参数对象（<code>w_deep</code> / <code>conflict_deep_max</code> / <code>conflict_trad_min</code> / <code>deep_timeout</code>，越界取边界、非数字回落默认）</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">返回字段</h3>
+  <p class="ep__sub">data</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="data 返回字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/analyze 的 data 字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>image</td><td>object</td><td>送检文件的存证信息与像素尺寸</td></tr>
+  <tr><td>kernel</td><td>string</td><td>请求时选择的内核</td></tr>
+  <tr><td>kernel_used</td><td>string</td><td>实际执行的内核（与「选择的模式」区分）</td></tr>
+  <tr><td>interpretation</td><td>object</td><td>结果解释状态：domain_match / kernel_maturity / selection_source / status</td></tr>
+  <tr><td>notices</td><td>array</td><td>状态提示，元素含 kind / label / message / level</td></tr>
+  <tr><td>final</td><td>object</td><td>融合结论</td></tr>
+  <tr><td>traditional</td><td>object</td><td>传统通道原始输出</td></tr>
+  <tr><td>deep</td><td>object</td><td>深度通道原始输出</td></tr>
+  </tbody>
+  </table>
+  </div>
+
+  <details class="fold" open>
+  <summary>final · 结论与档位（6 个）</summary>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="final 结论字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">final 的结论与档位字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>score</td><td>number</td><td>最终分 0–100，失败时为 null</td></tr>
+  <tr><td>status</td><td>string</td><td>ok / degraded / failed</td></tr>
+  <tr><td>risk_level</td><td>string</td><td>低 / 轻度 / 中 / 高 / 严重 / 未知</td></tr>
+  <tr><td>risk_text</td><td>string</td><td>档位短语</td></tr>
+  <tr><td>conclusion</td><td>string</td><td>可直接展示的一句话结论</td></tr>
+  <tr><td>advice</td><td>string</td><td>档位对应的下一步建议</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </details>
+
+  <details class="fold">
+  <summary>final · 定位与解读（7 个）</summary>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="final 定位与解读字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">final 的定位与解读字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>final_channel</td><td>string</td><td>最终分取自哪条通道：deep / fused / traditional</td></tr>
+  <tr><td>mode</td><td>string</td><td>走的判定路径：deep / traditional_fallback / none</td></tr>
+  <tr><td>evidence_conflict</td><td>boolean</td><td>深度与传统结论是否冲突</td></tr>
+  <tr><td>source</td><td>string</td><td>live / cached / fallback</td></tr>
+  <tr><td>type</td><td>object</td><td>图像类型判定：type / confidence / sources</td></tr>
+  <tr><td>localization</td><td>object</td><td>定位产物：source / boxes / boxes_from / mask_path / heatmap_path / overlay_path / basis</td></tr>
+  <tr><td>reading</td><td>object</td><td>证据解读：available / usability / headline / next_step / limits / basis / tech。usability 取 usable（可用 · 仅供辅助筛查）/ limited（受限 · 需人工复核）/ unusable（不可用）</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </details>
+
+  <details class="fold">
+  <summary>final · 过程与留痕（5 个）</summary>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="final 过程与留痕字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">final 的过程与留痕字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>detail</td><td>object</td><td>两路原始输出、权重、域门控与档位口径</td></tr>
+  <tr><td>params_used</td><td>object</td><td>本次生效的判读参数：w_deep / conflict_deep_max / conflict_trad_min / deep_timeout</td></tr>
+  <tr><td>params_nondefault</td><td>boolean</td><td>判读参数是否偏离默认值</td></tr>
+  <tr><td>deep_attempted</td><td>boolean</td><td>是否尝试过深度通道</td></tr>
+  <tr><td>method_note</td><td>string</td><td>方法说明</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </details>
+
+  <details class="fold">
+  <summary>image · 存证元数据（7 个）</summary>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="image 存证字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">image 的存证元数据字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>case_id</td><td>string</td><td>所属案例编号</td></tr>
+  <tr><td>filename</td><td>string</td><td>存证文件名</td></tr>
+  <tr><td>original_name</td><td>string</td><td>上传时的原始文件名</td></tr>
+  <tr><td>sha256</td><td>string</td><td>文件 SHA-256</td></tr>
+  <tr><td>size</td><td>number</td><td>文件大小（字节）</td></tr>
+  <tr><td>width</td><td>number</td><td>像素宽</td></tr>
+  <tr><td>height</td><td>number</td><td>像素高</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </details>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">最小返回</h3>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="ep__sub">结构骨架 · 数值为占位</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制最小返回结构">复制</button>
+  </div>
+  <pre class="code__pre"><code>{ "success": true,
+  "data": {
+    "image": { "case_id": "…", "filename": "…", "sha256": "…", "size": 0, "width": 0, "height": 0 },
+    "kernel": "…", "kernel_used": "…",
+    "interpretation": { "domain_match": "…", "kernel_maturity": "…", "selection_source": "…", "status": "…" },
+    "notices": [ { "kind": "…", "label": "…", "message": "…", "level": "…" } ],
+    "final": { "score": 0, "status": "ok", "risk_level": "…", "conclusion": "…",
+               "reading": { "usability": "…", "headline": "…", "limits": "…" },
+               "localization": { "source": "…", "boxes": [] } },
+    "traditional": { "…": "…" }, "deep": { "…": "…" } } }</code></pre>
+  </div>
+  <p class="note">字段名与结构是真实的；数值为占位，完整字段见 <code>docs/API接入指南.md</code>。</p>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">示例与常见错误</h3>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 analyze 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>curl -X POST "__BASE__/api/analyze" \
   -u 用户名:口令 \
   -F "file=@./截图.png" \
   -F "case_id=demo" \
   -F "kernel=auto"</code></pre>
-        </div>
-      </section>
-    </article>
+  </div>
+  <p class="note"><code>400</code> 缺 file、<code>kernel</code> 不认识或 <code>params</code> 非对象；<code>404</code> 案例或文件不存在；<code>413</code> 请求体超过 24MB；<code>503</code> 两路都没出结果（仍带 <code>data</code>）。</p>
+  </section>
+  </article>
 
-    <!-- ── POST /api/report/generate ───────────────────────── -->
-    <article class="ep">
-      <div class="ep__head">
-        <span class="badge badge--post">POST</span>
-        <code class="ep__path">/api/report/generate</code>
-        <button type="button" class="demo__btn ep__copy" data-copy="POST /api/report/generate">复制</button>
-      </div>
-      <p class="ep__desc">由分析结果生成 PDF 报告</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="分析与识别简表，可左右滚动">
+  <table class="tbl apirows">
+  <caption class="sr-only">分析与识别：另两条接口摘要</caption>
+  <thead><tr><th scope="col">方法</th><th scope="col">路径</th><th scope="col">入参摘要</th><th scope="col">返回摘要</th><th scope="col">常见错误</th></tr></thead>
+  <tbody>
+  <tr class="apirow" data-method="POST" data-path="/api/guess_domain">
+  <td><span class="badge badge--post">POST</span></td>
+  <td><code class="apirow__path">/api/guess_domain</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="POST /api/guess_domain" aria-label="复制 POST /api/guess_domain">复制</button></td>
+  <td>只猜图像域，判断不落盘、不分析；multipart <code>file</code></td>
+  <td><code>available</code> / <code>domain</code> / <code>kernel</code> / <code>name</code> / <code>confidence</code> / <code>confidence_text</code> / <code>probs</code> / <code>note</code>；分类器未就绪也 200</td>
+  <td class="apirow__err">400</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/api/kernels">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/kernels</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/kernels" aria-label="复制 GET /api/kernels">复制</button></td>
+  <td>当前内核清单与各自的适用域声明；无</td>
+  <td><code>kernels[]</code>：<code>provider</code> / <code>label</code> / <code>available</code> / <code>scope_note</code> / <code>note</code> / <code>selectable</code> / <code>accepts_params</code></td>
+  <td class="apirow__err">—</td>
+  </tr>
+  </tbody>
+  </table>
+  </div>
+  </div>
+  </details>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">请求参数</h3>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:8%"><col style="width:60%"></colgroup>
-            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>（请求体）</td><td>object</td><td>是</td><td>直接提交 /api/analyze 返回的 data</td></tr>
-              <tr><td>final</td><td>object</td><td>是</td><td>至少需含 final；也可只提交 final 结论体</td></tr>
-              <tr><td>image</td><td>object</td><td>否</td><td>有则报告内附送检原图，缺省按无图标记并在报告内标注降级</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+  <!-- ── 存证与案例 ── -->
+  <details class="grp" id="grp-case" open>
+  <summary class="grp__summary"><span class="grp__title">存证与案例</span><span class="grp__count">5 条 · 1 详 4 简</span></summary>
+  <div class="grp__body">
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">返回字段</h3>
-        <p class="ep__sub">201 Created · data</p>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:68%"></colgroup>
-            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>report_id</td><td>string</td><td>报告编号</td></tr>
-              <tr><td>download_url</td><td>string</td><td>下载地址，形如 /api/report/download/&lt;report_id&gt;</td></tr>
-              <tr><td>filename</td><td>string</td><td>报告文件名</td></tr>
-              <tr><td>generated_at</td><td>string</td><td>生成时间</td></tr>
-              <tr><td>sha256</td><td>string</td><td>报告文件 SHA-256</td></tr>
-              <tr><td>size</td><td>number</td><td>报告大小（字节）</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+  <article class="ep" id="ep-upload" data-method="POST" data-path="/api/upload">
+  <div class="ep__head">
+  <span class="badge badge--post">POST</span>
+  <code class="ep__path">/api/upload</code>
+  <button type="button" class="btn-ghost ep__copy" data-copy="POST /api/upload" aria-label="复制 POST /api/upload">复制</button>
+  </div>
+  <p class="ep__desc">只做存证，不分析；适合先归档后批量送检</p>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">示例</h3>
-        <div class="code-block">
-          <div class="code__bar">
-            <span class="code__env">线上</span>
-            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
-          </div>
-          <pre class="code__pre"><code>curl -X POST "__BASE__/api/report/generate" \
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">请求参数</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="upload 请求参数，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/upload 的请求参数</caption>
+  <thead><tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">必填</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>file</td><td>file</td><td>是</td><td>待存证图像，随请求体上传（单张 ≤ 20MB）</td></tr>
+  <tr><td>case_id</td><td>string</td><td>否</td><td>案例编号，缺省 <code>default</code>；只留字母数字 <code>_</code> <code>-</code> 且 ≤64 字符</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">返回字段</h3>
+  <p class="ep__sub">200 · data</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="upload 返回字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/upload 的 data 字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>case_id</td><td>string</td><td>归入的案例编号（清洗后的值）</td></tr>
+  <tr><td>filename</td><td>string</td><td>存证文件名</td></tr>
+  <tr><td>sha256</td><td>string</td><td>文件 SHA-256，落盘存证</td></tr>
+  <tr><td>size</td><td>number</td><td>文件大小（字节）</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">示例与常见错误</h3>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 upload 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>curl -X POST "__BASE__/api/upload" \
+  -u 用户名:口令 \
+  -F "file=@./截图.png" \
+  -F "case_id=c-2026-12"</code></pre>
+  </div>
+  <p class="note"><code>400</code> 缺文件／类型不在白名单／超过 20MB；<code>413</code> 请求体超过 24MB；<code>500</code> 落盘异常。</p>
+  </section>
+  </article>
+
+  <div class="tableWrap" tabindex="0" role="group" aria-label="存证与案例简表，可左右滚动">
+  <table class="tbl apirows">
+  <caption class="sr-only">存证与案例：另四条接口摘要</caption>
+  <thead><tr><th scope="col">方法</th><th scope="col">路径</th><th scope="col">入参摘要</th><th scope="col">返回摘要</th><th scope="col">常见错误</th></tr></thead>
+  <tbody>
+  <tr class="apirow" data-method="POST" data-path="/api/cases">
+  <td><span class="badge badge--post">POST</span></td>
+  <td><code class="apirow__path">/api/cases</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="POST /api/cases" aria-label="复制 POST /api/cases">复制</button></td>
+  <td>建一个案例（一个案件／一批材料一个编号）：JSON 或表单 <code>case_id</code>（必填）+ <code>label?</code></td>
+  <td>201 + 案例信息</td>
+  <td class="apirow__err">400</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/api/cases">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/cases</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/cases" aria-label="复制 GET /api/cases">复制</button></td>
+  <td>列全部案例（含文件数）；无</td>
+  <td><code>cases[]</code></td>
+  <td class="apirow__err">—</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/api/cases/&lt;case_id&gt;">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/cases/&lt;case_id&gt;</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/cases/&lt;case_id&gt;" aria-label="复制 GET /api/cases/&lt;case_id&gt;">复制</button></td>
+  <td>案例详情：存证文件列表 + 每个文件最近一次结论摘要；路径参数</td>
+  <td><code>files[]</code>（含 <code>analysis</code> 摘要：<code>score</code> / <code>risk_level</code> / <code>kernel_used</code> / <code>status</code> 等）</td>
+  <td class="apirow__err">404</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/api/cases/&lt;case_id&gt;/same-source">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/cases/&lt;case_id&gt;/same-source</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/cases/&lt;case_id&gt;/same-source" aria-label="复制 GET /api/cases/&lt;case_id&gt;/same-source">复制</button></td>
+  <td>同源版本归组：同一张原图的多个改版各归一组，附各自结论；路径参数</td>
+  <td>分组结果；三个条件（尺寸 + pHash + 像素差异率）同时满足才归组</td>
+  <td class="apirow__err">404</td>
+  </tr>
+  </tbody>
+  </table>
+  </div>
+  </div>
+  </details>
+
+  <!-- ── 鉴定报告 ── -->
+  <details class="grp" id="grp-report" open>
+  <summary class="grp__summary"><span class="grp__title">鉴定报告</span><span class="grp__count">2 条 · 2 详</span></summary>
+  <div class="grp__body">
+
+  <article class="ep" id="ep-report-generate" data-method="POST" data-path="/api/report/generate">
+  <div class="ep__head">
+  <span class="badge badge--post">POST</span>
+  <code class="ep__path">/api/report/generate</code>
+  <button type="button" class="btn-ghost ep__copy" data-copy="POST /api/report/generate" aria-label="复制 POST /api/report/generate">复制</button>
+  </div>
+  <p class="ep__desc">由分析结果生成 PDF 报告</p>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">请求参数</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="report generate 请求参数，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/report/generate 的请求参数</caption>
+  <thead><tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">必填</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>（请求体）</td><td>object</td><td>是</td><td>直接提交 /api/analyze 返回的 data</td></tr>
+  <tr><td>final</td><td>object</td><td>是</td><td>至少需含 final；也可只提交 final 结论体</td></tr>
+  <tr><td>image</td><td>object</td><td>否</td><td>有则报告内附送检原图；缺省时编号带 <code>noimg</code> 并在报告内标注降级</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">返回字段</h3>
+  <p class="ep__sub">201 Created · data</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="report generate 返回字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">POST /api/report/generate 的 data 字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>report_id</td><td>string</td><td>报告编号</td></tr>
+  <tr><td>download_url</td><td>string</td><td>下载地址，形如 /api/report/download/&lt;report_id&gt;</td></tr>
+  <tr><td>filename</td><td>string</td><td>报告文件名</td></tr>
+  <tr><td>generated_at</td><td>string</td><td>生成时间（服务器本地时间字符串，无时区）</td></tr>
+  <tr><td>sha256</td><td>string</td><td>报告文件 SHA-256</td></tr>
+  <tr><td>size</td><td>number</td><td>报告大小（字节）</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">示例</h3>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 report generate 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>curl -X POST "__BASE__/api/report/generate" \
   -u 用户名:口令 \
   -H "Content-Type: application/json" \
   --data-binary @analysis.json</code></pre>
-        </div>
-        <div class="code-block">
-          <div class="code__bar">
-            <span class="ep__sub">返回 201</span>
-            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
-          </div>
-          <pre class="code__pre"><code>{
+  </div>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="ep__sub">返回 201</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 report generate 返回示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>{
   "success": true,
   "data": {
     "report_id": "VL-20261208-194642-217ecf61",
@@ -525,614 +756,841 @@ body.is-locked{overflow:hidden}
     "size": 738715
   }
 }</code></pre>
-        </div>
-        <p class="api__note">analysis.json 即上一接口返回的 data 整体。</p>
-      </section>
-    </article>
+  </div>
+  <p class="note">analysis.json 即上一接口返回的 data 整体。<code>400</code> 空请求体；<code>500</code> 生成失败。</p>
+  </section>
+  </article>
 
-    <!-- ── GET /api/report/download ────────────────────────── -->
-    <article class="ep">
-      <div class="ep__head">
-        <span class="badge badge--get">GET</span>
-        <code class="ep__path">/api/report/download</code>
-        <button type="button" class="demo__btn ep__copy" data-copy="GET /api/report/download">复制</button>
-      </div>
-      <p class="ep__desc">取走已生成的报告</p>
+  <article class="ep" id="ep-report-download" data-method="GET" data-path="/api/report/download/&lt;report_id&gt;">
+  <div class="ep__head">
+  <span class="badge badge--get">GET</span>
+  <code class="ep__path">/api/report/download/&lt;report_id&gt;</code>
+  <button type="button" class="btn-ghost ep__copy" data-copy="GET /api/report/download/&lt;report_id&gt;" aria-label="复制 GET /api/report/download/&lt;report_id&gt;">复制</button>
+  </div>
+  <p class="ep__desc">取走报告（<code>?inline=1</code> 改为浏览器内联预览）</p>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">请求参数</h3>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:8%"><col style="width:60%"></colgroup>
-            <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>report_id</td><td>string</td><td>是</td><td>报告编号，作为查询参数传入</td></tr>
-              <tr><td>inline</td><td>string</td><td>否</td><td>传 1 则在浏览器内联预览，不触发下载</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="api__note">也可用路径写法：GET /api/report/download/&lt;report_id&gt;</p>
-      </section>
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">请求参数</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="report download 请求参数，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">GET /api/report/download/&lt;report_id&gt; 的请求参数</caption>
+  <thead><tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">必填</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>report_id</td><td>string</td><td>是</td><td>报告编号，走路径参数</td></tr>
+  <tr><td>inline</td><td>string</td><td>否</td><td>传 1 则在浏览器内联预览，不触发下载</td></tr>
+  </tbody>
+  </table>
+  </div>
+  <p class="note">同一实现也接受查询串写法：<code>GET /api/report/download?report_id=&lt;report_id&gt;</code>（不单列一条）。</p>
+  </section>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">返回字段</h3>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:68%"></colgroup>
-            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>Content-Type</td><td>string</td><td>application/pdf</td></tr>
-              <tr><td>（响应体）</td><td>binary</td><td>PDF 文件流，按附件下载；编号缺失或不存在时返回 JSON 错误</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">返回字段</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="report download 返回，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">GET /api/report/download/&lt;report_id&gt; 的返回</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>Content-Type</td><td>string</td><td><code>application/pdf</code></td></tr>
+  <tr><td>（响应体）</td><td>binary</td><td>PDF 文件流，按附件下载；缺编号 400、不存在 404 时改为返回 JSON</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">示例</h3>
-        <div class="code-block">
-          <div class="code__bar">
-            <span class="code__env">线上</span>
-            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
-          </div>
-          <pre class="code__pre"><code>curl -L "__BASE__/api/report/download?report_id=VL-20261208-194642-217ecf61" \
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">示例</h3>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 report download 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>curl -L "__BASE__/api/report/download/VL-20261208-194642-217ecf61" \
   -u 用户名:口令 \
   -o 鉴定报告.pdf</code></pre>
-        </div>
-      </section>
-    </article>
+  </div>
+  <p class="note"><code>400</code> 缺报告编号；<code>404</code> 报告不存在。</p>
+  </section>
+  </article>
+  </div>
+  </details>
 
-    <!-- ── GET /api/health ─────────────────────────────────── -->
-    <article class="ep">
-      <div class="ep__head">
-        <span class="badge badge--get">GET</span>
-        <code class="ep__path">/api/health</code>
-        <button type="button" class="demo__btn ep__copy" data-copy="GET /api/health">复制</button>
-      </div>
-      <p class="ep__desc">服务状态与接口清单</p>
+  <!-- ── 待复核队列 ── -->
+  <details class="grp" id="grp-review" open>
+  <summary class="grp__summary"><span class="grp__title">待复核队列</span><span class="grp__count">5 条 · 5 简</span></summary>
+  <div class="grp__body">
+  <div class="tableWrap" tabindex="0" role="group" aria-label="待复核队列简表，可左右滚动">
+  <table class="tbl apirows">
+  <caption class="sr-only">待复核队列：五条接口摘要</caption>
+  <thead><tr><th scope="col">方法</th><th scope="col">路径</th><th scope="col">入参摘要</th><th scope="col">返回摘要</th><th scope="col">常见错误</th></tr></thead>
+  <tbody>
+  <tr class="apirow" data-method="GET" data-path="/api/review/queue">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/review/queue</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/review/queue" aria-label="复制 GET /api/review/queue">复制</button></td>
+  <td>列出待复核条目（按更新时间倒序）；无</td>
+  <td><code>items[]</code></td>
+  <td class="apirow__err">—</td>
+  </tr>
+  <tr class="apirow" data-method="POST" data-path="/api/review/queue">
+  <td><span class="badge badge--post">POST</span></td>
+  <td><code class="apirow__path">/api/review/queue</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="POST /api/review/queue" aria-label="复制 POST /api/review/queue">复制</button></td>
+  <td>加一条待复核；仅风险档 中/高/严重 收录，按 <code>case_id</code> + <code>sha256</code> 去重。JSON <code>case_id</code> <code>filename</code> <code>risk_level</code>（必填）+ <code>score?</code> <code>conclusion?</code> <code>sha256?</code> <code>original_name?</code></td>
+  <td>新增 201 / 已存在更新 200</td>
+  <td class="apirow__err">400</td>
+  </tr>
+  <tr class="apirow" data-method="POST" data-path="/api/review/queue/sync">
+  <td><span class="badge badge--post">POST</span></td>
+  <td><code class="apirow__path">/api/review/queue/sync</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="POST /api/review/queue/sync" aria-label="复制 POST /api/review/queue/sync">复制</button></td>
+  <td>按最新一次结论同步队列：降档自动移除或标失效。JSON 同上</td>
+  <td><code>action</code>：<code>added</code> / <code>updated</code> / <code>retired</code> / <code>stale</code> / <code>noop</code></td>
+  <td class="apirow__err">400</td>
+  </tr>
+  <tr class="apirow" data-method="POST" data-path="/api/review/queue/&lt;item_id&gt;/review">
+  <td><span class="badge badge--post">POST</span></td>
+  <td><code class="apirow__path">/api/review/queue/&lt;item_id&gt;/review</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="POST /api/review/queue/&lt;item_id&gt;/review" aria-label="复制 POST /api/review/queue/&lt;item_id&gt;/review">复制</button></td>
+  <td>写入人工复核结论（维持／推翻／无法判断 + 理由 + 复核人）：JSON <code>decision</code> <code>note?</code> <code>reviewer?</code></td>
+  <td>更新后的条目</td>
+  <td class="apirow__err">400 404</td>
+  </tr>
+  <tr class="apirow" data-method="DELETE" data-path="/api/review/queue/&lt;item_id&gt;">
+  <td><span class="badge badge--del">DELETE</span></td>
+  <td><code class="apirow__path">/api/review/queue/&lt;item_id&gt;</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="DELETE /api/review/queue/&lt;item_id&gt;" aria-label="复制 DELETE /api/review/queue/&lt;item_id&gt;">复制</button></td>
+  <td>从队列移除一条（真删，不是归档）；路径参数</td>
+  <td>200 / 404</td>
+  <td class="apirow__err">404</td>
+  </tr>
+  </tbody>
+  </table>
+  </div>
+  </div>
+  </details>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">请求参数</h3>
-        <p class="api__note">无</p>
-      </section>
+  <!-- ── 运维与自检 ── -->
+  <details class="grp" id="grp-ops" open>
+  <summary class="grp__summary"><span class="grp__title">运维与自检</span><span class="grp__count">5 条 · 1 详 4 简</span></summary>
+  <div class="grp__body">
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">返回字段</h3>
-        <div class="tableWrap">
-          <table class="ep__table">
-            <colgroup><col style="width:20%"><col style="width:12%"><col style="width:68%"></colgroup>
-            <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr><td>service</td><td>string</td><td>服务名</td></tr>
-              <tr><td>status</td><td>string</td><td>运行状态，正常为 running</td></tr>
-              <tr><td>api</td><td>array</td><td>接口清单，逐条为「方法 路径 (参数)」字符串</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+  <article class="ep" id="ep-health" data-method="GET" data-path="/api/health">
+  <div class="ep__head">
+  <span class="badge badge--get">GET</span>
+  <code class="ep__path">/api/health</code>
+  <button type="button" class="btn-ghost ep__copy" data-copy="GET /api/health" aria-label="复制 GET /api/health">复制</button>
+  </div>
+  <p class="ep__desc">服务状态与接口清单</p>
 
-      <section class="ep__sec">
-        <h3 class="ep__secTitle">示例</h3>
-        <div class="code-block">
-          <div class="code__bar">
-            <span class="code__env">线上</span>
-            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
-          </div>
-          <pre class="code__pre"><code>curl "__BASE__/api/health" \
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">请求参数</h3>
+  <p class="note">无</p>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">返回字段</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="health 返回字段，可左右滚动">
+  <table class="ep__table">
+  <caption class="sr-only">GET /api/health 的返回字段</caption>
+  <thead><tr><th scope="col">字段</th><th scope="col">类型</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>service</td><td>string</td><td>服务名</td></tr>
+  <tr><td>status</td><td>string</td><td>运行状态，正常为 running</td></tr>
+  <tr><td>api</td><td>array</td><td>本服务当前的路由清单（含本接口自身），逐条为「方法 路径 (参数)」字符串</td></tr>
+  </tbody>
+  </table>
+  </div>
+  </section>
+
+  <section class="ep__sec">
+  <h3 class="ep__secTitle">示例</h3>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="code__env">线上</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 health 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>curl "__BASE__/api/health" \
   -u 用户名:口令</code></pre>
-        </div>
-        <div class="code-block">
-          <div class="code__bar">
-            <span class="ep__sub">返回 200</span>
-            <button type="button" class="demo__btn code__copy" data-copy-code>复制</button>
-          </div>
-          <pre class="code__pre"><code>{
+  </div>
+  <div class="code-block">
+  <div class="code__bar">
+  <span class="ep__sub">返回 200</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制 health 返回示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>{
   "service": "VeriLens · 明鉴",
   "status": "running",
   "api": [
     "POST /api/upload (multipart: file, case_id?)",
     "POST /api/cases (case_id, label?)",
-    "…（其余 13 项省略）"
+    "…"
   ]
 }</code></pre>
-        </div>
-        <p class="api__note">api 为完整接口清单，示例中省略其余项。</p>
-      </section>
-    </article>
+  </div>
+  <p class="note"><code>api[]</code> 是本服务当前的路由清单（含本接口自身）；页面上的 22 条接口与它逐条对应，其余见 <code>GET /api/health</code> 的实际返回。</p>
   </section>
 
+  <h3 class="ep__secTitle" style="margin-top:6px">缓存可只清结果</h3>
+  <p class="note"><code>POST /api/cache/clear</code> 只清结果缓存（<code>outputs/cache</code> 的 JSON），不删证据图与报告——删了会让旧报告失效；清完再分析同一张图会走真推理。</p>
+  </article>
+
+  <div class="tableWrap" tabindex="0" role="group" aria-label="运维与自检简表，可左右滚动">
+  <table class="tbl apirows">
+  <caption class="sr-only">运维与自检：另四条接口摘要</caption>
+  <thead><tr><th scope="col">方法</th><th scope="col">路径</th><th scope="col">入参摘要</th><th scope="col">返回摘要</th><th scope="col">常见错误</th></tr></thead>
+  <tbody>
+  <tr class="apirow" data-method="GET" data-path="/api/status">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/status</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/status" aria-label="复制 GET /api/status">复制</button></td>
+  <td>运行环境自检：版本、内核就绪、目录与依赖检查；无</td>
+  <td><code>version</code> / <code>checked_at</code> / <code>kernels[]</code> / <code>checks[]</code> / <code>summary</code></td>
+  <td class="apirow__err">—</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/api/audit">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/audit</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/audit" aria-label="复制 GET /api/audit">复制</button></td>
+  <td>最近 N 条操作记录（谁在什么时候分析了什么）：<code>?limit=</code>（默认 50，夹 1..200）</td>
+  <td><code>items[]</code> / <code>count</code></td>
+  <td class="apirow__err">—</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/api/cache">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/api/cache</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/cache" aria-label="复制 GET /api/cache">复制</button></td>
+  <td>结果缓存现状：条目数 / 占用 / 最近写入；无</td>
+  <td><code>entries</code> / <code>bytes</code> / <code>latest_write</code></td>
+  <td class="apirow__err">—</td>
+  </tr>
+  <tr class="apirow" data-method="POST" data-path="/api/cache/clear">
+  <td><span class="badge badge--post">POST</span></td>
+  <td><code class="apirow__path">/api/cache/clear</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="POST /api/cache/clear" aria-label="复制 POST /api/cache/clear">复制</button></td>
+  <td>清结果缓存（可只清某个案例）；JSON <code>{"case_id": "..."}</code>，缺省清全部</td>
+  <td>清除结果（<code>scope</code> / <code>removed</code> / <code>freed_bytes</code>）</td>
+  <td class="apirow__err">400 404</td>
+  </tr>
+  </tbody>
+  </table>
+  </div>
+  </div>
+  </details>
+
+  <!-- ── 媒体取回 ── -->
+  <details class="grp" id="grp-media" open>
+  <summary class="grp__summary"><span class="grp__title">媒体取回</span><span class="grp__count">2 条 · 2 简</span></summary>
+  <div class="grp__body">
+  <div class="tableWrap" tabindex="0" role="group" aria-label="媒体取回简表，可左右滚动">
+  <table class="tbl apirows">
+  <caption class="sr-only">媒体取回：两条接口摘要</caption>
+  <thead><tr><th scope="col">方法</th><th scope="col">路径</th><th scope="col">入参摘要</th><th scope="col">返回摘要</th><th scope="col">常见错误</th></tr></thead>
+  <tbody>
+  <tr class="apirow" data-method="GET" data-path="/media/uploads/&lt;case_id&gt;/&lt;filename&gt;">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/media/uploads/&lt;case_id&gt;/&lt;filename&gt;</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /media/uploads/&lt;case_id&gt;/&lt;filename&gt;" aria-label="复制 GET /media/uploads/&lt;case_id&gt;/&lt;filename&gt;">复制</button></td>
+  <td>取送检原图；路径参数</td>
+  <td>图片；非法文件名 400</td>
+  <td class="apirow__err">400 404</td>
+  </tr>
+  <tr class="apirow" data-method="GET" data-path="/media/artifacts/&lt;kind&gt;/&lt;filename&gt;">
+  <td><span class="badge badge--get">GET</span></td>
+  <td><code class="apirow__path">/media/artifacts/&lt;kind&gt;/&lt;filename&gt;</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /media/artifacts/&lt;kind&gt;/&lt;filename&gt;" aria-label="复制 GET /media/artifacts/&lt;kind&gt;/&lt;filename&gt;">复制</button></td>
+  <td>取分析产物图（<code>kind</code> = <code>masks</code> / <code>heatmaps</code>）；路径参数</td>
+  <td>图片</td>
+  <td class="apirow__err">400 404</td>
+  </tr>
+  </tbody>
+  </table>
+  </div>
+  </div>
+  </details>
+  </section>
+
+  <!-- ══════════════ 06 同行对照 ══════════════ -->
+  <section class="band" id="vs" aria-labelledby="vsTitle">
+  <div class="band__head">
+  <p class="band__kick">06 / 对照</p>
+  <h2 class="band__title" id="vsTitle">把同行摆在旁边看</h2>
+  <p class="band__lead">他们做的是「是不是生成／有没有 P 过」的流水线，我们做的是「这张截图哪里像被改过、凭什么这么说」。</p>
+  </div>
+
+  <p class="vs__hint">← 左右滑动查看 →</p>
+  <div class="vs__wrap" tabindex="0" role="group" aria-label="同行对照表，可左右滚动">
+  <table class="vs__table">
+  <caption class="sr-only">明鉴与 5 家厂商的公开能力与定价对照（采集 2026-12）</caption>
+  <thead>
+  <tr>
+  <th scope="col">维度</th>
+  <th scope="col" class="vs__col--self">明鉴（本页）</th>
+  <th scope="col" data-vendor="aliyun">阿里云 · 内容安全</th>
+  <th scope="col" data-vendor="tencent">腾讯云 · 文字识别卡证鉴伪</th>
+  <th scope="col" data-vendor="intsig">合合信息 · AI 图像鉴伪</th>
+  <th scope="col" data-vendor="resemble">Resemble AI · Detect</th>
+  <th scope="col" data-vendor="realitydefender">Reality Defender · RealAPI</th>
+  </tr>
+  </thead>
+  <tbody>
+  <tr>
+  <th scope="row">它的主场</th>
+  <td class="vs__col--self">手机截图／拼接的篡改取证</td>
+  <td>通用内容风险 + AIGC 生成鉴别 + 资质／转账截图鉴伪</td>
+  <td>卡证、票据的 PS 篡改、翻拍与模板图</td>
+  <td>凭证与文档的 PS 篡改 + AI 伪造</td>
+  <td>音频／图像／视频的 AI 生成检测</td>
+  <td>图／音／视／文的通用深伪检测</td>
+  </tr>
+  <tr>
+  <th scope="row">它能给出的证据形态</th>
+  <td class="vs__col--self">分通道原始分、融合权重、可疑区域掩膜与热力图、证据解读、判读参数留痕、PDF 报告</td>
+  <td>单次检测结论；热力图是额外计费项；AIGC 可解释性版给多维度结论</td>
+  <td>十余类告警各自带置信度；PS 篡改给 Polygon 区域坐标</td>
+  <td>是否伪造 + 风险类型 + 篡改热力图 + 置信度（JSON）</td>
+  <td>检测结果 + 热力图（厂商称可审计）</td>
+  <td>三态 + 0–1 分数 + 多模型明细；可视化资产在 SDK 里</td>
+  </tr>
+  <tr>
+  <th scope="row">交付形态</th>
+  <td class="vs__col--self">HTTP 接口（口令制）+ 本地工作台 + PDF 报告</td>
+  <td>公有云 API，按量后付费 + 资源包</td>
+  <td>公有云 API，按次 + 资源包</td>
+  <td>SaaS API ／私有化（买断、年订阅、按量）</td>
+  <td>SaaS；企业档支持 on-prem／air-gapped</td>
+  <td>SaaS API + 开源 SDK；on-prem 仅企业档</td>
+  </tr>
+  <tr>
+  <th scope="row">公开价格（采集 2026-12）</th>
+  <td class="vs__col--self">示意：¥0.20–0.50/次；私有化 ¥8–15 万/年</td>
+  <td>AIGC 鉴别 30／200／500 元/万次；资质与转账截图鉴伪 500 元/万次，开热力图或大模型分析另加 3000 元/万次</td>
+  <td>通用卡证鉴伪 0.08 元/次；大模型版 0.3 元/次；图片 AI 生成识别 0.1 元/张</td>
+  <td>TrustIntake 方案内 AI 图像鉴伪 0.2 元/页；独立 API 需询价</td>
+  <td>图像 $0.035/张（按量）；$0.015/张（Team $350/月、Business $1,000/月）</td>
+  <td>免费 50 次/月（仅图片）；Business $399/月含 1,000 次；企业版询价</td>
+  </tr>
+  <tr>
+  <th scope="row">我们不打算跟它比的部分</th>
+  <td class="vs__col--self">—</td>
+  <td>通用审核的吞吐与价格</td>
+  <td>卡证字段级告警的覆盖度</td>
+  <td>私有化交付成熟度</td>
+  <td>音频／视频模态</td>
+  <td>企业级合规资质与全球交付</td>
+  </tr>
+  </tbody>
+  </table>
+  </div>
+
+  <p class="vs__note">以上为各厂商官网定价页与产品文档的公开信息，采集于 2026-12，美元按 1 USD ≈ 7.2 元折算仅供对比；来源：各厂商公开定价页与产品文档（阿里云帮助中心、腾讯云文档、合合信息官网、resemble.ai/pricing、realitydefender.com）。价目与功能随时会变，以对方官网为准；本表只陈述公开事实，不构成对任何厂商的评价。本表商标与产品名归各自所有，引用仅为说明公开定价差异。</p>
+  <p class="vs__note">另有走询价制、偏私有化与离线装备的一类（Sensity AI、美亚柏科慧眼鉴真、瑞莱智慧 DeepReal），以及已把 AI 检测项改为「联系销售」的 Deploy（原 Hive），本表未列。司法鉴定机构按政府指导价出具图像完整性鉴定意见书，属另一类交付，不与 API 比价。</p>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">我们不如他们的</h3>
+  <ul class="list">
+  <li>他们能检人脸换脸、语音克隆、视频；我们只做单张图片。</li>
+  <li>他们有自助注册、控制台、配额、SDK、可用性承诺；我们只有一条 HTTP 口令。</li>
+  <li>他们的并发与吞吐是产品化的；我们是单实例内测。</li>
+  <li>文档／票据他们已商用；我们还是实验性。</li>
+  </ul>
+  <p class="band__lead" style="margin-top:14px">你要做海量 UGC 的全量前置筛查，云厂商更合适——便宜、能扛量。明鉴适合的是：量不大，但每一条结论都要能拿出来跟人解释清楚的场景。</p>
+  </section>
+
+  <!-- ══════════════ 07 价目 ══════════════ -->
+  <section class="band" id="pricing" aria-labelledby="pricingTitle">
+  <div class="band__head">
+  <p class="band__kick">07 / 价目</p>
+  <h2 class="band__title" id="pricingTitle">内测阶段的价格表</h2>
+  <p class="band__lead">价目先公开，是为了让你能算账，不是为了收定金。现在没有在线支付，也没有用量账单——所有付费意向走商务确认。</p>
+  </div>
+
+  <ul class="price__plans price__grid" id="pricePlans">
+  <li class="price__card" data-tier="trial" data-name="内测邀请（¥0）" data-monthly="0" data-included="500" data-overage="—">
+  <div class="price__top"><h3 class="price__name">内测邀请</h3><span class="tag tag--est">示意</span></div>
+  <p class="price__for">还在评估的小团队</p>
+  <div class="price__num">¥0</div>
+  <span class="price__unit">每月 · 含 500 次分析</span>
+  <ul class="price__list">
+  <li><span>含分析次数</span><span>500 次/月</span></li>
+  <li><span>折合</span><span>—</span></li>
+  <li><span>超出部分</span><span>不适用（超出需申请）</span></li>
+  <li><span>含报告</span><span>5 份/月</span></li>
+  <li><span>备注</span><span>邀请制，口令发放；不含服务承诺</span></li>
+  </ul>
+  <div class="price__tags"><span class="tag tag--gap">邀请制</span></div>
+  </li>
+
+  <li class="price__card" data-tier="metered" data-name="按量付费" data-monthly="0" data-included="0" data-overage="0.5">
+  <div class="price__top"><h3 class="price__name">按量付费</h3><span class="tag tag--est">示意</span></div>
+  <p class="price__for">用量不确定 / 先试真量</p>
+  <div class="price__num">¥0</div>
+  <span class="price__unit">月费 · 折合 ¥0.50/次</span>
+  <ul class="price__list">
+  <li><span>含分析次数</span><span>—</span></li>
+  <li><span>折合</span><span>¥0.50/次</span></li>
+  <li><span>含报告</span><span>¥8/份</span></li>
+  <li><span>备注</span><span>用多少算多少，无最低消费</span></li>
+  </ul>
+  <div class="price__tags"><span class="tag tag--wip">按量</span></div>
+  </li>
+
+  <li class="price__card price__card--rec" data-tier="team" data-name="团队版" data-monthly="1500" data-included="5000" data-overage="0.35">
+  <div class="price__top"><h3 class="price__name">团队版</h3><span class="tag tag--est">示意</span></div>
+  <p class="price__for">一条业务线</p>
+  <div class="price__num">¥1,500</div>
+  <span class="price__unit">每月 · 含 5,000 次分析</span>
+  <ul class="price__list">
+  <li><span>含分析次数</span><span>5,000 次/月</span></li>
+  <li><span>折合</span><span>¥0.30/次</span></li>
+  <li><span>超出部分</span><span>¥0.35/次</span></li>
+  <li><span>含报告</span><span>50 份/月</span></li>
+  <li><span>备注</span><span>3,000 次/月以上就比按量省</span></li>
+  </ul>
+  <div class="price__tags"><span class="tag tag--wip">常用</span></div>
+  </li>
+
+  <li class="price__card" data-tier="business" data-name="业务版" data-monthly="6000" data-included="30000" data-overage="0.25">
+  <div class="price__top"><h3 class="price__name">业务版</h3><span class="tag tag--est">示意</span></div>
+  <p class="price__for">多条业务线／日均上千张</p>
+  <div class="price__num">¥6,000</div>
+  <span class="price__unit">每月 · 含 30,000 次分析</span>
+  <ul class="price__list">
+  <li><span>含分析次数</span><span>30,000 次/月</span></li>
+  <li><span>折合</span><span>¥0.20/次</span></li>
+  <li><span>超出部分</span><span>¥0.25/次</span></li>
+  <li><span>含报告</span><span>300 份/月</span></li>
+  <li><span>备注</span><span>约 1.8 万次/月以上比团队版省</span></li>
+  </ul>
+  <div class="price__tags"><span class="tag tag--wip">大批量</span></div>
+  </li>
+
+  <li class="price__card" data-tier="private" data-name="私有化 · 本地引擎授权" data-year-low="80000" data-year-high="150000">
+  <div class="price__top"><h3 class="price__name">私有化 · 本地引擎授权</h3><span class="tag tag--est">示意</span></div>
+  <p class="price__for">数据不能出内网</p>
+  <div class="price__num">¥80,000–150,000</div>
+  <span class="price__unit">每年 · 每实例（示意区间）</span>
+  <ul class="price__list">
+  <li><span>含分析次数</span><span>不单独计量（受硬件限制）</span></li>
+  <li><span>折合</span><span>—</span></li>
+  <li><span>含报告</span><span>不单独计量</span></li>
+  <li><span>备注</span><span>当前仅 Windows 本机运行、无容器镜像</span></li>
+  </ul>
+  <div class="price__tags"><span class="tag tag--gap">需立项评估</span></div>
+  </li>
+  </ul>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">定价规则</h3>
+  <ol class="list list--num">
+  <li>计费单位是一次成功返回结论的分析；<code>final.status=failed</code> 的 503 不计次，缓存命中（<code>final.source=cached</code>）示意不计次。上述为示意口径，对账以商务台账为准，最终以合同条款为准。</li>
+  <li>套餐内次数当月有效、不结转；超出按对应「超出单价」计。</li>
+  <li>只读系统接口（<code>/api/kernels</code>、<code>/api/health</code>、<code>/api/audit</code>、<code>/api/status</code>）不计费。</li>
+  </ol>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">增值项</h3>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="增值项表，可左右滚动">
+  <table class="tbl">
+  <caption class="sr-only">增值项与示意价</caption>
+  <thead><tr><th scope="col">项目</th><th scope="col">示意价</th><th scope="col">说明</th></tr></thead>
+  <tbody>
+  <tr><td>PDF 鉴定报告（超出含内份数）</td><td>¥8/份</td><td>标注内核与本次判读参数；参数为默认值时不单列参数行；不具司法鉴定文书效力</td></tr>
+  <tr><td>同源版本归组、复核队列</td><td>不计费</td><td>随分析次数；同一案例内的版本对照不单独收费</td></tr>
+  <tr><td>存证归档</td><td>内测期不单独计费</td><td>保留策略与容量上限待定，上线前写进条款</td></tr>
+  <tr><td>私有化部署 / 本地引擎授权</td><td>¥80,000–150,000/年/实例（示意）</td><td>需立项评估（部署、运维、更新机制都要单独谈）</td></tr>
+  </tbody>
+  </table>
+  </div>
+
+  <h3 class="ep__secTitle" style="margin:22px 0 8px">算账示例（静态，未跑脚本也能看）</h3>
+  <p class="note">假设：不计报告费用。</p>
+  <div class="tableWrap" tabindex="0" role="group" aria-label="算账示例表，可左右滚动">
+  <table class="tbl">
+  <caption class="sr-only">每月分析量的三档月费与最省档（示意）</caption>
+  <thead><tr><th scope="col">每月分析量</th><th scope="col">按量 ¥0.50/次</th><th scope="col">团队版 ¥1,500 含 5,000</th><th scope="col">业务版 ¥6,000 含 30,000</th><th scope="col">该量最省</th><th scope="col">折合单次</th></tr></thead>
+  <tbody>
+  <tr><td>1,000</td><td>¥500</td><td>¥1,500</td><td>¥6,000</td><td>按量</td><td>¥0.50</td></tr>
+  <tr><td>10,000</td><td>¥5,000</td><td>¥3,250</td><td>¥6,000</td><td>团队版</td><td>¥0.33</td></tr>
+  <tr><td>50,000</td><td>¥25,000</td><td>¥17,250</td><td>¥11,000</td><td>业务版</td><td>¥0.22</td></tr>
+  <tr><td>200,000</td><td>¥100,000</td><td>¥69,750</td><td>¥48,500</td><td>业务版</td><td>¥0.24</td></tr>
+  </tbody>
+  </table>
+  </div>
+  <p class="band__lead" style="margin-top:12px">同样 10,000 张如果人工逐张看：按 3–8 分钟/张、综合人力成本 60–100 元/小时估算，约 ¥30,000–¥130,000；示意价 ¥3,250，约为它的 1/9 到 1/40。</p>
+  <p class="note">假设是粗算，不是我们测出来的数字；机器结论仍需人工抽检（按 20% 抽检就要再加人工），误报也会带来代价。</p>
+
+  <p class="disclaim">所有价格为示意，未含税、未含折扣，最终以商务报价为准；测算不含误判与返工成本，不构成收益承诺。</p>
+  <ol class="list list--num">
+  <li>本页所有价格为示意，未含税、未含折扣，最终以商务报价为准；不构成收益承诺。</li>
+  <li>结论是技术线索，不构成法律意见，不能替代司法鉴定；报告不具司法鉴定文书效力。</li>
+  <li>当前为内测：单一部署、单一口令、无可用性与并发承诺；可能随时停机维护。</li>
+  <li>送检材料会在服务端落盘存证（原文件 + SHA-256 + 报告）。请勿上传你不希望被留存的内容；保留与删除策略以正式条款为准。</li>
+  <li>我们不承诺任何单一检出率；引用我们的指标时，请连同适用域与样本量一起引用。</li>
+  </ol>
+  </section>
+
+  <!-- ══════════════ 08 算一算 ══════════════ -->
+  <section class="band" id="estimator" aria-labelledby="estimatorTitle">
+  <div class="band__head">
+  <p class="band__kick">08 / 算一算</p>
+  <h2 class="band__title" id="estimatorTitle">按你的月调用量算一遍</h2>
+  <p class="band__lead">填一个月调用量，看三档月费、折合单次与最省的那一档。全部计算在你的浏览器里完成，不读取也不上传任何数据。</p>
+  </div>
+
+  <div class="calc" id="calc">
+  <div class="calc__grid">
+  <div class="calc__form">
+  <div class="calc__field">
+  <label class="calc__label" for="estVolume">每月分析次数（V）</label>
+  <input class="calc__input" id="estVolume" type="number" min="0" max="1000000" step="100" inputmode="numeric" value="10000" data-default="10000">
+  </div>
+  <div class="calc__field">
+  <span class="calc__label" id="estPresetLabel">常用档位</span>
+  <div class="calc__presets" role="group" aria-labelledby="estPresetLabel">
+  <button type="button" class="calc__preset" data-preset="1000">1,000</button>
+  <button type="button" class="calc__preset" data-preset="10000">10,000</button>
+  <button type="button" class="calc__preset" data-preset="50000">50,000</button>
+  <button type="button" class="calc__preset" data-preset="200000">200,000</button>
+  </div>
+  </div>
+  <label class="calc__check" for="estPrivate">
+  <input type="checkbox" id="estPrivate"> 数据不能出内网（按私有化算）
+  </label>
+  <div>
+  <button type="button" class="btn-ghost" id="estReset">重置</button>
+  </div>
+  </div>
+
+  <div class="calc__out">
+  <div class="calc__stat"><span class="calc__k">推荐档</span><span class="calc__num calc__num--lead" id="estPlan">团队版</span></div>
+  <div class="calc__stat"><span class="calc__k">月费</span><span class="calc__num" id="estMonthly">¥3,250</span></div>
+  <div class="calc__stat"><span class="calc__k">折合单次</span><span class="calc__num" id="estUnit">¥0.325</span></div>
+  <div class="calc__stat"><span class="calc__k">相对按量省</span><span class="calc__num" id="estSaving">¥1,750</span></div>
+  <div class="calc__stat"><span class="calc__k">人工对比</span><span class="calc__num" id="estHuman">人工 ¥30,000–¥130,000（比方案贵 ¥26,750–¥126,750）</span></div>
+  <p class="calc__summary" id="estSummary" aria-live="polite">每月 10,000 次，按示意价最省的是团队版：¥3,250/月，折合 ¥0.33/次；同样的量人工逐张看约 ¥30,000–¥130,000。</p>
+  <p class="calc__note" id="estNote" role="note">比按量省 ¥1,750</p>
+  </div>
+  </div>
+
+  <details class="fold" id="roiAssumption" data-human-low="3" data-human-high="13">
+  <summary>算账假设（可展开核对）</summary>
+  <p class="calc__assume">人工口径：3–8 分钟/张、综合人力成本 60–100 元/小时 → 3–13 元/张。粗算，不是实测；未计误判成本、返工与抽检人工。私有化与云端套餐的平衡点约 3.3 万次/月。</p>
+  </details>
+
+  <p class="calc__noscript"><noscript>估算器需要 JavaScript；上面的价目表与算账示例是静态的，仍然可读。</noscript></p>
+  </div>
+  </section>
+
+  <!-- ══════════════ 09 申请内测 ══════════════ -->
+  <section class="band" id="apply" aria-labelledby="applyTitle">
+  <div class="band__head">
+  <p class="band__kick">09 / 接入申请</p>
+  <h2 class="band__title" id="applyTitle">现在还买不到，只能申请</h2>
+  <p class="band__lead">没有注册页、没有控制台、没有在线支付。口令由维护者单人发放，名额有限——这就是「内测」两个字的本来意思。</p>
+  </div>
+
+  <div class="apply__grid">
+  <div class="apply__col">
+  <h3 class="ep__secTitle">能力自检清单</h3>
+  <ol class="list list--num">
+  <li>材料是单张图片（不是 PDF、不是视频、不是压缩包）。</li>
+  <li>单张 ≤ 20MB（整请求 ≤ 24MB）。</li>
+  <li>主要材料是手机 App 截图，不是拍照件、不是票据扫描件。</li>
+  <li>你能接受「线索」而不是「结论」：最终仍要人工复核。</li>
+  <li>不需要批量、不需要回调、不需要异步。</li>
+  <li>不要求可用性与并发承诺，不需要控制台与用量账单。</li>
+  <li>能接受送检图片与报告在服务端落盘存证。</li>
+  <li>你要的不是人脸换脸／语音克隆鉴别。</li>
+  </ol>
+  <p class="note">8 条都成立，说明明鉴现在的能力对得上你的需求；有 3 条以上不成立，先别接。<br>把边界写在前面，是为了不浪费你一次集成。</p>
+
+  <h3 class="ep__secTitle" style="margin-top:6px">内测权益</h3>
+  <ol class="list list--num">
+  <li>每月 500 次分析、5 份报告，口令直发，不绑卡、不签合同。</li>
+  <li>由维护者直接对接（不是工单系统）：你的场景在不在适用域、结果怎么读、什么情况下别用，给判断而不是给链接。</li>
+  <li>你提交的失配样本（比如换设备后实测失效的截图）进下一轮评测清单。跨设备 holdout 只有 19%，这个数字只能靠真实样本改。</li>
+  <li>内测建议被采纳的团队，正式定价发布后的首年折扣（示意条款，以商务确认为准）。</li>
+  </ol>
+  </div>
+
+  <div class="apply__col">
+  <h3 class="ep__secTitle">四步流程</h3>
+  <ol class="list list--num">
+  <li>对一遍上面的清单 —— 有对不上的，往下看常见问题会更省时间。</li>
+  <li>复制接入申请模板 —— 通过你拿到演示口令的同一渠道，发给维护者。模板里我们只问 8 个问题。</li>
+  <li>拿到口令，先跑通一次 —— 用 <code>curl</code> 或 Python 送一张你自己的图。第一次分析要加载权重，20–25 秒属正常。</li>
+  <li>我们给一份适配性判断 —— 是否在你的适用域内、预期可用性、以及不建议的用法。之后才谈量、价与交付方式。</li>
+  </ol>
+
+  <div class="apply__btns">
+  <button type="button" class="btn-ghost" data-copy-target="#applyTemplate" aria-label="复制接入申请模板">复制接入申请模板</button>
+  <button type="button" class="btn-ghost" data-copy-target="#qsPanelCurl" aria-label="复制 curl 快速开始">复制 curl 快速开始</button>
+  <a class="btn-ghost" href="#api">看接口文档 →</a>
+  </div>
+
+  <div class="code-block" id="applyTemplate">
+  <div class="code__bar">
+  <span class="ep__sub">接入申请模板</span>
+  <button type="button" class="btn-ghost code__copy" data-copy-code aria-label="复制接入申请模板">复制</button>
+  </div>
+  <pre class="code__pre"><code>VeriLens 明鉴 · API 接入申请（内测）
+
+1. 单位 / 团队：
+2. 场景（一句话）：
+   例：二手交易平台对买卖双方上传的凭证截图做初筛
+3. 材料类型：□ 手机截图  □ 拍照件/扫描件  □ 票据/发票  □ 聊天记录  □ 其他
+4. 预计月分析量：________ 次/月（不确定可写区间）
+5. 是否需要：□ PDF 报告导出  □ 复核队列  □ 归档留存  □ 私有化部署
+6. 是否需要批量或异步：□ 是  □ 否（当前只支持单张同步）
+7. 期望接入时间：
+8. 我们最担心被误判的情形：
+
+（本模板只用于内测评估，不含报价；正式条款以商务确认为准）</code></pre>
+  </div>
+
+  <p class="note">复制后发到哪儿？发给你拿到演示口令的那个渠道。我们没有公开邮箱，也不放二维码——这条线本来就是人对人的。</p>
+  <p class="note">接入细节与全量字段见 <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev" target="_blank" rel="noopener noreferrer">查看仓库接入说明</a>。</p>
+  </div>
+  </div>
+  </section>
+
+  <!-- ══════════════ 10 常见问题 ══════════════ -->
+  <section class="band" id="faq" aria-labelledby="faqTitle">
+  <div class="band__head">
+  <p class="band__kick">10 / 常见问题</p>
+  <h2 class="band__title" id="faqTitle">常见问题</h2>
+  <p class="band__lead">九个一定会被问到的问题，答案就是我们的口径。</p>
+  </div>
+
+  <div class="faq">
+  <details class="faq__q" open>
+  <summary>能保证检出率吗？</summary>
+  <p>不能，也不该有产品这么承诺。我们有三个口径：训练分布内 94%（历史数据，当前权重下不可复跑）、跨设备 holdout 19%、真实手工改图 11/12（n=12）。换设备或重压缩之后预期大幅下降，这是我们目前最大的短板。</p>
+  </details>
+  <details class="faq__q">
+  <summary>你们是 AI 生成检测吗？</summary>
+  <p>不是通用 AIGC／深伪检测。我们做的是单张图片的篡改线索：截图域与拼接域。整图 AI 生成鉴别不作为用户入口，当前以 <code>GET /api/kernels</code> 的实际返回为准。</p>
+  </details>
+  <details class="faq__q">
+  <summary>能批量、异步、回调吗？</summary>
+  <p>不能。一次请求一张图，同步返回，没有回调也没有轮询。量大请先评估。</p>
+  </details>
+  <details class="faq__q">
+  <summary>支持 PDF、视频、音频吗？</summary>
+  <p>不支持。只接受图片，且单张 ≤ 20MB。</p>
+  </details>
+  <details class="faq__q">
+  <summary>图片会被留存吗？</summary>
+  <p>会。送检文件按案例落盘存证（原文件 + SHA-256），报告也存服务端，不是「用完即删」。内测期不单独收存储费；保留与删除策略还没定，正式条款里会写清。</p>
+  </details>
+  <details class="faq__q">
+  <summary>有控制台、用量账单、发票吗？</summary>
+  <p>都没有。现在只有一条 HTTP Basic 口令和这一页价目。对账靠 <code>GET /api/audit</code> 的操作记录与我们的台账；开票与合同以商务确认为准。</p>
+  </details>
+  <details class="faq__q">
+  <summary>有可用性承诺吗？</summary>
+  <p>没有。不承诺可用性、并发与响应时间。实测：冷启动 20–25 秒，之后单张 3–4 秒。</p>
+  </details>
+  <details class="faq__q">
+  <summary>报告能拿去报案或起诉吗？</summary>
+  <p>不能当司法鉴定意见书。它是技术线索：标注内核与参数、可复算。正式鉴定要走有资质的机构；这一页也不会对外承诺任何法律效力。</p>
+  </details>
+  <details class="faq__q">
+  <summary>为什么价格写「示意」？</summary>
+  <p>因为我们还没有付款系统，也没有多租户体系。价目先公开是让你能算账，不是为了收定金。</p>
+  </details>
+  </div>
+  </section>
+
+  </main>
+
   <div class="foot">
-    <span>内测阶段</span>
-    <span>密钥由维护者发放</span>
-    <span>结论为技术线索，不构成法律意见</span>
+  <span>内测阶段</span>
+  <span>口令由维护者发放（HTTP Basic）</span>
+  <span>价格为示意，非报价单</span>
+  <span>结论为技术线索，不构成法律意见</span>
   </div>
 </div>
 
 <!-- ---------- 四步演示覆盖层 ---------- -->
 <div class="demo" id="demo" role="dialog" aria-modal="true" aria-labelledby="demoTitle" aria-hidden="true">
   <div class="demo__card" id="demoCard" tabindex="-1">
-    <div class="demo__top">
-      <span class="demo__kick">四步演示</span>
-      <button type="button" class="demo__x" id="demoClose" aria-label="关闭演示">
-        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
-             stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg>
-      </button>
-    </div>
+  <div class="demo__top">
+  <span class="demo__kick">四步演示</span>
+  <button type="button" class="demo__x" id="demoClose" aria-label="关闭演示">
+  <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"
+  stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg>
+  </button>
+  </div>
 
-    <div class="demo__stage" aria-live="polite">
+  <div class="demo__stage" aria-live="polite">
 
-      <div class="demo__slide is-on" data-index="0">
-        <div class="demo__txt">
-          <div class="demo__num">01</div>
-          <h2 id="demoTitle">送检</h2>
-          <p>上传截图或文档，系统先算 SHA-256 并落盘存证。</p>
-          <p class="demo__hint">存证只证明此后未再改动，不证明采集前为真。</p>
-        </div>
-        <div class="demo__art">
-          <svg viewBox="0 0 220 160" role="img" aria-label="文件上传并计算哈希">
-            <rect x="64" y="16" width="92" height="104" rx="12"
-                  fill="rgba(74,171,234,.06)" stroke="rgba(74,171,234,.34)"/>
-            <path d="M110 84V50" stroke="#4AABEA" stroke-width="2" stroke-linecap="round"/>
-            <path d="M99 61l11-11 11 11" fill="none" stroke="#4AABEA" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M92 96h36" stroke="#35E0C8" stroke-width="2" stroke-linecap="round"/>
-            <text x="110" y="141" text-anchor="middle" fill="#8E96A8"
-                  font-family="ui-monospace,Menlo,monospace" font-size="10"
-                  letter-spacing="2">SHA-256</text>
-            <rect x="18" y="18" width="18" height="1" fill="rgba(255,255,255,.14)"/>
-            <rect x="18" y="18" width="1" height="18" fill="rgba(255,255,255,.14)"/>
-            <rect x="184" y="119" width="18" height="1" fill="rgba(255,255,255,.14)"/>
-            <rect x="201" y="102" width="1" height="18" fill="rgba(255,255,255,.14)"/>
-          </svg>
-        </div>
-      </div>
+  <div class="demo__slide is-on" data-index="0">
+  <div class="demo__txt">
+  <div class="demo__num">01</div>
+  <h2 id="demoTitle">送检</h2>
+  <p>上传截图或文档，系统先算 SHA-256 并落盘存证。</p>
+  <p class="demo__hint">存证只证明此后未再改动，不证明采集前为真。</p>
+  </div>
+  <div class="demo__art">
+  <svg viewBox="0 0 220 160" role="img" aria-label="文件上传并计算哈希">
+  <rect x="64" y="16" width="92" height="104" rx="12"
+  fill="rgba(74,171,234,.06)" stroke="rgba(74,171,234,.34)"/>
+  <path d="M110 84V50" stroke="#4AABEA" stroke-width="2" stroke-linecap="round"/>
+  <path d="M99 61l11-11 11 11" fill="none" stroke="#4AABEA" stroke-width="2"
+  stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 96h36" stroke="#35E0C8" stroke-width="2" stroke-linecap="round"/>
+  <text x="110" y="141" text-anchor="middle" fill="#8E96A8"
+  font-family="ui-monospace,Menlo,monospace" font-size="10"
+  letter-spacing="2">SHA-256</text>
+  <rect x="18" y="18" width="18" height="1" fill="rgba(255,255,255,.14)"/>
+  <rect x="18" y="18" width="1" height="18" fill="rgba(255,255,255,.14)"/>
+  <rect x="184" y="119" width="18" height="1" fill="rgba(255,255,255,.14)"/>
+  <rect x="201" y="102" width="1" height="18" fill="rgba(255,255,255,.14)"/>
+  </svg>
+  </div>
+  </div>
 
-      <div class="demo__slide" data-index="1" aria-hidden="true">
-        <div class="demo__txt">
-          <div class="demo__num">02</div>
-          <h2>识别</h2>
-          <p>判断图像属于截图、文档、拼接还是自然照片，给出建议内核。</p>
-          <p class="demo__hint">系统只推荐，最终由你确认走哪条路径。</p>
-        </div>
-        <div class="demo__art">
-          <svg viewBox="0 0 220 160" role="img" aria-label="图像域识别与内核推荐">
-            <rect x="14" y="46" width="62" height="58" rx="9"
-                  fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.14)"/>
-            <path d="M22 92l12-15 9 10 7-7 8 12" fill="none" stroke="#4AABEA"
-                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="30" cy="61" r="3.2" fill="rgba(53,224,200,.8)"/>
-            <path d="M84 75h11M91 71l5 4-5 4" fill="none" stroke="rgba(255,255,255,.28)"
-                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="106" y="62" width="100" height="26" rx="13" fill="rgba(53,224,200,.09)"/>
-            <rect x="108" y="26" width="8" height="8" rx="2" fill="none"
-                  stroke="rgba(255,255,255,.22)"/>
-            <text x="124" y="34" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9.5">截图</text>
-            <rect x="108" y="48" width="8" height="8" rx="2" fill="none"
-                  stroke="rgba(255,255,255,.22)"/>
-            <text x="124" y="56" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9.5">文档</text>
-            <rect x="110" y="71" width="8" height="8" rx="2" fill="rgba(53,224,200,.2)"
-                  stroke="#35E0C8"/>
-            <text x="126" y="79.5" fill="#EDEEF2" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9.5">拼接</text>
-            <path d="M191 71l3 3 5-6" fill="none" stroke="#35E0C8" stroke-width="1.6"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="108" y="92" width="8" height="8" rx="2" fill="none"
-                  stroke="rgba(255,255,255,.22)"/>
-            <text x="124" y="100" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9.5">自然</text>
-          </svg>
-        </div>
-      </div>
+  <div class="demo__slide" data-index="1" aria-hidden="true">
+  <div class="demo__txt">
+  <div class="demo__num">02</div>
+  <h2>识别</h2>
+  <p>判断图像属于截图、文档、拼接还是自然照片，给出建议内核。</p>
+  <p class="demo__hint">系统只推荐，最终由你确认走哪条路径。</p>
+  </div>
+  <div class="demo__art">
+  <svg viewBox="0 0 220 160" role="img" aria-label="图像域识别与内核推荐">
+  <rect x="14" y="46" width="62" height="58" rx="9"
+  fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.14)"/>
+  <path d="M22 92l12-15 9 10 7-7 8 12" fill="none" stroke="#4AABEA"
+  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="30" cy="61" r="3.2" fill="rgba(53,224,200,.8)"/>
+  <path d="M84 75h11M91 71l5 4-5 4" fill="none" stroke="rgba(255,255,255,.28)"
+  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="106" y="62" width="100" height="26" rx="13" fill="rgba(53,224,200,.09)"/>
+  <rect x="108" y="26" width="8" height="8" rx="2" fill="none"
+  stroke="rgba(255,255,255,.22)"/>
+  <text x="124" y="34" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+  font-size="9.5">截图</text>
+  <rect x="108" y="48" width="8" height="8" rx="2" fill="none"
+  stroke="rgba(255,255,255,.22)"/>
+  <text x="124" y="56" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+  font-size="9.5">文档</text>
+  <rect x="110" y="71" width="8" height="8" rx="2" fill="rgba(53,224,200,.2)"
+  stroke="#35E0C8"/>
+  <text x="126" y="79.5" fill="#EDEEF2" font-family="ui-monospace,Menlo,monospace"
+  font-size="9.5">拼接</text>
+  <path d="M191 71l3 3 5-6" fill="none" stroke="#35E0C8" stroke-width="1.6"
+  stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="108" y="92" width="8" height="8" rx="2" fill="none"
+  stroke="rgba(255,255,255,.22)"/>
+  <text x="124" y="100" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+  font-size="9.5">自然</text>
+  </svg>
+  </div>
+  </div>
 
-      <div class="demo__slide" data-index="2" aria-hidden="true">
-        <div class="demo__txt">
-          <div class="demo__num">03</div>
-          <h2>检测</h2>
-          <p>深度内核出热图，传统线索出量化分，两者融合成最终分。</p>
-          <p class="demo__hint">冲突时以同向性规则覆盖，并在结论里标注。</p>
-        </div>
-        <div class="demo__art">
-          <svg viewBox="0 0 220 160" role="img" aria-label="热图与融合评分">
-            <g>
-              <rect x="22" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="40" y="22" width="13" height="13" rx="3" fill="rgba(74,171,234,.45)"/>
-              <rect x="58" y="22" width="13" height="13" rx="3" fill="rgba(123,97,255,.75)"/>
-              <rect x="76" y="22" width="13" height="13" rx="3" fill="rgba(53,224,200,.8)"/>
-              <rect x="94" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="112" y="22" width="13" height="13" rx="3" fill="rgba(74,171,234,.3)"/>
-              <rect x="130" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="148" y="22" width="13" height="13" rx="3" fill="rgba(123,97,255,.4)"/>
-              <rect x="22" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.35)"/>
-              <rect x="40" y="40" width="13" height="13" rx="3" fill="rgba(123,97,255,.8)"/>
-              <rect x="58" y="40" width="13" height="13" rx="3" fill="rgba(53,224,200,.92)"/>
-              <rect x="76" y="40" width="13" height="13" rx="3" fill="rgba(123,97,255,.9)"/>
-              <rect x="94" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.4)"/>
-              <rect x="112" y="40" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="130" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.22)"/>
-              <rect x="148" y="40" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="22" y="58" width="13" height="13" rx="3" fill="rgba(123,97,255,.5)"/>
-              <rect x="40" y="58" width="13" height="13" rx="3" fill="rgba(53,224,200,.95)"/>
-              <rect x="58" y="58" width="13" height="13" rx="3" fill="rgba(53,224,200,1)"/>
-              <rect x="76" y="58" width="13" height="13" rx="3" fill="rgba(123,97,255,.85)"/>
-              <rect x="94" y="58" width="13" height="13" rx="3" fill="rgba(74,171,234,.55)"/>
-              <rect x="112" y="58" width="13" height="13" rx="3" fill="rgba(255,255,255,.09)"/>
-              <rect x="130" y="58" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="148" y="58" width="13" height="13" rx="3" fill="rgba(74,171,234,.18)"/>
-              <rect x="22" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="40" y="76" width="13" height="13" rx="3" fill="rgba(74,171,234,.3)"/>
-              <rect x="58" y="76" width="13" height="13" rx="3" fill="rgba(123,97,255,.55)"/>
-              <rect x="76" y="76" width="13" height="13" rx="3" fill="rgba(74,171,234,.35)"/>
-              <rect x="94" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
-              <rect x="112" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
-              <rect x="130" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
-              <rect x="148" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
-            </g>
-            <rect x="22" y="106" width="139" height="6" rx="3" fill="rgba(255,255,255,.09)"/>
-            <rect x="22" y="106" width="98" height="6" rx="3" fill="url(#vl-score)"/>
-            <defs>
-              <linearGradient id="vl-score" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stop-color="#4AABEA"/>
-                <stop offset=".55" stop-color="#7B61FF"/>
-                <stop offset="1" stop-color="#35E0C8"/>
-              </linearGradient>
-            </defs>
-            <text x="170" y="112" fill="#35E0C8" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9.5">0.83</text>
-            <text x="22" y="134" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9" letter-spacing="1.6">融合分 · 深度 + 传统</text>
-          </svg>
-        </div>
-      </div>
+  <div class="demo__slide" data-index="2" aria-hidden="true">
+  <div class="demo__txt">
+  <div class="demo__num">03</div>
+  <h2>检测</h2>
+  <p>深度内核出热图，传统线索出量化分，两者融合成最终分。</p>
+  <p class="demo__hint">冲突时以同向性规则覆盖，并在结论里标注。</p>
+  </div>
+  <div class="demo__art">
+  <svg viewBox="0 0 220 160" role="img" aria-label="热图与融合评分">
+  <g>
+  <rect x="22" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="40" y="22" width="13" height="13" rx="3" fill="rgba(74,171,234,.45)"/>
+  <rect x="58" y="22" width="13" height="13" rx="3" fill="rgba(123,97,255,.75)"/>
+  <rect x="76" y="22" width="13" height="13" rx="3" fill="rgba(53,224,200,.8)"/>
+  <rect x="94" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="112" y="22" width="13" height="13" rx="3" fill="rgba(74,171,234,.3)"/>
+  <rect x="130" y="22" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="148" y="22" width="13" height="13" rx="3" fill="rgba(123,97,255,.4)"/>
+  <rect x="22" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.35)"/>
+  <rect x="40" y="40" width="13" height="13" rx="3" fill="rgba(123,97,255,.8)"/>
+  <rect x="58" y="40" width="13" height="13" rx="3" fill="rgba(53,224,200,.92)"/>
+  <rect x="76" y="40" width="13" height="13" rx="3" fill="rgba(123,97,255,.9)"/>
+  <rect x="94" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.4)"/>
+  <rect x="112" y="40" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="130" y="40" width="13" height="13" rx="3" fill="rgba(74,171,234,.22)"/>
+  <rect x="148" y="40" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="22" y="58" width="13" height="13" rx="3" fill="rgba(123,97,255,.5)"/>
+  <rect x="40" y="58" width="13" height="13" rx="3" fill="rgba(53,224,200,.95)"/>
+  <rect x="58" y="58" width="13" height="13" rx="3" fill="rgba(53,224,200,1)"/>
+  <rect x="76" y="58" width="13" height="13" rx="3" fill="rgba(123,97,255,.85)"/>
+  <rect x="94" y="58" width="13" height="13" rx="3" fill="rgba(74,171,234,.55)"/>
+  <rect x="112" y="58" width="13" height="13" rx="3" fill="rgba(255,255,255,.09)"/>
+  <rect x="130" y="58" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="148" y="58" width="13" height="13" rx="3" fill="rgba(74,171,234,.18)"/>
+  <rect x="22" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="40" y="76" width="13" height="13" rx="3" fill="rgba(74,171,234,.3)"/>
+  <rect x="58" y="76" width="13" height="13" rx="3" fill="rgba(123,97,255,.55)"/>
+  <rect x="76" y="76" width="13" height="13" rx="3" fill="rgba(74,171,234,.35)"/>
+  <rect x="94" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.07)"/>
+  <rect x="112" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
+  <rect x="130" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
+  <rect x="148" y="76" width="13" height="13" rx="3" fill="rgba(255,255,255,.06)"/>
+  </g>
+  <rect x="22" y="106" width="139" height="6" rx="3" fill="rgba(255,255,255,.09)"/>
+  <rect x="22" y="106" width="98" height="6" rx="3" fill="url(#vl-score)"/>
+  <defs>
+  <linearGradient id="vl-score" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" stop-color="#4AABEA"/>
+  <stop offset=".55" stop-color="#7B61FF"/>
+  <stop offset="1" stop-color="#35E0C8"/>
+  </linearGradient>
+  </defs>
+  <text x="170" y="112" fill="#35E0C8" font-family="ui-monospace,Menlo,monospace"
+  font-size="9.5">0.83</text>
+  <text x="22" y="134" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+  font-size="9" letter-spacing="1.6">融合分 · 深度 + 传统</text>
+  </svg>
+  </div>
+  </div>
 
-      <div class="demo__slide" data-index="3" aria-hidden="true">
-        <div class="demo__txt">
-          <div class="demo__num">04</div>
-          <h2>归档</h2>
-          <p>一句话结论、可疑区域、证据解读与 PDF 报告，一并落进案例。</p>
-          <p class="demo__hint">报告标注所用内核与参数，可复算。</p>
-        </div>
-        <div class="demo__art">
-          <svg viewBox="0 0 220 160" role="img" aria-label="报告归档与可复算标注">
-            <rect x="36" y="18" width="96" height="118" rx="10"
-                  fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.16)"/>
-            <rect x="50" y="36" width="52" height="5" rx="2.5" fill="rgba(53,224,200,.7)"/>
-            <rect x="50" y="52" width="68" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
-            <rect x="50" y="64" width="60" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
-            <rect x="50" y="76" width="68" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
-            <rect x="50" y="94" width="40" height="26" rx="4" fill="rgba(123,97,255,.12)"
-                  stroke="rgba(123,97,255,.4)"/>
-            <circle cx="62" cy="107" r="7" fill="none" stroke="rgba(123,97,255,.6)"
-                    stroke-width="1.2" stroke-dasharray="3 3"/>
-            <rect x="74" y="103" width="10" height="3" rx="1.5" fill="rgba(255,255,255,.2)"/>
-            <rect x="74" y="110" width="7" height="3" rx="1.5" fill="rgba(255,255,255,.14)"/>
-            <rect x="132" y="96" width="48" height="26" rx="7" fill="rgba(74,171,234,.14)"
-                  stroke="rgba(74,171,234,.5)"/>
-            <text x="156" y="113" text-anchor="middle" fill="#4AABEA"
-                  font-family="ui-monospace,Menlo,monospace" font-size="9.5" letter-spacing="1.2">PDF</text>
-            <circle cx="158" cy="42" r="17" fill="none" stroke="rgba(53,224,200,.55)"
-                    stroke-width="1.3" stroke-dasharray="4 4"/>
-            <path d="M151 42l5 5 9-10" fill="none" stroke="#35E0C8" stroke-width="1.8"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-            <text x="36" y="152" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
-                  font-size="9" letter-spacing="1.6">内核 · 参数 · 可复算</text>
-          </svg>
-        </div>
-      </div>
+  <div class="demo__slide" data-index="3" aria-hidden="true">
+  <div class="demo__txt">
+  <div class="demo__num">04</div>
+  <h2>归档</h2>
+  <p>一句话结论、可疑区域、证据解读与 PDF 报告，一并落进案例。</p>
+  <p class="demo__hint">报告标注所用内核与参数，可复算。</p>
+  </div>
+  <div class="demo__art">
+  <svg viewBox="0 0 220 160" role="img" aria-label="报告归档与可复算标注">
+  <rect x="36" y="18" width="96" height="118" rx="10"
+  fill="rgba(255,255,255,.03)" stroke="rgba(255,255,255,.16)"/>
+  <rect x="50" y="36" width="52" height="5" rx="2.5" fill="rgba(53,224,200,.7)"/>
+  <rect x="50" y="52" width="68" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
+  <rect x="50" y="64" width="60" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
+  <rect x="50" y="76" width="68" height="4" rx="2" fill="rgba(255,255,255,.13)"/>
+  <rect x="50" y="94" width="40" height="26" rx="4" fill="rgba(123,97,255,.12)"
+  stroke="rgba(123,97,255,.4)"/>
+  <circle cx="62" cy="107" r="7" fill="none" stroke="rgba(123,97,255,.6)"
+  stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="74" y="103" width="10" height="3" rx="1.5" fill="rgba(255,255,255,.2)"/>
+  <rect x="74" y="110" width="7" height="3" rx="1.5" fill="rgba(255,255,255,.14)"/>
+  <rect x="132" y="96" width="48" height="26" rx="7" fill="rgba(74,171,234,.14)"
+  stroke="rgba(74,171,234,.5)"/>
+  <text x="156" y="113" text-anchor="middle" fill="#4AABEA"
+  font-family="ui-monospace,Menlo,monospace" font-size="9.5" letter-spacing="1.2">PDF</text>
+  <circle cx="158" cy="42" r="17" fill="none" stroke="rgba(53,224,200,.55)"
+  stroke-width="1.3" stroke-dasharray="4 4"/>
+  <path d="M151 42l5 5 9-10" fill="none" stroke="#35E0C8" stroke-width="1.8"
+  stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="36" y="152" fill="#8E96A8" font-family="ui-monospace,Menlo,monospace"
+  font-size="9" letter-spacing="1.6">内核 · 参数 · 可复算</text>
+  </svg>
+  </div>
+  </div>
 
-    </div>
+  </div>
 
-    <div class="demo__bar">
-      <div class="demo__dots" role="group" aria-label="演示步骤">
-        <button type="button" class="demo__dot is-on" aria-current="step"
-                aria-label="第 1 步：送检" data-index="0"></button>
-        <button type="button" class="demo__dot"
-                aria-label="第 2 步：识别" data-index="1"></button>
-        <button type="button" class="demo__dot"
-                aria-label="第 3 步：检测" data-index="2"></button>
-        <button type="button" class="demo__dot"
-                aria-label="第 4 步：归档" data-index="3"></button>
-      </div>
-      <div class="demo__nav">
-        <button type="button" class="demo__btn" id="demoPrev" disabled>上一步</button>
-        <button type="button" class="demo__btn" id="demoNext">下一步</button>
-      </div>
-    </div>
+  <div class="demo__bar">
+  <div class="demo__dots" role="group" aria-label="演示步骤">
+  <button type="button" class="demo__dot is-on" aria-current="step"
+  aria-label="第 1 步：送检" data-index="0"></button>
+  <button type="button" class="demo__dot"
+  aria-label="第 2 步：识别" data-index="1"></button>
+  <button type="button" class="demo__dot"
+  aria-label="第 3 步：检测" data-index="2"></button>
+  <button type="button" class="demo__dot"
+  aria-label="第 4 步：归档" data-index="3"></button>
+  </div>
+  <div class="demo__nav">
+  <button type="button" class="demo__btn" id="demoPrev" disabled>上一步</button>
+  <button type="button" class="demo__btn" id="demoNext">下一步</button>
+  </div>
+  </div>
   </div>
 </div>
-
-<script>
-(function () {
-  'use strict';
-
-  var dialog = document.getElementById('demo');
-  var card = document.getElementById('demoCard');
-  var trigger = document.getElementById('demoOpen');
-  var closeBtn = document.getElementById('demoClose');
-  var prevBtn = document.getElementById('demoPrev');
-  var nextBtn = document.getElementById('demoNext');
-  var slides = Array.prototype.slice.call(dialog.querySelectorAll('.demo__slide'));
-  var dots = Array.prototype.slice.call(dialog.querySelectorAll('.demo__dot'));
-
-  var index = 0;
-  var lastFocused = null;
-  var isOpen = false;
-
-  /** 把当前步骤同步到 DOM（幻灯片、圆点、按钮状态）。 */
-  function render() {
-    slides.forEach(function (slide, i) {
-      var active = i === index;
-      slide.classList.toggle('is-on', active);
-      if (active) {
-        slide.removeAttribute('aria-hidden');
-      } else {
-        slide.setAttribute('aria-hidden', 'true');
-      }
-    });
-    dots.forEach(function (dot, i) {
-      var active = i === index;
-      dot.classList.toggle('is-on', active);
-      if (active) {
-        dot.setAttribute('aria-current', 'step');
-      } else {
-        dot.removeAttribute('aria-current');
-      }
-    });
-    prevBtn.disabled = index === 0;
-    nextBtn.disabled = index === slides.length - 1;
-  }
-
-  /**
-   * 跳转到指定步骤（只由用户操作触发，无任何自动播放）。
-   * @param {number} target 目标下标，越界时自动夹取。
-   */
-  function goTo(target) {
-    var next = Math.max(0, Math.min(slides.length - 1, target));
-    if (next === index) {
-      return;
-    }
-    index = next;
-    render();
-  }
-
-  function openDialog() {
-    if (isOpen) {
-      return;
-    }
-    isOpen = true;
-    lastFocused = document.activeElement;
-    index = 0;
-    render();
-    dialog.classList.add('is-open');
-    dialog.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('is-locked');
-    document.addEventListener('keydown', onKeyDown, true);
-    card.focus();
-  }
-
-  function closeDialog() {
-    if (!isOpen) {
-      return;
-    }
-    isOpen = false;
-    dialog.classList.remove('is-open');
-    dialog.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('is-locked');
-    document.removeEventListener('keydown', onKeyDown, true);
-    if (lastFocused && lastFocused !== document.body &&
-        typeof lastFocused.focus === 'function') {
-      lastFocused.focus();
-    } else {
-      trigger.focus();
-    }
-    lastFocused = null;
-  }
-
-  /** 关键盘：Esc 关闭、←/→ 切换步骤、Tab 在卡片内循环。 */
-  function onKeyDown(event) {
-    if (event.key === 'Escape' || event.key === 'Esc') {
-      event.preventDefault();
-      closeDialog();
-      return;
-    }
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      goTo(index + 1);
-      return;
-    }
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      goTo(index - 1);
-      return;
-    }
-    if (event.key === 'Tab') {
-      trapFocus(event);
-    }
-  }
-
-  /** 把 Tab 焦点限制在对话框卡片内部。 */
-  function trapFocus(event) {
-    var focusables = Array.prototype.slice
-      .call(card.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'))
-      .filter(function (el) {
-        return el.offsetParent !== null || el === card;
-      });
-    if (focusables.length === 0) {
-      event.preventDefault();
-      card.focus();
-      return;
-    }
-    var first = focusables[0];
-    var last = focusables[focusables.length - 1];
-    var active = document.activeElement;
-
-    if (event.shiftKey) {
-      if (active === first || active === card) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else if (active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  trigger.addEventListener('click', openDialog);
-  closeBtn.addEventListener('click', closeDialog);
-  prevBtn.addEventListener('click', function () {
-    goTo(index - 1);
-  });
-  nextBtn.addEventListener('click', function () {
-    goTo(index + 1);
-  });
-
-  dots.forEach(function (dot) {
-    dot.addEventListener('click', function () {
-      goTo(parseInt(dot.getAttribute('data-index'), 10) || 0);
-    });
-  });
-
-  // 点遮罩空白处关闭；点在卡片内部不关闭。
-  dialog.addEventListener('click', function (event) {
-    if (event.target === dialog) {
-      closeDialog();
-    }
-  });
-
-  /* ---------------- 接口卡：点击复制 ---------------- */
-
-  var COPY_LABEL = '复制';
-  var COPIED_LABEL = '已复制';
-  var FAILED_LABEL = '复制失败';
-  var COPY_RESET_MS = 1500;
-
-  /**
-   * 把文本写入剪贴板。优先 Clipboard API，失败或缺权限时退回
-   * textarea + document.execCommand('copy')。
-   * @param {string} text 要复制的文本。
-   * @returns {Promise<void>} 成功 resolve，失败 reject。
-   */
-  function copyText(text) {
-    return new Promise(function (resolve, reject) {
-      var legacy = function () {
-        var area = document.createElement('textarea');
-        var ok = false;
-        try {
-          area.value = text;
-          area.setAttribute('readonly', '');
-          area.style.position = 'fixed';
-          area.style.top = '-2000px';
-          area.style.opacity = '0';
-          document.body.appendChild(area);
-          area.select();
-          area.setSelectionRange(0, text.length);
-          ok = document.execCommand('copy');
-        } catch (err) {
-          ok = false;
-        } finally {
-          if (area.parentNode) {
-            area.parentNode.removeChild(area);
-          }
-        }
-        if (ok) {
-          resolve();
-        } else {
-          reject(new Error('execCommand copy rejected'));
-        }
-      };
-
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(resolve, legacy);
-        return;
-      }
-      legacy();
-    });
-  }
-
-  /**
-   * 在触发复制的按钮上给出 1.5 秒反馈。
-   * @param {HTMLElement} btn 被点击的按钮。
-   * @param {string} label 反馈文案。
-   * @param {string} stateClass 反馈状态类名。
-   */
-  function flashCopyState(btn, label, stateClass) {
-    if (!btn) {
-      return;
-    }
-    if (btn.__resetTimer) {
-      clearTimeout(btn.__resetTimer);
-      btn.__resetTimer = null;
-    }
-    btn.textContent = label;
-    btn.classList.remove('is-copied', 'is-failed');
-    btn.classList.add(stateClass);
-    btn.__resetTimer = setTimeout(function () {
-      btn.textContent = COPY_LABEL;
-      btn.classList.remove('is-copied', 'is-failed');
-      btn.__resetTimer = null;
-    }, COPY_RESET_MS);
-  }
-
-  /** 统一处理一次复制 + 反馈。 */
-  function runCopy(btn, text) {
-    copyText(text).then(
-      function () { flashCopyState(btn, COPIED_LABEL, 'is-copied'); },
-      function () { flashCopyState(btn, FAILED_LABEL, 'is-failed'); }
-    );
-  }
-
-  // 接口标题旁的复制：复制「METHOD + 路径」
-  Array.prototype.slice.call(document.querySelectorAll('[data-copy]')).forEach(function (el) {
-    el.addEventListener('click', function () {
-      runCopy(el, el.getAttribute('data-copy'));
-    });
-  });
-
-  // 代码块右上角的复制：复制该代码块的当前文本（含已切换的 base）
-  Array.prototype.slice.call(document.querySelectorAll('[data-copy-code]')).forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var block = btn.closest('.code-block');
-      var code = block ? block.querySelector('code') : null;
-      if (!code) {
-        return;
-      }
-      runCopy(btn, code.textContent);
-    });
-  });
-
-  /* ---------------- 示例代码块：按环境标注 + base 注入 ---------------- */
-
-  var BASE_TOKEN = '__BASE__';
-  var API_BASE = location.origin;
-  var LOCAL_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0'];
-
-  /**
-   * 当前是否跑在本机。本机打开时「本地」才是真实环境，
-   * 部署到域名上则只有「线上」有意义。
-   */
-  var IS_LOCAL = LOCAL_HOSTS.indexOf(location.hostname) !== -1;
-
-  // 环境标签只保留当前环境对应的那个，避免两档文本相同、点了看不出变化。
-  var ENV_LABEL = IS_LOCAL ? '本地' : '线上';
-
-  Array.prototype.slice.call(document.querySelectorAll('.code-block')).forEach(function (block) {
-    var code = block.querySelector('code');
-    var env = block.querySelector('.code__env');
-    if (!code) {
-      return;
-    }
-    if (env) {
-      env.textContent = ENV_LABEL;
-      env.classList.toggle('code__env--online', !IS_LOCAL);
-      env.title = IS_LOCAL
-        ? '当前在本机运行，示例指向本机地址'
-        : '示例指向当前站点';
-    }
-    // 只替换占位符，其余文本原样保留
-    code.textContent = code.textContent.split(BASE_TOKEN).join(API_BASE);
-  });
-})();
-</script>
 </body>
 </html>

@@ -12,6 +12,8 @@
 """
 import io
 import json
+import re
+import re
 
 import pytest
 from PIL import Image
@@ -178,3 +180,27 @@ def test_cache_stats_counts_files(env):
     (d / "deadbeef-vmunet_v2.pth-1-1.json").write_text(json.dumps({"score": 1}), encoding="utf-8")
     stats = analysis.cache_stats()
     assert stats["entries"] == 1 and stats["bytes"] > 0 and stats["latest_write"]
+
+
+# ------------------------------------------------------------------ R-1 脱敏
+def test_cache_dir_is_redacted(env):
+    """R-1：/api/cache 与 /api/cache/clear 的 cache_dir 不得泄露部署绝对路径。
+
+    改前形如 `F://…//outputs//cache`（或 pytest 的临时目录绝对路径）；
+    改后只剩相对名（生产即 `outputs\\cache`，注入临时目录时退化为末段 `cache`）。
+    断言不写死盘符，只要求：无盘符冒号、不以根斜杠开头、末段为 cache。
+    """
+    stats = env.get("/api/cache").get_json()["data"]
+    cleared = env.post("/api/cache/clear", json={}).get_json()["data"]
+
+    for value in (stats["cache_dir"], cleared["cache_dir"]):
+        assert isinstance(value, str) and value, value
+        assert ":" not in value, "不应出现盘符：" + value
+        assert ":" not in value, "不应出现盘符：" + value
+        norm = value.replace("\\", "/")
+        assert ":" not in value, "不应出现盘符：" + value
+        assert not norm.startswith("/"), "不应是绝对路径：" + value
+        assert not re.match(r"^[A-Za-z]:", norm), "不应以盘符开头：" + value
+        assert norm.endswith("cache") and len(norm) < 64, value
+        assert norm.endswith("cache"), "末段应为 cache：" + value
+        assert len(norm) < 64, value

@@ -1,0 +1,422 @@
+# -*- coding: utf-8 -*-
+"""`/developers`「API 开放平台（内测）」页的契约测试（19 条）。
+
+守三件事（都曾经在真实项目里出过问题）：
+1. **页面说的接口 = 自检清单说的接口 = 服务端真实注册的路由** —— 三者互为子集，防漏写也防编造；
+2. **价格只有一个数据源**：`#pricePlans` 卡上的 `data-*`；页面静态算账表与估算器公式必须与它一致；
+3. **口径**：禁用词只在「可见文本」上查（先剥 `<style>/<script>/注释/标签`，否则 CSS 的
+   `width:100%` 会被 `100%` 误伤）、文案不许过度声称、商务入口不许是假表单。
+
+实现是「读文件 + 字符串/正则断言」，无浏览器依赖；Flask 侧用 `create_app().test_client()`。
+zeroshot 说明：估算器公式在 Python 侧复算一遍（`_cost`），与 `api_docs.js` 的 `Math.max(...)`
+式同构 —— 两边同时改才不会漂。
+"""
+from __future__ import annotations
+
+import html as html_lib
+import re
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+import pytest
+
+from app.app import create_app
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGE = ROOT / "app" / "static" / "revamp" / "api_docs.html"
+CSS = ROOT / "app" / "static" / "revamp" / "api_docs.css"
+JS = ROOT / "app" / "static" / "revamp" / "api_docs.js"
+
+# 页面 data-path 的 22 条白名单（架构方案 §14.7）：20 条 /api/* + 2 条 /media/*
+WHITELIST = {
+    ("POST", "/api/upload"),
+    ("POST", "/api/cases"),
+    ("GET", "/api/cases"),
+    ("GET", "/api/cases/<case_id>"),
+    ("GET", "/api/cases/<case_id>/same-source"),
+    ("POST", "/api/analyze"),
+    ("POST", "/api/guess_domain"),
+    ("GET", "/api/kernels"),
+    ("GET", "/api/cache"),
+    ("POST", "/api/cache/clear"),
+    ("POST", "/api/report/generate"),
+    ("GET", "/api/report/download/<report_id>"),
+    ("GET", "/api/review/queue"),
+    ("POST", "/api/review/queue"),
+    ("POST", "/api/review/queue/sync"),
+    ("POST", "/api/review/queue/<item_id>/review"),
+    ("DELETE", "/api/review/queue/<item_id>"),
+    ("GET", "/api/audit"),
+    ("GET", "/api/status"),
+    ("GET", "/api/health"),
+    ("GET", "/media/uploads/<case_id>/<filename>"),
+    ("GET", "/media/artifacts/<kind>/<filename>"),
+}
+
+# 允许的唯一一条站外链接（lead 裁决 C-7）：只放行这一个前缀，多一条就失败
+EXTERNAL_ALLOWLIST = "https://github.com/YUXIANG-XIAO123/"
+
+# 禁用词（PM §8.1 + 架构 §14.6 扩充）。只在可见文本上查，见 `_visible_text`。
+FORBIDDEN = (
+    "SLA", "99.9", "API Key", "立即注册", "免费注册", "免费试用", "一键开通", "立即购买",
+    "7×24", "不限量", "司法认可", "法庭采信", "密钥由维护者发放", "全自动", "零误报",
+    "100%", "实时", "秒级", "毫秒级", "等保", "ISO", "SOC 2", "信创", "容器化",
+    "赋能", "闭环", "护城河", "比赛", "赛道", "答辩", "评委",
+    "ai_generated", "dfst", "open_vmunet", "实验室",
+    "/v1/", "127.0.0.1", "localhost",
+)
+
+
+# ------------------------------------------------------------------ 读取与清洗
+def _page() -> str:
+    return PAGE.read_text(encoding="utf-8")
+
+
+def _css() -> str:
+    return CSS.read_text(encoding="utf-8")
+
+
+def _js() -> str:
+    return JS.read_text(encoding="utf-8")
+
+
+def _visible_text(src: str) -> str:
+    """剥掉 style/script/注释/标签后的可见文本（含实体解码）。
+
+    不做这一步，`100%`、`实时` 这类词会在 CSS 注释或属性里误报。
+    """
+    text = re.sub(r"<style\b.*?</style>", " ", src, flags=re.S | re.I)
+    text = re.sub(r"<script\b.*?</script>", " ", text, flags=re.S | re.I)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return html_lib.unescape(text)
+
+
+def _page_endpoints(src: str) -> list[tuple[str, str]]:
+    """从页面抽 (方法, 路径)；data-path 里的 &lt;…&gt; 需要还原成 <…>。"""
+    pairs = []
+    for method, path in re.findall(
+        r'data-method="(GET|POST|DELETE|PUT|PATCH)"\s+data-path="([^"]+)"', src
+    ):
+        pairs.append((method, html_lib.unescape(path)))
+    return pairs
+
+
+def _health_entries() -> list[tuple[str, str]]:
+    """解析 `/api/health` 的 api[]（形如 `GET  /api/audit?limit=N (说明)`）。"""
+    client = create_app().test_client()
+    body = client.get("/api/health").get_json()
+    # 注意：/api/health 的返回**不是** {success, data} 信封，而是 {service, status, api[]}
+    assert isinstance(body["api"], list) and body["service"]
+    out = []
+    for entry in body["api"]:
+        parts = entry.split()
+        if len(parts) < 2:
+            continue
+        method, path = parts[0].upper(), parts[1].split("?")[0]
+        if path.startswith("/api/") or path.startswith("/media/"):
+            out.append((method, path))
+    return out
+
+
+def _cards(src: str) -> dict[str, dict]:
+    """从 #pricePlans 读数据卡：{tier: {attrs...}}（单一数据源）。"""
+    start = src.index('id="pricePlans"')
+    block = src[start : src.index("</section>", start)]
+    cards = {}
+    for attrs in re.findall(r'<li class="price__card[^"]*"([^>]*)>', block):
+        tier = re.search(r'data-tier="([^"]+)"', attrs)
+        if not tier:
+            continue
+        item = {"name": (re.search(r'data-name="([^"]+)"', attrs) or [None, ""])[1]}
+        for key in ("monthly", "included", "overage", "year-low", "year-high"):
+            found = re.search(r'data-%s="([^"]+)"' % key, attrs)
+            item[key] = found.group(1) if found else None
+        cards[tier.group(1)] = item
+    return cards
+
+
+def _cost(cards: dict, tier: str, volume: int) -> float:
+    """与 api_docs.js 的 cost() 同构：monthly + max(0, V − included) × overage。"""
+    card = cards[tier]
+    monthly = float(card["monthly"])
+    included = float(card["included"])
+    overage = float(card["overage"])
+    return monthly + max(0.0, volume - included) * overage
+
+
+def _money(value: float, decimals: int = 0) -> str:
+    """千分位金额 + 半进位（与页面 fmtMoney / 静态表一致）。"""
+    quant = Decimal(1).scaleb(-decimals)
+    fixed = Decimal(str(value)).quantize(quant, rounding=ROUND_HALF_UP)
+    text = "{:,.{d}f}".format(float(fixed), d=decimals)
+    return "¥" + text
+
+
+# ------------------------------------------------------------------ 1..3 路由与自包含
+def test_developers_route_serves_page():
+    """`GET /developers` 直出本页：200 + text/html + 关键锚点都在。"""
+    resp = create_app().test_client().get("/developers")
+    assert resp.status_code == 200
+    assert resp.mimetype == "text/html"
+    body = resp.get_data(as_text=True)
+    for needle in ("API 开放平台", "__BASE__", "api_docs.css?v=", "api_docs.js?v=", "（内测）"):
+        assert needle in body, needle
+    assert '<base href="/static/revamp/">' in body
+
+
+def test_page_self_contained_no_external():
+    """无外域资源；唯一一条外链是仓库说明（allowlist）；不放假表单。"""
+    src = _page()
+    for banned in ("@import", "fonts.googleapis", "jsdelivr", "unpkg", "//cdn", "cdnjs"):
+        assert banned not in src, banned
+    # 资源级外域一律禁（外链 <a> 不算资源，单独按 allowlist 校验）
+    assert not re.search(r'src="https?://', src)
+    assert not re.search(r'<link[^>]+href="https?://', src)
+
+    externals = re.findall(r'<a\b[^>]*href="(https?://[^"]+)"[^>]*>', src)
+    assert len(externals) == 1, externals
+    assert externals[0].startswith(EXTERNAL_ALLOWLIST)
+    tag = re.search(r'<a\b[^>]*href="%s[^"]*"[^>]*>' % re.escape(EXTERNAL_ALLOWLIST), src).group(0)
+    assert 'target="_blank"' in tag and "noopener" in tag
+
+    assert "<form" not in src
+    assert "mailto:" not in src
+    assert 'type="email"' not in src
+    assert src.count("<img") == 1  # 只有品牌 mark
+
+
+def test_asset_versions_match():
+    """CSS / JS 的 ?v= 必须非空且相等；脚本必须 defer。"""
+    src = _page()
+    css_v = re.search(r'api_docs\.css\?v=([^"]+)"', src).group(1)
+    js_v = re.search(r'api_docs\.js\?v=([^"]+)"', src).group(1)
+    assert css_v and js_v and css_v == js_v, (css_v, js_v)
+    assert re.search(r"<script[^>]+defer[^>]+api_docs\.js\?v=", src)
+
+
+# ------------------------------------------------------------------ 4..6 接口三向互锁
+def test_endpoints_match_health_list():
+    """页面每个接口都能在 `/api/health` 的清单里找到同方法同路径的条目。"""
+    documented = {p for p in _page_endpoints(_page())}
+    health = {p for p in _health_entries()}
+    missing = sorted(documented - health)
+    assert not missing, "页面写了但自检清单里没有：%s" % missing
+
+
+def test_health_list_fully_documented():
+    """反向：自检清单里每个 /api/、/media/ 条目都出现在页面上（互为子集 → 相等）。"""
+    documented = {p for p in _page_endpoints(_page())}
+    health = {p for p in _health_entries()}
+    missing = sorted(health - documented)
+    assert not missing, "自检清单里有但页面没写：%s" % missing
+    assert documented == health
+
+
+def test_documented_paths_are_real_routes():
+    """页面路径必须是 Flask 真实注册的路由；未文档化的只允许查询串写法那一条。"""
+    app = create_app()
+    rules = {r.rule for r in app.url_map.iter_rules()}
+    documented = {path for _, path in _page_endpoints(_page())}
+    unknown = sorted(p for p in documented if p not in rules)
+    assert not unknown, "页面写了不存在的路由：%s" % unknown
+
+    api_rules = {r for r in rules if r.startswith("/api/") or r.startswith("/media/")}
+    assert sorted(api_rules - documented) == ["/api/report/download"], (
+        "除 GET /api/report/download?report_id=（查询串写法）外，真实路由都应被文档覆盖"
+    )
+
+
+# ------------------------------------------------------------------ 7..10 结构、渐进增强、复制、占位符
+def test_endpoint_anchors_and_toc_targets():
+    """id 唯一；5 个详块 id 齐全；TOC 每个 href 都有落点。"""
+    src = _page()
+    ids = re.findall(r'\sid="([^"]+)"', src)
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    assert not dupes, "id 重复：%s" % dupes
+
+    for slug in ("ep-analyze", "ep-upload", "ep-report-generate", "ep-report-download", "ep-health"):
+        assert slug in ids, slug
+
+    toc = src[src.index('id="toc"') : src.index("</nav>", src.index('id="toc"'))]
+    hrefs = re.findall(r'href="#([^"]+)"', toc)
+    assert len(hrefs) == 7, hrefs
+    for anchor in hrefs:
+        assert 'id="%s"' % anchor in src, anchor
+
+
+def test_no_js_reading_order():
+    """不靠 JS 也能读：接口分组全部 open；FAQ 至少 1 条 open；有 noscript；Tab 面板初始不隐藏。"""
+    src = _page()
+    for tag in re.findall(r"<details\b[^>]*\bclass=\"grp\"[^>]*>", src):
+        assert re.search(r"\bopen\b", tag), tag
+    assert len(re.findall(r'<details\b[^>]*class="grp"[^>]*>', src)) == 6
+
+    faqs = re.findall(r"<details\b[^>]*class=\"faq__q\"[^>]*>", src)
+    assert len(faqs) >= 9
+    assert any(re.search(r"\bopen\b", tag) for tag in faqs), "FAQ 至少留一条展开，无 JS 时才有一屏内容"
+
+    assert "<noscript>" in src
+    assert "估算器需要 JavaScript" in src
+
+    panels = re.findall(r'<div class="qs__panel [^>]*>', src)
+    assert len(panels) == 3
+    assert not any("hidden" in tag for tag in panels), "三段代码初始都要展开（渐进增强）"
+
+
+def test_copy_uses_exec_command_fallback():
+    """复制必须有 execCommand 回退（http 非安全上下文下 Clipboard API 会拒），且两套钩子都在。"""
+    js = _js()
+    for needle in ("navigator.clipboard", "execCommand", "removeChild", "data-copy-code", "[data-copy]"):
+        assert needle in js, needle
+    src = _page()
+    assert 'data-copy="POST /api/analyze"' in src
+    assert "data-copy-code" in src
+
+
+def test_base_placeholder_only():
+    """示例里只写 __BASE__（运行时注入），源码不许出现本机地址或临时隧道域名。"""
+    src = _page()
+    for banned in ("127.0.0.1", "localhost", "trycloudflare", "0.0.0.0"):
+        assert banned not in src, banned
+    assert src.count("__BASE__") >= 8
+    assert "location.origin" in _js()
+
+
+# ------------------------------------------------------------------ 11..13 定价数据源与口径
+def test_pricing_single_source_in_dom():
+    """价格唯一数据源：卡上的 data-*；参与计算的恰好 3 张，内测卡与私有化卡不参与。"""
+    cards = _cards(_page())
+    for tier in ("trial", "metered", "team", "business", "private"):
+        assert tier in cards, "缺少套餐卡：%s" % tier
+
+    for tier in ("metered", "team", "business"):
+        card = cards[tier]
+        for key in ("monthly", "included", "overage"):
+            assert card[key] is not None, (tier, key)
+            float(card[key])  # 必须是数字
+        assert card["name"], tier
+
+    assert cards["trial"]["overage"] == "—"  # 不可按次买 → 不参与计算
+    assert cards["private"]["year-low"] == "80000" and cards["private"]["year-high"] == "150000"
+
+    js = _js()
+    assert "Math.max(" in js and "overage" in js  # 从 DOM 读 + 同一公式
+    assert "pricePlans" in js
+    assert "data-name" in _page()  # 卡名也放 DOM，JS 不再写一份中文名
+
+
+def test_pricing_disclaimers_present():
+    """免责五要素：示意 / 未含税 / 未含折扣 / 最终以商务报价为准 / 不构成收益承诺。"""
+    text = _visible_text(_page())
+    for needle in ("示意", "未含税", "未含折扣", "最终以商务报价为准", "不构成收益承诺"):
+        assert needle in text, needle
+
+
+def test_no_overclaiming_wording():
+    """禁用词只在可见文本上查（先剥 style/script/注释/标签）。"""
+    text = _visible_text(_page())
+    hits = [word for word in FORBIDDEN if word in text]
+    assert not hits, "页面出现禁用词：%s" % hits
+    # 旧的错误文案必须已删
+    assert "密钥由维护者发放" not in text
+    assert "口令由维护者发放（HTTP Basic）" in text
+
+
+# ------------------------------------------------------------------ 14..16 竞品表、无障碍、未提供清单
+def test_competitor_table_shape():
+    """7 列事实表：1 维度 + 明鉴自列 + 5 家指名；脚注带来源与采集年月；不打分。"""
+    src = _page()
+    table = src[src.index('class="vs__table"') : src.index("</table>", src.index('class="vs__table"'))]
+    head = table[table.index("<thead>") : table.index("</thead>")]
+    assert len(re.findall(r'data-vendor="', head)) == 5
+    assert head.count("<th ") == 7, head.count("<th ")
+    assert 'class="vs__col--self"' in head
+
+    note = _visible_text(src[src.index('class="vs__note"') : src.index("</p>", src.index('class="vs__note"'))])
+    for needle in ("来源", "2026-12", "以对方官网为准", "不构成对任何厂商的评价", "1 USD ≈ 7.2 元"):
+        assert needle in note, needle
+    assert "vs__yes" not in table and "vs__no" not in table  # 没有 ✓/— 评分矩阵
+
+
+def test_accessibility_basics():
+    """语义骨架：main / aria-labelledby / tablist / tabpanel / aria-live / caption / scroll-margin。"""
+    src = _page()
+    css = _css()
+    for needle in (
+        '<html lang="zh-CN">', "<main", "aria-labelledby=", 'role="tablist"', 'role="tab"',
+        'role="tabpanel"', 'aria-live="polite"', "<caption", 'scope="col"', "aria-current",
+        "<h1", "<h2", "<h3",
+    ):
+        assert needle in src, needle
+    assert "scroll-margin-top" in css
+    # 估算器两个输入都要有 label for=
+    assert 'for="estVolume"' in src and 'for="estPrivate"' in src
+
+
+def test_facts_gap_list_is_present():
+    """「当前版本未提供」清单必须在（4 个关键词），且不写成「即将支持」。"""
+    src = _page()
+    gap = src[src.index("facts--gap") : src.index("</div>", src.index("facts--gap"))]
+    text = _visible_text(gap)
+    for needle in ("多租户", "限流", "跨域", "版本前缀"):
+        assert needle in text, needle
+    body = _visible_text(src)
+    assert "即将支持" in body  # 只允许出现在「不写成即将支持」的说明里
+    assert body.count("即将支持") == 1
+
+
+# ------------------------------------------------------------------ 17..19 白名单、算例、场景默认
+def test_data_paths_equal_whitelist():
+    """data-path 恰好 22 条，且与白名单逐条相等（防多写也防漏写）。"""
+    pairs = _page_endpoints(_page())
+    assert len(pairs) == 22, len(pairs)
+    assert len(set(pairs)) == 22, "有重复条目"
+    assert set(pairs) == WHITELIST, sorted(set(pairs) ^ WHITELIST)
+
+
+def test_priceplans_match_static_examples():
+    """静态算账表（无 JS 也要看得到）必须与 #pricePlans 的 data-* 算出来的一致。"""
+    src = _page()
+    cards = _cards(src)
+
+    rows = re.findall(
+        r"<tr><td>([\d,]+)</td><td>¥([\d,]+)</td><td>¥([\d,]+)</td><td>¥([\d,]+)</td>"
+        r"<td>([^<]+)</td><td>¥([\d.]+)</td></tr>",
+        src,
+    )
+    assert len(rows) == 4, rows
+
+    for volume_text, metered_t, team_t, business_t, best, unit in rows:
+        volume = int(volume_text.replace(",", ""))
+        costs = {t: _cost(cards, t, volume) for t in ("metered", "team", "business")}
+        assert "¥" + metered_t == _money(costs["metered"]), (volume, metered_t)
+        assert "¥" + team_t == _money(costs["team"]), (volume, team_t)
+        assert "¥" + business_t == _money(costs["business"]), (volume, business_t)
+
+        expect_best = min(costs, key=lambda t: (costs[t], ["metered", "team", "business"].index(t)))
+        labels = {"metered": "按量", "team": "团队版", "business": "业务版"}
+        assert best == labels[expect_best], (volume, best)
+        assert unit == _money(costs[expect_best] / volume, 2).lstrip("¥"), (volume, unit)
+
+
+def test_scene_default_matches_js_and_faq_count():
+    """场景默认第 1 条（硬编码在 HTML）必须与 JS 数组首条逐字一致；FAQ 至少 9 条。"""
+    src = _page()
+    js = _js()
+
+    scene_block = js[js.index("var SCENES = ["):]
+    expect = {}
+    for key in ("kernel", "gets", "promise", "avoid"):
+        found = re.search(r"%s: '([^']+)'" % key, scene_block)
+        assert found, "JS 里缺 %s" % key
+        expect[key] = found.group(1)
+
+    node_ids = {"kernel": "sceneKernel", "gets": "sceneGets",
+                "promise": "scenePromise", "avoid": "sceneAvoid"}
+    for key, node_id in node_ids.items():
+        found = re.search(r'id="%s">([^<]+)</dd>' % node_id, src)
+        assert found, node_id
+        assert html_lib.unescape(found.group(1)).strip() == expect[key], node_id
+
+    assert len(re.findall(r'class="faq__q"', src)) >= 9

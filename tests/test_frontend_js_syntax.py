@@ -30,7 +30,11 @@ TEMPLATES = (
     "app/static/revamp/report.html",
 )
 # 外链脚本（无内联 <script>，需单独校验）
-SCRIPTS = ("app/static/revamp/revamp.js",)
+SCRIPTS = (
+    "app/static/revamp/revamp.js",
+    # API 开放平台页（/developers）：外链 JS，交互全在这里
+    "app/static/revamp/api_docs.js",
+)
 # 保底查找路径（本机 Node 可能不在 PATH 上）
 NODE_FALLBACKS = (r"F:\node\node.exe", r"C:\Program Files\nodejs\node.exe", "/usr/bin/node", "/usr/local/bin/node")
 
