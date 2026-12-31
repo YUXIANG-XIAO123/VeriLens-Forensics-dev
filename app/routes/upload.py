@@ -18,9 +18,19 @@ from __future__ import annotations
 from flask import Blueprint, jsonify, request
 
 from ..services import same_source
+from ..services import storage
 from ..services.storage import create_case, get_case, handle_upload, list_cases
 
 upload_bp = Blueprint("upload", __name__)
+
+
+def _read_limited(file_storage) -> bytes:
+    """限额读（F21）：最多读 MAX_BYTES + 1 字节。
+
+    多读 1 字节是为了让 `storage.validate_file` 能以「文件过大（xMB），超过 20MB 限制」
+    判掉超限文件 —— 不必先把几十 MB 的请求体整个读进内存。
+    """
+    return file_storage.read(storage.MAX_BYTES + 1)
 
 
 def _payload() -> dict:
@@ -38,7 +48,7 @@ def api_upload():
         return jsonify({"success": False, "message": "请选择需要上传的图片文件（multipart 字段名：file）"}), 400
     case_id = request.form.get("case_id", "default")
     try:
-        result = handle_upload(f.read(), f.filename, case_id=case_id)
+        result = handle_upload(_read_limited(f), f.filename, case_id=case_id)
     except Exception:  # 兜底，避免 500 暴露内部堆栈
         return jsonify({"success": False, "message": "上传处理失败，请稍后重试"}), 500
     if not result["success"]:

@@ -4,8 +4,11 @@
 """
 import io
 
+import pytest
 from PIL import Image
 
+from app.app import create_app
+from app.services import storage
 from app.services.storage import ALLOWED_EXTS, handle_upload, sha256_bytes, validate_file
 
 
@@ -53,3 +56,54 @@ def test_handle_upload_reject_bad_type(tmp_path):
 def test_sha256_known_vector():
     # "abc" 的标准 SHA256 前 16 位
     assert sha256_bytes(b"abc").startswith("ba7816bf8f01cfea")
+
+
+# ------------------------------------------------- 限额读与请求体上限（F21）
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    """隔离 uploads/ 到 tmp，避免往仓库目录写东西。"""
+    monkeypatch.setattr(storage, "DEFAULT_UPLOAD_DIR", tmp_path / "uploads")
+    return create_app().test_client()
+
+
+def _big_bytes(size: int) -> bytes:
+    """造一段指定大小的假 PNG 字节（够 validate_file 走「过大」分支即可）。"""
+    return b"\x89PNG\r\n\x1a\n" + b"\x00" * (size - 8)
+
+
+def test_upload_over_20mb_is_rejected_with_20mb_hint(client):
+    """21MB 的文件（请求体 < 24MB）→ 400，提示仍含「20MB」。"""
+    r = client.post(
+        "/api/upload",
+        data={"file": (io.BytesIO(_big_bytes(21 * 1024 * 1024)), "huge.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 400
+    body = r.get_json()
+    assert body["success"] is False
+    assert "20MB" in body["message"]
+
+
+def test_upload_body_over_24mb_returns_413_json(client):
+    """请求体超过 24MB → 413 + 中文 JSON（不是 Flask 的英文错误页）。"""
+    payload = b"\x00" * (25 * 1024 * 1024)
+    r = client.post(
+        "/api/upload",
+        data={"file": (io.BytesIO(payload), "huge.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 413
+    body = r.get_json()
+    assert body["success"] is False
+    assert "24MB" in body["message"]
+
+
+def test_upload_within_limit_still_ok(client):
+    r = client.post(
+        "/api/upload",
+        data={"file": (io.BytesIO(_png_bytes()), "normal.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 200
+    assert r.get_json()["success"] is True

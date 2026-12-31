@@ -63,6 +63,16 @@ def _params_of(data):
     return (data or None), None
 
 
+def _read_limited(f) -> bytes:
+    """限额读（F21）：最多读 MAX_BYTES + 1 字节，不把超大请求体整个读进内存。"""
+    return f.read(storage.MAX_BYTES + 1)
+
+
+def _too_large_message(size: int) -> str:
+    """超限提示（与 `storage.validate_file` 同一句口径，含「20MB」字样）。"""
+    return f"文件过大（{size / 1024 / 1024:.1f}MB），超过 20MB 限制"
+
+
 def _sha256_of(path: Path) -> str | None:
     try:
         return storage.sha256_bytes(path.read_bytes())
@@ -95,7 +105,8 @@ def _resolve_by_file(dry_run: bool = False) -> tuple[dict | None, tuple | None]:
         }), 400)
     case_id = request.form.get("case_id") or storage.DEFAULT_CASE_ID
     try:
-        saved = storage.handle_upload(f.read(), f.filename, case_id=case_id, dry_run=dry_run)
+        saved = storage.handle_upload(_read_limited(f), f.filename,
+                                      case_id=case_id, dry_run=dry_run)
     except Exception:  # 兜底，避免 500 暴露内部堆栈
         return None, (jsonify({"success": False, "message": "上传处理失败，请稍后重试"}), 500)
     if not saved["success"]:
@@ -242,6 +253,7 @@ def api_guess_domain():
          再带着用户确认后的 kernel 调 /api/analyze。
       2. **完全不碰存储** —— 直接读内存中的上传字节，
          不在 uploads/ 产生任何文件（避免同一张图被存两份）。
+      3. 限额读（F21）：最多读 MAX_BYTES + 1 字节，超过 20MB 直接 400（不整份读进内存）。
     """
     f = request.files.get("file")
     if f is None or not f.filename:
@@ -249,9 +261,11 @@ def api_guess_domain():
             "success": False,
             "message": "请选择需要识别的图片（multipart 字段名：file）",
         }), 400
-    raw = f.read()
+    raw = _read_limited(f)
     if not raw:
         return jsonify({"success": False, "message": "上传内容为空"}), 400
+    if len(raw) > storage.MAX_BYTES:
+        return jsonify({"success": False, "message": _too_large_message(len(raw))}), 400
 
     result = domain_guess.guess_bytes(raw)
     if not result.get("available"):

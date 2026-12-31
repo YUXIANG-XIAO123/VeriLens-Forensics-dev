@@ -214,3 +214,276 @@ def test_health_lists_review_endpoints(client):
     assert "GET  /api/review/queue" in joined
     assert "POST /api/review/queue" in joined
     assert "DELETE /api/review/queue/<item_id>" in joined
+
+
+# ============================================================ 去重键 (case_id, sha256)（F05）
+SHA_A = "a" * 64
+SHA_B = "b" * 64
+
+
+def test_item_id_without_sha_matches_legacy_formula():
+    """无指纹分支的 id 公式必须与旧实现逐字一致 —— 否则既有条目 id 会变。"""
+    import hashlib
+
+    legacy = hashlib.sha1("default\x00a.jpg".encode("utf-8")).hexdigest()[:12]
+    assert review_store._item_id("default", "a.jpg") == legacy
+    assert review_store._item_id("default", "a.jpg", None) == legacy
+    assert review_store._item_id("default", "a.jpg", "") == legacy
+
+
+def test_item_id_with_sha_ignores_filename_but_not_case():
+    import hashlib
+
+    expected = hashlib.sha1(f"default\x00{SHA_A}".encode("utf-8")).hexdigest()[:12]
+    assert review_store._item_id("default", "a.jpg", SHA_A) == expected
+    # 同一张图换了归档名 → 仍然同一条
+    assert review_store._item_id("default", "renamed.jpg", SHA_A) == expected
+    # 但不同案例仍是两条
+    assert review_store._item_id("case02", "a.jpg", SHA_A) != expected
+
+
+def test_same_sha_different_filename_merges_into_one_row(_isolate_uploads):
+    first = review_store.add_item(_entry(filename="a_20261231.jpg", sha256=SHA_A))
+    assert first["data"]["action"] == "added"
+
+    second = review_store.add_item(_entry(filename="renamed.jpg", sha256=SHA_A, score=80.0))
+    assert second["data"]["action"] == "updated"
+    assert second["data"]["deduped"] == 0
+
+    items = review_store.list_items()["data"]["items"]
+    assert len(items) == 1, "同一张图（同指纹）换了归档名不应多出一条"
+    assert items[0]["filename"] == "renamed.jpg"
+    assert items[0]["score"] == 80.0
+    assert items[0]["added_at"] == first["data"]["item"]["added_at"]
+
+
+def test_resubmit_same_sha_keeps_single_row(_isolate_uploads):
+    for _ in range(3):
+        review_store.add_item(_entry(sha256=SHA_A))
+    assert review_store.count() == 1
+
+
+def test_same_sha_different_case_is_new_item(_isolate_uploads):
+    review_store.add_item(_entry(case_id="default", sha256=SHA_A))
+    review_store.add_item(_entry(case_id="case02", sha256=SHA_A))
+    assert review_store.count() == 2, "去重键含 case_id，不能只按指纹全局合并"
+
+
+def test_same_filename_different_sha_is_new_item(_isolate_uploads):
+    """不同图片（指纹不同）即使归档名相同也不算同一条。"""
+    review_store.add_item(_entry(filename="a.jpg", sha256=SHA_A))
+    review_store.add_item(_entry(filename="a.jpg", sha256=SHA_B))
+    assert review_store.count() == 2
+
+
+def test_legacy_item_without_sha_is_matched_by_sha(_isolate_uploads):
+    """历史条目（JSON 里没有 sha256）带上指纹后仍命中，不会多出一条，id 规范化。"""
+    uploads = _isolate_uploads
+    uploads.mkdir(parents=True, exist_ok=True)
+    rows = [{
+        "id": review_store._item_id("default", "a.jpg"), "case_id": "default", "filename": "a.jpg",
+        "risk_level": "中", "score": 50.0,
+        "added_at": "2026-12-01 10:00:00", "updated_at": "2026-12-01 10:00:00",
+    }]
+    _queue_file(uploads).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+
+    r = review_store.add_item(_entry(sha256=SHA_A, score=88.0))
+    assert r["data"]["action"] == "updated"
+
+    items = review_store.list_items()["data"]["items"]
+    assert len(items) == 1
+    assert items[0]["id"] == review_store._item_id("default", "a.jpg", SHA_A)
+    assert items[0]["sha256"] == SHA_A
+    assert items[0]["added_at"] == "2026-12-01 10:00:00", "首次入库时间应沿用"
+    assert items[0]["score"] == 88.0
+
+
+def test_duplicate_rows_are_merged_and_deduped_is_counted(_isolate_uploads):
+    """历史遗留的重复条目（同指纹 / 老条目）在下次入队时合并，deduped 给出合并条数。"""
+    uploads = _isolate_uploads
+    uploads.mkdir(parents=True, exist_ok=True)
+    rows = [
+        {"id": review_store._item_id("default", "a.jpg"), "case_id": "default", "filename": "a.jpg",
+         "risk_level": "中", "added_at": "2026-12-01 10:00:00", "updated_at": "2026-12-01 10:00:00"},
+        {"id": review_store._item_id("default", "a.jpg", SHA_A), "case_id": "default", "filename": "a.jpg",
+         "sha256": SHA_A, "risk_level": "高",
+         "added_at": "2026-12-02 10:00:00", "updated_at": "2026-12-02 10:00:00"},
+        {"id": review_store._item_id("default", "a.jpg", SHA_A), "case_id": "default", "filename": "b.jpg",
+         "sha256": SHA_A, "risk_level": "中",
+         "added_at": "2026-12-03 10:00:00", "updated_at": "2026-12-03 10:00:00"},
+    ]
+    _queue_file(uploads).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+
+    r = review_store.add_item(_entry(sha256=SHA_A, score=91.0))
+    assert r["data"]["action"] == "updated"
+    assert r["data"]["deduped"] == 2, "3 条命中保留 1 条 → 合并掉 2 条"
+
+    items = review_store.list_items()["data"]["items"]
+    assert len(items) == 1
+    assert items[0]["score"] == 91.0
+    assert items[0]["added_at"] == "2026-12-01 10:00:00"
+
+
+def test_review_record_survives_reanalysis(_isolate_uploads):
+    """同一张图再分析（原地更新）不得把人工复核记录冲掉（留痕优先）。"""
+    item = review_store.add_item(_entry(sha256=SHA_A))["data"]["item"]
+    review_store.record_review(item["id"], "推翻", note="边缘是压缩噪声", reviewer="张三")
+
+    again = review_store.add_item(_entry(sha256=SHA_A, score=95.0))
+    assert again["data"]["action"] == "updated"
+
+    items = review_store.list_items()["data"]["items"]
+    assert len(items) == 1
+    assert items[0]["review"]["decision"] == "推翻"
+    assert items[0]["score"] == 95.0
+    assert "stale" not in items[0], "新条目不应带失效标记"
+
+
+# ============================================================ 降档处理（retire_item / sync_item）
+
+def test_retire_removes_unreviewed_item(_isolate_uploads):
+    item = review_store.add_item(_entry(sha256=SHA_A))["data"]["item"]
+    r = review_store.retire_item("default", item["filename"], SHA_A, risk_level="低", score=8.0)
+    assert r["success"] is True
+    assert r["data"]["action"] == "retired"
+    assert r["data"]["removed"] == item["id"]
+    assert r["data"]["prev_risk_level"] == "高"
+    assert review_store.count() == 0
+
+
+def test_retire_marks_stale_when_reviewed(_isolate_uploads):
+    item = review_store.add_item(_entry(sha256=SHA_A))["data"]["item"]
+    review_store.record_review(item["id"], "维持", note="确实被改过", reviewer="复核员")
+
+    r = review_store.retire_item("default", item["filename"], SHA_A, risk_level="低", score=8.0)
+    assert r["data"]["action"] == "stale"
+    assert r["data"]["removed"] is None
+
+    items = review_store.list_items()["data"]["items"]
+    assert len(items) == 1, "已人工复核的条目不得被删（留痕优先）"
+    row = items[0]
+    assert row["stale"] is True
+    assert row["stale_risk_level"] == "低"
+    assert row["stale_score"] == 8.0
+    assert row["stale_at"]
+    assert row["review"]["decision"] == "维持", "人工复核记录必须保留"
+    assert row["risk_level"] == "高", "原档位保留，供与最新结论对照"
+
+
+def test_retire_unknown_item_is_noop(_isolate_uploads):
+    r = review_store.retire_item("default", "never-seen.jpg", SHA_B, risk_level="低", score=1.0)
+    assert r["success"] is True
+    assert r["data"]["action"] == "noop"
+    assert review_store.count() == 0
+
+
+def test_retire_requires_filename(_isolate_uploads):
+    r = review_store.retire_item("default", "   ", SHA_A, risk_level="低")
+    assert r["success"] is False
+    assert "filename" in r["message"]
+
+
+def test_retire_without_sha_falls_back_to_filename(_isolate_uploads):
+    """无指纹的老条目也能被降档移除（退回 (case_id, filename)）。"""
+    review_store.add_item(_entry())
+    r = review_store.retire_item("default", "a.jpg", None, risk_level="低", score=5.0)
+    assert r["data"]["action"] == "retired"
+    assert review_store.count() == 0
+
+
+def test_sync_adds_when_level_in_scope(_isolate_uploads):
+    r = review_store.sync_item(_entry(sha256=SHA_A, risk_level="严重"))
+    assert r["success"] is True
+    assert r["data"]["action"] == "added"
+
+
+def test_sync_updates_same_image(_isolate_uploads):
+    review_store.sync_item(_entry(sha256=SHA_A, risk_level="中", score=50.0))
+    r = review_store.sync_item(_entry(sha256=SHA_A, risk_level="高", score=72.0, filename="renamed.jpg"))
+    assert r["data"]["action"] == "updated"
+    assert review_store.count() == 1
+    assert review_store.list_items()["data"]["items"][0]["score"] == 72.0
+
+
+def test_sync_downgrade_retires_unreviewed(_isolate_uploads):
+    review_store.sync_item(_entry(sha256=SHA_A, risk_level="高", score=70.0))
+    r = review_store.sync_item(_entry(sha256=SHA_A, risk_level="低", score=9.0))
+    assert r["data"]["action"] == "retired"
+    assert review_store.count() == 0
+
+
+def test_sync_downgrade_keeps_reviewed_item_as_stale(_isolate_uploads):
+    item = review_store.sync_item(_entry(sha256=SHA_A, risk_level="高"))["data"]["item"]
+    review_store.record_review(item["id"], "维持")
+    r = review_store.sync_item(_entry(sha256=SHA_A, risk_level="低", score=11.0))
+    assert r["data"]["action"] == "stale"
+    assert review_store.count() == 1
+
+
+def test_sync_downgrade_of_unknown_image_is_noop(_isolate_uploads):
+    r = review_store.sync_item(_entry(sha256=SHA_B, risk_level="低", score=2.0))
+    assert r["success"] is True
+    assert r["data"]["action"] == "noop"
+
+
+def test_sync_rejects_non_object():
+    r = review_store.sync_item("not a dict")
+    assert r["success"] is False
+
+
+def test_sync_with_downgrade_requires_filename(_isolate_uploads):
+    r = review_store.sync_item({"case_id": "default", "risk_level": "低"})
+    assert r["success"] is False
+    assert "filename" in r["message"]
+
+
+# ============================================================ 路由层：/sync
+
+def test_api_sync_added_then_updated(client):
+    r1 = client.post("/api/review/queue/sync", json=_entry(risk_level="高", sha256=SHA_A))
+    assert r1.status_code == 200
+    assert r1.get_json()["data"]["action"] == "added"
+
+    r2 = client.post("/api/review/queue/sync",
+                     json=_entry(risk_level="严重", sha256=SHA_A, score=90.0))
+    assert r2.status_code == 200
+    assert r2.get_json()["data"]["action"] == "updated"
+
+    items = client.get("/api/review/queue").get_json()["data"]["items"]
+    assert len(items) == 1
+    assert items[0]["risk_level"] == "严重"
+
+
+def test_api_sync_retired_then_stale(client):
+    client.post("/api/review/queue/sync", json=_entry(risk_level="高", sha256=SHA_A))
+    r = client.post("/api/review/queue/sync", json=_entry(risk_level="低", sha256=SHA_A, score=6.0))
+    assert r.status_code == 200
+    assert r.get_json()["data"]["action"] == "retired"
+    assert client.get("/api/review/queue").get_json()["data"]["count"] == 0
+
+    item = client.post("/api/review/queue",
+                       json=_entry(risk_level="高", sha256=SHA_B)).get_json()["data"]["item"]
+    client.post(f"/api/review/queue/{item['id']}/review",
+                json={"decision": "维持", "note": "复核确认"})
+    r2 = client.post("/api/review/queue/sync", json=_entry(risk_level="低", sha256=SHA_B, score=7.0))
+    assert r2.status_code == 200
+    assert r2.get_json()["data"]["action"] == "stale"
+    assert client.get("/api/review/queue").get_json()["data"]["count"] == 1
+
+
+def test_api_sync_rejects_non_json_object(client):
+    r = client.post("/api/review/queue/sync", data="not json",
+                    content_type="application/json")
+    assert r.status_code == 400
+    assert r.get_json()["success"] is False
+
+
+def test_api_sync_missing_filename_is_400(client):
+    r = client.post("/api/review/queue/sync", json={"case_id": "default", "risk_level": "低"})
+    assert r.status_code == 400
+    assert "filename" in r.get_json()["message"]
+
+
+def test_health_lists_sync_endpoint(client):
+    api = client.get("/api/health").get_json()["api"]
+    assert any("/api/review/queue/sync" in line for line in api)

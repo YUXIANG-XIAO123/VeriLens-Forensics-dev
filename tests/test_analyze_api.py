@@ -295,3 +295,61 @@ def test_check_image_size_ok(tmp_path):
     p = tmp_path / "ok.png"
     p.write_bytes(_png_bytes())
     assert analysis.check_image_size(str(p)) == (True, "ok")
+
+
+# ------------------------------------------------ 限额读与请求体上限（F21）
+
+def _big_bytes(size: int) -> bytes:
+    """造一段指定大小的假 PNG 字节（够走到大小校验分支即可）。"""
+    return b"\x89PNG\r\n\x1a\n" + b"\x00" * (size - 8)
+
+
+def test_guess_domain_over_20mb_is_rejected():
+    """/api/guess_domain 同样受 20MB 限制（限额读，不整份读进内存）。"""
+    r = _client().post(
+        "/api/guess_domain",
+        data={"file": (io.BytesIO(_big_bytes(21 * 1024 * 1024)), "huge.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 400
+    body = r.get_json()
+    assert body["success"] is False
+    assert "20MB" in body["message"]
+
+
+def test_guess_domain_body_over_24mb_returns_413_json():
+    payload = b"\x00" * (25 * 1024 * 1024)
+    r = _client().post(
+        "/api/guess_domain",
+        data={"file": (io.BytesIO(payload), "huge.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 413
+    body = r.get_json()
+    assert body["success"] is False
+    assert "24MB" in body["message"]
+
+
+def test_analyze_over_20mb_is_rejected():
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(_big_bytes(21 * 1024 * 1024)), "huge.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 400
+    body = r.get_json()
+    assert body["success"] is False
+    assert "20MB" in body["message"]
+
+
+def test_analyze_body_over_24mb_returns_413_json():
+    payload = b"\x00" * (25 * 1024 * 1024)
+    r = _client().post(
+        "/api/analyze",
+        data={"file": (io.BytesIO(payload), "huge.png")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 413
+    body = r.get_json()
+    assert body["success"] is False
+    assert "24MB" in body["message"]

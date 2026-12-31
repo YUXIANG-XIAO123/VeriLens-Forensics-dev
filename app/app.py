@@ -11,7 +11,8 @@
       GET  /api/report/download/<id> 下载报告
       GET  /api/review/queue        待复核队列（列出，按更新时间倒序）
       POST /api/review/queue        待复核队列（加入一条；仅风险档 中/高/严重 收录）
-      DELETE /api/review/queue/<id> 待复核队列（标记已复核）
+      POST /api/review/queue/sync   待复核队列（按最新结论同步；降档时移除 / 标失效）
+      DELETE /api/review/queue/<id> 待复核队列（移除一条）
       GET  /media/uploads/<case>/<file>      送检原图
       GET  /media/artifacts/<kind>/<file>    分析产物图（masks / heatmaps）
 健康：GET /api/health    服务状态（JSON）
@@ -34,6 +35,11 @@ from .routes.upload import upload_bp
 log = logging.getLogger(__name__)
 
 _REVAMP_DIR = os.path.join(os.path.dirname(__file__), "static", "revamp")
+
+# 请求体上限（F21）：图片本身限 20MB（storage.MAX_BYTES），multipart 还有表单开销，
+# 故整份请求体放宽到 24MB —— 既能挡住超大请求，又不会误伤 20MB 以内的正常图片。
+MAX_CONTENT_LENGTH_BYTES = 24 * 1024 * 1024
+TOO_LARGE_MESSAGE = "上传内容过大（单次请求不超过 24MB；图片本身不超过 20MB）"
 
 
 def _install_basic_auth(app: Flask) -> None:
@@ -99,6 +105,9 @@ def _start_warmup() -> threading.Thread:
 def create_app() -> Flask:
     """应用工厂：便于测试注入与后续扩展（案例管理等）。"""
     app = Flask(__name__)
+    # F21：请求体总大小上限（读取 request.files / request.form 时由 Flask 提前拦截 → 413）。
+    #   在工厂里设，不在模块级 app 上重复设。
+    app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH_BYTES
     _install_basic_auth(app)
     app.register_blueprint(upload_bp)
     app.register_blueprint(analyze_bp)
@@ -126,6 +135,11 @@ def create_app() -> Flask:
     @app.route("/api")
     def api_index():
         return redirect("/developers", code=302)
+
+    @app.errorhandler(413)
+    def _too_large(err):
+        """请求体超过 24MB → 中文 JSON（不返回 Flask 的英文错误页）。"""
+        return jsonify({"success": False, "message": TOO_LARGE_MESSAGE}), 413
 
     @app.errorhandler(404)
     def _not_found(err):
@@ -176,6 +190,7 @@ def create_app() -> Flask:
                 "GET  /api/report/download/<report_id>",
                 "GET  /api/review/queue",
                 "POST /api/review/queue (JSON: case_id, filename, risk_level, score?, conclusion?, sha256?)",
+                "POST /api/review/queue/sync (JSON: case_id, filename, risk_level, score?, sha256?)",
                 "DELETE /api/review/queue/<item_id>",
                 "GET  /media/uploads/<case_id>/<filename>",
                 "GET  /media/artifacts/<kind>/<filename>",

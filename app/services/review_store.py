@@ -8,7 +8,10 @@
 
 口径（后端为准，不信任前端过滤）：
     · 只收录风险档 ∈ {中, 高, 严重}
-    · 同一 (case_id, filename) 只保留一条：重复提交则更新分数 / 档位 / 时间
+    · 同一张图只保留一条：去重键 = (case_id, sha256)；没有文件指纹时退回 (case_id, filename)
+      重复提交则原地更新分数 / 档位 / 时间（人工复核记录与首次入库时间保留）
+    · 最新结论降到「中」以下时走 `retire_item`：没人工复核记录 → 移除；
+      已有人工复核记录 → 保留并标 `stale`（留痕优先，与 record_review 的既定设计一致）
     · 排序：按 updated_at 倒序（最近分析的排最前）
     · 文件损坏或读取失败 → 返回空列表，**不静默清空**（保留原文件待人工查看）
 
@@ -37,10 +40,22 @@ def _queue_path(upload_dir=None) -> Path:
     return _resolve_upload_dir(upload_dir) / QUEUE_NAME
 
 
-def _item_id(case_id: str, filename: str) -> str:
-    """条目 id：由 (case_id, filename) 派生，天然去重。"""
-    raw = f"{case_id}\x00{filename}".encode("utf-8")
-    return hashlib.sha1(raw).hexdigest()[:12]
+def _norm_sha(value) -> str:
+    """规范化文件指纹：去空白 + 转小写；非字符串 / 空值 → 空串（表示未知指纹）。"""
+    if not isinstance(value, str):
+        return ""
+    return value.strip().lower()
+
+
+def _item_id(case_id: str, filename: str, sha256: str | None = None) -> str:
+    """条目 id：有文件指纹时由 (case_id, sha256) 派生，否则由 (case_id, filename) 派生。
+
+    ★ 无指纹分支的公式与历史实现**逐字一致**（`case_id\\x00filename` 的 sha1 前 12 位），
+      所以升级前已入队的条目 id 不变，remove_item / record_review 仍能命中。
+    """
+    sha = _norm_sha(sha256)
+    raw = f"{case_id}\x00{sha}" if sha else f"{case_id}\x00{filename}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
 def _read_queue(path: Path) -> list[dict]:
@@ -68,6 +83,53 @@ def _now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _to_score(value) -> float | None:
+    """分数规整：能转成有限数值就转，否则 None（不写 NaN / 字符串进队列）。"""
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _match_indexes(items: list[dict], item_id: str, case_id: str,
+                   filename: str, sha256: str) -> list[int]:
+    """找出队列里「同一张图」的既有条目下标（按序匹配，命中即算一条）。
+
+    ① id 相等（覆盖一切已规范化过的条目）；
+    ② 同 case_id 且指纹相等（同一张图换了归档名，仍算同一条）；
+    ③ 传了指纹、但条目是历史遗留（没有 sha256）且同 case_id + 同 filename；
+    ④ 没传指纹时退化为同 case_id + 同 filename（旧行为）。
+
+    命中多条 = 历史遗留的重复条目，调用方负责合并（保留最新一条）。
+    """
+    hits: list[int] = []
+    for i, it in enumerate(items):
+        if it.get("id") == item_id:
+            hits.append(i)
+            continue
+        if sanitize_case_id(str(it.get("case_id") or "")) != case_id:
+            continue
+        it_sha = _norm_sha(it.get("sha256"))
+        it_name = str(it.get("filename") or "")
+        if sha256:
+            if it_sha:
+                if it_sha == sha256:
+                    hits.append(i)
+            elif it_name == filename:
+                hits.append(i)      # 历史条目（无指纹）：同案例同文件名视为同一条
+        elif it_name == filename:
+            hits.append(i)
+    return hits
+
+
+def _latest_index(items: list[dict], hits: list[int]) -> int:
+    """命中多条时选「最近更新」的那条保留（时间相同取下标靠前的，保证结果稳定）。"""
+    return max(hits, key=lambda i: (str(items[i].get("updated_at")
+                                       or items[i].get("added_at") or ""), -i))
+
+
 def list_items(upload_dir=None) -> dict:
     """列出待复核条目（按 updated_at 倒序）。"""
     items = _read_queue(_queue_path(upload_dir))
@@ -76,13 +138,19 @@ def list_items(upload_dir=None) -> dict:
 
 
 def add_item(entry: dict, upload_dir=None) -> dict:
-    """加入一条。风险档不在 REVIEW_LEVELS 内 → 拒绝（success=False）。"""
+    """加入一条。风险档不在 REVIEW_LEVELS 内 → 拒绝（success=False）。
+
+    去重键 = (case_id, sha256)，无指纹时退回 (case_id, filename)：命中则原地更新
+    （保留首次入库时间 added_at、人工复核记录 review；清掉之前的失效标记），
+    并把历史遗留的重复条目合并删除，`data.deduped` 返回合并掉的条数。
+    """
     if not isinstance(entry, dict):
         return {"success": False, "message": "条目格式错误（应为 JSON 对象）"}
 
     case_id = sanitize_case_id(str(entry.get("case_id") or ""))
     filename = str(entry.get("filename") or "").strip()
     risk_level = str(entry.get("risk_level") or "").strip()
+    sha256 = _norm_sha(entry.get("sha256"))
 
     if not filename:
         return {"success": False, "message": "缺少 filename"}
@@ -90,40 +158,64 @@ def add_item(entry: dict, upload_dir=None) -> dict:
         return {"success": False,
                 "message": f"风险档「{risk_level}」不收进待复核（仅 {' / '.join(REVIEW_LEVELS)}）"}
 
-    score = entry.get("score")
-    try:
-        score = float(score) if score is not None else None
-    except (TypeError, ValueError):
-        score = None
-
-    item_id = _item_id(case_id, filename)
+    score = _to_score(entry.get("score"))
+    item_id = _item_id(case_id, filename, sha256 or None)
     now = _now()
 
     path = _queue_path(upload_dir)
     items = _read_queue(path)
-    existing = None
-    for it in items:
-        if it.get("id") == item_id:
-            existing = it
-            break
+    hits = _match_indexes(items, item_id, case_id, filename, sha256)
+
+    keep: int | None = None
+    drop: list[int] = []
+    existing: dict = {}
+    added_at = now
+    review: dict | None = None
+    if hits:
+        keep = _latest_index(items, hits)
+        drop = [i for i in hits if i != keep]
+        existing = items[keep]
+        # 首次入库时间：命中条目里最早的那个（合并重复时不能把时间改晚）
+        stamps = [str(items[i].get("added_at")) for i in hits if items[i].get("added_at")]
+        if stamps:
+            added_at = min(stamps)
+        elif existing.get("added_at"):
+            added_at = str(existing.get("added_at"))
+        # 人工复核记录：留痕优先 —— 保留下来的条目自己没有再找重复条目里的
+        if isinstance(existing.get("review"), dict):
+            review = existing["review"]
+        else:
+            review = next((items[i]["review"] for i in hits
+                           if isinstance(items[i].get("review"), dict)), None)
 
     item = {
         "id": item_id,
         "case_id": case_id,
         "filename": filename,
-        "original_name": entry.get("original_name") or filename,
+        "original_name": (entry.get("original_name")
+                          or existing.get("original_name") or filename),
         "score": score,
         "risk_level": risk_level,
         "conclusion": str(entry.get("conclusion") or ""),
-        "sha256": entry.get("sha256") or None,
-        "kernel_used": str(entry.get("kernel_used") or ""),  # 点击条目复算时沿用（2026-11-19）
-        "kernel_used": str(entry.get("kernel_used") or ""),  # 点击条目复算时沿用（2026-11-19）
-        "added_at": (existing or {}).get("added_at") or now,
+        "sha256": sha256 or None,
+        "kernel_used": str(entry.get("kernel_used") or ""),
+        "added_at": added_at,
         "updated_at": now,
     }
+    if isinstance(review, dict):
+        item["review"] = review
 
-    if existing is not None:
-        items[items.index(existing)] = item
+    if keep is not None:
+        drop_set = set(drop)
+        merged: list[dict] = []
+        for i, it in enumerate(items):
+            if i == keep:
+                merged.append(item)
+            elif i in drop_set:
+                continue
+            else:
+                merged.append(it)
+        items = merged
         action = "updated"
     else:
         items.append(item)
@@ -135,11 +227,94 @@ def add_item(entry: dict, upload_dir=None) -> dict:
         items = items[:MAX_ITEMS]
 
     _write_queue(path, items)
-    return {"success": True, "data": {"item": item, "action": action, "count": len(items)}}
+    return {"success": True,
+            "data": {"item": item, "action": action, "count": len(items),
+                     "deduped": len(drop)}}
+
+
+def retire_item(case_id: str, filename: str, sha256: str | None = None,
+                risk_level: str = "", score=None, upload_dir=None) -> dict:
+    """降档处理（最新结论降到「中」以下时调用）。
+
+    - 队列里没有这条 → 什么都不做，`action="noop"`（前端每次分析都会同步，不能当成错误）；
+    - 没有人工复核记录 → 直接移除条目，`action="retired"`；
+    - 已有人工复核记录 → 保留条目并打失效标记（`stale/stale_at/stale_risk_level/stale_score`），
+      `action="stale"`（人工留痕优先，与 record_review 的既定设计一致）。
+
+    `risk_level` / `score` 传的是**最新那次检测**的档位与分数（供前端显示「最新结论」）。
+    """
+    case_id = sanitize_case_id(str(case_id or ""))
+    filename = str(filename or "").strip()
+    sha = _norm_sha(sha256)
+    if not filename:
+        return {"success": False, "message": "缺少 filename"}
+
+    item_id = _item_id(case_id, filename, sha or None)
+    path = _queue_path(upload_dir)
+    items = _read_queue(path)
+    hits = _match_indexes(items, item_id, case_id, filename, sha)
+    if not hits:
+        return {"success": True,
+                "data": {"action": "noop", "removed": None, "prev_risk_level": "",
+                         "count": len(items)}}
+
+    keep = _latest_index(items, hits)
+    target = items[keep]
+    prev_risk_level = str(target.get("risk_level") or "")
+    now = _now()
+
+    review = (target.get("review") if isinstance(target.get("review"), dict) else
+              next((items[i]["review"] for i in hits
+                    if isinstance(items[i].get("review"), dict)), None))
+
+    if isinstance(review, dict):
+        # 已人工复核 → 留痕优先：不删，只标失效
+        target["review"] = review
+        target["stale"] = True
+        target["stale_at"] = now
+        target["stale_risk_level"] = str(risk_level or "")
+        target["stale_score"] = _to_score(score)
+        others = {i for i in hits if i != keep}
+        if others:
+            items = [it for i, it in enumerate(items) if i not in others]
+        _write_queue(path, items)
+        return {"success": True,
+                "data": {"action": "stale", "removed": None, "item": target,
+                         "prev_risk_level": prev_risk_level, "count": len(items)}}
+
+    # 没人复核过 → 真正移除（历史重复条目一并清掉）
+    drop = set(hits)
+    kept = [it for i, it in enumerate(items) if i not in drop]
+    _write_queue(path, kept)
+    return {"success": True,
+            "data": {"action": "retired", "removed": target.get("id"),
+                     "prev_risk_level": prev_risk_level, "count": len(kept)}}
+
+
+def sync_item(entry: dict, upload_dir=None) -> dict:
+    """按最新一次检测结论同步队列（前端唯一调用入口）。
+
+    档位 ∈ {中, 高, 严重} → 走 `add_item`（入队 / 原地更新）；
+    否则 → 走 `retire_item`（此时参数里的档位即最新结论的档位）。
+    """
+    if not isinstance(entry, dict):
+        return {"success": False, "message": "条目格式错误（应为 JSON 对象）"}
+
+    risk_level = str(entry.get("risk_level") or "").strip()
+    if risk_level in REVIEW_LEVELS:
+        return add_item(entry, upload_dir=upload_dir)
+    return retire_item(
+        entry.get("case_id"),
+        entry.get("filename"),
+        entry.get("sha256"),
+        risk_level=risk_level,
+        score=entry.get("score"),
+        upload_dir=upload_dir,
+    )
 
 
 def remove_item(item_id: str, upload_dir=None) -> dict:
-    """按 id 移除（「标记已复核」）。不存在 → success=False。"""
+    """按 id 移除（真正删除；人工复核结论请用 record_review，条目保留）。不存在 → success=False。"""
     item_id = str(item_id or "").strip()
     if not item_id:
         return {"success": False, "message": "缺少条目 id"}
