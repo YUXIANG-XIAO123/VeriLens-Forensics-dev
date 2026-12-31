@@ -142,7 +142,7 @@ scripts/              Launch and maintenance scripts
 | Yuxiang Xiao | Contracts, documentation, CI, integration and acceptance |
 | Zijian Zhou | Backend and inference pipeline |
 | Yangfa Yu | Forensic algorithms and front end |
-| Jianhao Zhou | Competition advisor |
+| Jianhao Zhou | Testing & demo |
 
 ## Notice
 
