@@ -18,6 +18,8 @@ import os
 
 from flask import Blueprint, jsonify, render_template, request, send_file, send_from_directory
 
+from forensics.kernels.base import redact_paths
+
 from ..services import audit_log
 from ..services import report_generator as reports
 
@@ -71,6 +73,9 @@ def api_report_generate():
 
     data = result["data"]
     data["download_url"] = f"/api/report/download/{data['report_id']}"
+    # R-2：对外不吐部署绝对路径（`generate_report` 的返回值保持原样，服务层/单测仍可用它读 PDF）。
+    if isinstance(data.get("path"), str):
+        data["path"] = redact_paths(data["path"])
     audit_log.record_http("report_generate", case_id=case_id, filename=filename, result="ok",
                           detail={"report_id": data["report_id"]})
     return jsonify({"success": True, "data": data}), 201

@@ -214,7 +214,15 @@ def test_analyze_unknown_kernel_rejected(fake_providers):
         content_type="multipart/form-data",
     )
     assert r.status_code == 400
-    assert "未知内核" in r.get_json()["message"]
+    message = r.get_json()["message"]
+    assert "未知内核" in message
+    # R-3：对外文案只列可选内核，不点名内部通道。
+    # 只看「可选 …」那一段 —— 前半句会回显用户传入的未知内核名（本用例的入参本身就含 dfst）。
+    offered = message.split("可选", 1)[1] if "可选" in message else message
+    for public in ("auto", "ui_unet", "doc_unet", "traditional", "daily_image"):
+        assert public in offered, message
+    for internal in ("dfst", "open_vmunet", "ai_generated"):
+        assert internal not in offered, message
 
 
 def test_analyze_pixel_limit_rejected(fake_providers, monkeypatch):

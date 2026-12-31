@@ -39,6 +39,10 @@ MAX_PIXELS = 4000 * 4000         # 契约 §11.3：像素上限（默认 ≤4000
 VALID_KERNELS = ("auto", "dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional",
                  "daily_image", "ai_generated")
 
+# 对外的可选内核（2026-12-31，R-3）：错误文案只列这些，内部通道名不出现在对外消息里。
+# 注意：VALID_KERNELS 仍接受内部值（工作台/自检在用），这里只约束「说什么」。
+PUBLIC_KERNELS = ("auto", "ui_unet", "doc_unet", "traditional", "daily_image")
+
 # 判读参数（专业模式，2026-12）：允许前端在请求里覆盖融合层的权重 / 冲突阈值 / 超时。
 # 默认值必须与 `forensics/fusion.py` 的模块常量一致 —— 不传 params 时行为与改动前相同。
 DEFAULT_PARAMS: dict[str, float] = {
@@ -485,7 +489,7 @@ def run_analysis(image_path: str, kernel: str = "auto",
         失败 → {"error": <中文消息>}（图片不可读 / 超像素上限 / 内核名非法）
     """
     if kernel not in VALID_KERNELS:
-        return {"error": f"未知内核：{kernel}（可选 {', '.join(VALID_KERNELS)}）"}
+        return {"error": f"未知内核：{kernel}（可选 {', '.join(PUBLIC_KERNELS)}）"}
 
     ok, msg = check_image_size(image_path)
     if not ok:

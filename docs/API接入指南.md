@@ -160,7 +160,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
 | 方法 | 路径 | 入参 | 返回 | 常见错误 |
 |---|---|---|---|---|
-| POST | `/api/report/generate` | JSON：`/api/analyze` 的 `data`（或裸 `final`）；带 `image` 才附原图，否则编号带 `noimg` 并在报告内标注降级 | 201：`report_id` / `download_url` / `filename` / `generated_at` / `sha256` / `size` | 400 空请求体；500 生成失败 |
+| POST | `/api/report/generate` | JSON：`/api/analyze` 的 `data`（或裸 `final`）；带 `image` 才附原图，否则编号带 `noimg` 并在报告内标注降级 | 201：`report_id` / `download_url` / `filename` / `generated_at` / `sha256` / `size`；另有 `path`＝服务端相对路径（已脱敏，形如 `outputs/reports/<id>.pdf`）——**下载请用 `download_url`**，不要依赖 `path` | 400 空请求体；500 生成失败 |
 | GET | `/api/report/download/<report_id>` | 路径参数；`?inline=1` 改为浏览器内联预览 | `application/pdf` 文件流（附件下载） | 400 缺编号；404 不存在（返回 JSON） |
 
 ### 6.4 待复核队列
@@ -214,7 +214,11 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
 ## 8. 判读参数 `params`
 
-4 项，走 `/api/analyze` 的 JSON `params` 对象或 multipart 的字符串化 JSON：
+`kernel` 的对外可选值：`auto`（缺省，由系统建议）/ `ui_unet` / `doc_unet` / `traditional` / `daily_image`；
+传了不认识的 `kernel` 时 `400` 的 `message` 只会列这 5 个。`GET /api/kernels` 另外返回 3 条内部通道
+（`selectable=false`），不对外选用。
+
+判读参数 4 项，走 `/api/analyze` 的 JSON `params` 对象或 multipart 的字符串化 JSON：
 
 | 参数 | 区间 | 含义 | 越界/非法处理 |
 |---|---|---|---|

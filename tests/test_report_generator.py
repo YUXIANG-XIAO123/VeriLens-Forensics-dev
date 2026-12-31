@@ -252,6 +252,34 @@ def test_api_generate_and_download(client, tmp_path):
     assert d.data.startswith(b"%PDF")
 
 
+def test_api_generate_path_is_redacted(client, tmp_path):
+    """R-2：/api/report/generate 的 path 不得暴露部署绝对路径（下载请用 download_url）。"""
+    data = client.post("/api/report/generate", json=_mock_analysis(tmp_path)).get_json()["data"]
+    path = data["path"]
+    assert isinstance(path, str) and path
+    norm = path.replace("\\", "/")
+    assert ":" not in path, "不应出现盘符：" + path
+    assert not norm.startswith("/"), "不应是绝对路径：" + path
+    assert norm.endswith(".pdf"), path
+    # 生产形如 outputs/reports/<id>.pdf（测试注入 tmp 目录时仍必须以相对路径出现）
+    assert "reports/" in norm or "/" not in norm, path
+    assert data["download_url"] == f"/api/report/download/{data['report_id']}"
+
+
+def test_api_generate_path_is_redacted(client, tmp_path):
+    """R-2：/api/report/generate 的 path 不得暴露部署绝对路径（下载请用 download_url）。"""
+    data = client.post("/api/report/generate", json=_mock_analysis(tmp_path)).get_json()["data"]
+    path = data["path"]
+    assert isinstance(path, str) and path
+    norm = path.replace("\\", "/")
+    assert ":" not in path, "不应出现盘符：" + path
+    assert not norm.startswith("/"), "不应是绝对路径：" + path
+    assert norm.endswith(".pdf"), path
+    # 生产形如 outputs/reports/<id>.pdf（测试注入 tmp 目录时仍必须以相对路径出现）
+    assert "reports/" in norm or "/" not in norm, path
+    assert data["download_url"] == f"/api/report/download/{data['report_id']}"
+
+
 def test_api_download_by_query_param(client, tmp_path):
     rid = client.post("/api/report/generate",
                       json=_mock_analysis(tmp_path)).get_json()["data"]["report_id"]
