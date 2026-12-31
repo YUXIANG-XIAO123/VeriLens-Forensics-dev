@@ -213,7 +213,7 @@ var SCENES = [
     promise: '训练分布内 94%（历史数据，当前权重下不可复跑）；跨设备 holdout 19%；128 张未篡改手机截图中「中」及以上 12 张',
     avoid: '换设备或重压缩过的图；深色主题、横屏、平板未验证；人脸换脸与整图 AI 生成不在这个内核里' },
   { kernel: 'ui_unet（截图形态）',
-    gets: '上面那些，另加证据解读：可用 / 受限 / 不可用，附解读理由与限制',
+    gets: '上面那些，另加证据解读：可用（仅供辅助筛查）/ 受限（需人工复核）/ 不可用（不能据此判断），附解读理由与限制',
     promise: '只判图像层面有没有篡改线索；不核验交易事实、不查库、不对接工商与运营商',
     avoid: '手机翻拍屏幕、纸张拍照、复印件（属文档域或未验证）；同图复制（copy-move）不适用' },
   { kernel: 'doc_unet（实验性）',
@@ -225,7 +225,7 @@ var SCENES = [
     promise: '拼接类有反应；同图复制不适用；自然照片域为能力包，实测波动，需专项评估',
     avoid: '判断「内容是否失实」——我们只看图有没有被改，不看它说了什么' },
   { kernel: 'auto（先识别域，再挂内核）',
-    gets: '结论、定位、证据解读，以及可导出的 PDF 报告（标注内核与判读参数）',
+    gets: '结论、定位、证据解读，以及可导出的 PDF 报告（标注内核；判读参数偏离默认时另附参数行）',
     promise: '输出是技术线索，不是结论；不替代内部调查程序',
     avoid: '需要「出具结论」的场合；报告不是司法鉴定意见书' }
 ];
@@ -287,7 +287,7 @@ function initToc() {
     ticking = true;
     (W.requestAnimationFrame || function(fn) { return setTimeout(fn, 16); })(update);
   }
-  on(W, 'scroll', onScroll);
+  if (W.addEventListener) { W.addEventListener('scroll', onScroll, { passive: true }); }
   on(W, 'resize', onScroll);
   update();
 }
@@ -410,7 +410,12 @@ function initEstimator() {
       var eqMonths = fmtMoney(eqLow) + '–' + fmtMoney(eqHigh);
       monthly = '年 ' + years + '（等效月 ' + eqMonths + '）';
       unit = fmtMoney(data.yearLow / 12 / v, 2) + '–' + fmtMoney(data.yearHigh / 12 / v, 2);
-      saving = fmtMoney(Math.max(0, metered - eqHigh)) + '–' + fmtMoney(Math.max(0, metered - eqLow));
+      /* 私有化按年授权计价：基准换成「三档云套餐里最便宜的那一档」，
+         比它贵就直说多多少，不说「省」，避免与 #estNote 的话术打架。 */
+      var cloudMin = Math.min(metered, cost(data.plans.team, v), cost(data.plans.business, v));
+      saving = eqHigh > cloudMin
+        ? '—（比云端最低方案多 ' + fmtMoney(eqHigh - cloudMin) + ' 起）'
+        : '比云端最低方案省 ' + fmtMoney(cloudMin - eqHigh) + '–' + fmtMoney(cloudMin - eqLow);
       summary = '每月 ' + fmtInt(v) + ' 次：' + pick.name + '，年授权 ' + years +
         '，等效月 ' + eqMonths + '；等效 ' + unit + '/次。';
       notes.push('年授权 ' + years + '（不含硬件与实施），等效月 ' + eqMonths + '。');
@@ -434,7 +439,7 @@ function initEstimator() {
         notes.push('内测额度内；转正式用量再看下面三档');
       }
       summary = '每月 ' + fmtInt(v) + ' 次，按示意价最省的是' + pick.name + '：' + fmtMoney(pick.cost) +
-        '/月，折合 ' + fmtMoney(pick.cost / v, 2) + '/次；同样的量人工逐张看约 ' + hRange + '。';
+        '/月，折合 ' + fmtUnit(pick.cost / v) + '/次；同样的量人工逐张看约 ' + hRange + '。';
     }
 
     if (v * data.hLow - planCost <= 0) {

@@ -178,8 +178,8 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 | 方法 | 路径 | 入参 | 返回 | 常见错误 |
 |---|---|---|---|---|
 | GET | `/api/health` | 无 | `service` / `status` / `api[]`（本服务当前的路由清单，含本接口自身） | — |
-| GET | `/api/status` | 无 | `version` / `checked_at` / `kernels[]` / `checks[]`（`key` `label` `state` `level` `detail`）/ `summary` | — |
-| GET | `/api/audit` | `?limit=`（默认 50，夹 1..200） | `items[]` / `count` | — |
+| GET | `/api/status` | 无 | `version` / `checked_at` / `kernels[]` / `summary`（`overall` / `passed` / `warn` / `fail`）；另有 `checks[]` 逐项明细（`key` `label` `state` `level` `detail`），不逐条列 | — |
+| GET | `/api/audit` | `?limit=`（默认 50，夹 1..200） | `items[]` / `count`；**只是操作记录，不是账单**（无汇总、无计费字段） | — |
 | GET | `/api/cache` | 无 | `entries` / `bytes` / `latest_write`（另有 `cache_dir`，脱敏后的相对路径） | — |
 | POST | `/api/cache/clear` | JSON `{"case_id": "..."}`（缺省清全部）；`case_id` 非字符串 400 | `scope` / `case_id` / `removed` / `freed_bytes`（另有 `cache_dir` 同上） | 400 / 404 无命中 |
 

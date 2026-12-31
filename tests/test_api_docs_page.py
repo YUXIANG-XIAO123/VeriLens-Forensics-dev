@@ -53,6 +53,12 @@ WHITELIST = {
     ("GET", "/media/artifacts/<kind>/<filename>"),
 }
 
+# 不是接口、不该被接口文档覆盖的路由（显式列，不靠前缀过滤）
+EXEMPT_RULES = {"/api", "/static/<path:filename>"}
+PAGE_ROUTES = {
+    "/", "/cover", "/developers", "/main", "/main/report", "/report", "/workbench",
+}
+
 # 允许的唯一一条站外链接（lead 裁决 C-7）：只放行这一个前缀，多一条就失败
 EXTERNAL_ALLOWLIST = "https://github.com/YUXIANG-XIAO123/"
 
@@ -145,6 +151,23 @@ def _cost(cards: dict, tier: str, volume: int) -> float:
     return monthly + max(0.0, volume - included) * overage
 
 
+def _fmt_unit(value: float) -> str:
+    """与 api_docs.js 的 fmtUnit() 同口径：最多 4 位、至少 2 位小数、去尾零。
+
+    页面「折合单次」只有这一种格式（#estUnit = 静态算账表 = 摘要句），
+    防止同一张卡上出现 ¥0.33 与 ¥0.325 两种写法。
+    """
+    text = "{:,.4f}".format(value)
+    if "." not in text:
+        return text + ".00"
+    text = text.rstrip("0")
+    if text.endswith("."):
+        return text + "00"
+    if len(text.split(".")[1]) == 1:
+        text += "0"
+    return text
+
+
 def _money(value: float, decimals: int = 0) -> str:
     """千分位金额 + 半进位（与页面 fmtMoney / 静态表一致）。"""
     quant = Decimal(1).scaleb(-decimals)
@@ -162,7 +185,11 @@ def test_developers_route_serves_page():
     body = resp.get_data(as_text=True)
     for needle in ("API 开放平台", "__BASE__", "api_docs.css?v=", "api_docs.js?v=", "（内测）"):
         assert needle in body, needle
-    assert '<base href="/static/revamp/">' in body
+    # 不用 <base>：它会把 href="#scene" 解析成 /static/revamp/#scene（实测整页跳到 404），
+    # 所以静态资源写成站点绝对路径，页内锚点才能解析到当前文档。
+    assert "<base" not in body
+    assert '/static/revamp/api_docs.css?v=' in body
+    assert '/static/revamp/api_docs.js?v=' in body
 
 
 def test_page_self_contained_no_external():
@@ -221,9 +248,13 @@ def test_documented_paths_are_real_routes():
     unknown = sorted(p for p in documented if p not in rules)
     assert not unknown, "页面写了不存在的路由：%s" % unknown
 
-    api_rules = {r for r in rules if r.startswith("/api/") or r.startswith("/media/")}
-    assert sorted(api_rules - documented) == ["/api/report/download"], (
-        "除 GET /api/report/download?report_id=（查询串写法）外，真实路由都应被文档覆盖"
+    # 未被文档覆盖的路由只允许这三类：非接口路由（页面/静态/重定向）、查询串写法那一条
+    undocumented = sorted(
+        r for r in rules
+        if r not in documented and r not in EXEMPT_RULES and r not in PAGE_ROUTES
+    )
+    assert undocumented == ["/api/report/download"], (
+        "除 GET /api/report/download?report_id=（查询串写法）外，真实路由都应被文档覆盖：%s" % undocumented
     )
 
 
@@ -240,7 +271,10 @@ def test_endpoint_anchors_and_toc_targets():
 
     toc = src[src.index('id="toc"') : src.index("</nav>", src.index('id="toc"'))]
     hrefs = re.findall(r'href="#([^"]+)"', toc)
-    assert len(hrefs) == 7, hrefs
+    # TOC 10 项：01–10 与各段 band__kick 编号对齐（lead 追加：08 算一算 / 09 接入申请 / 10 常见问题）
+    assert len(hrefs) == 10, hrefs
+    assert hrefs == ["scene", "limits", "access", "quickstart", "api", "vs",
+                     "pricing", "estimator", "apply", "faq"], hrefs
     for anchor in hrefs:
         assert 'id="%s"' % anchor in src, anchor
 
@@ -397,7 +431,48 @@ def test_priceplans_match_static_examples():
         expect_best = min(costs, key=lambda t: (costs[t], ["metered", "team", "business"].index(t)))
         labels = {"metered": "按量", "team": "团队版", "business": "业务版"}
         assert best == labels[expect_best], (volume, best)
-        assert unit == _money(costs[expect_best] / volume, 2).lstrip("¥"), (volume, unit)
+        # 「折合单次」与 #estUnit 同口径（fmtUnit），不接受 2 位小数写死
+        assert unit == _fmt_unit(costs[expect_best] / volume), (volume, unit)
+
+    js = _js()
+    assert "fmtUnit(pick.cost / v)" in js, "摘要句必须与 #estUnit 同口径（fmtUnit）"
+    assert "fmtUnit(" in js
+
+    # --- 11 行基线（PM §4.2.5）+ 两个交叉点：实现漂了就红 ---
+    baseline = [
+        (500, "trial", 0), (1000, "metered", 500), (3000, "metered", 1500),
+        (5000, "team", 1500), (10000, "team", 3250), (20000, "business", 6000),
+        (50000, "business", 11000), (200000, "business", 48500),
+        (1000000, "business", 248500),
+    ]
+    for volume, tier, cost in baseline:
+        if tier == "trial":
+            assert volume <= float(cards["trial"]["included"])
+            continue
+        assert _cost(cards, tier, volume) == cost, (volume, tier)
+        others = [t for t in ("metered", "team", "business") if t != tier]
+        assert all(_cost(cards, tier, volume) <= _cost(cards, o, volume) for o in others), volume
+
+    # 按量 ↔ 团队版交叉点 = 3,000；团队版 ↔ 业务版交叉点 ≈ 17,857
+    assert float(cards["team"]["monthly"]) / float(cards["metered"]["overage"]) == 3000
+    assert _cost(cards, "team", 17857) <= 6000 < _cost(cards, "team", 17858)
+    # 私有化平衡点常量
+    assert re.search(r"PRIVATE_BREAKEVEN\s*=\s*33000", js)
+
+    # 公式本体：`cost()` 那一行必须逐字在位（QA 变异测试：把 Math.max(0, V-included) 拆掉时，
+    # 只查 "Math.max(" 抓不到 —— 所以这里锁整行）
+    assert re.search(
+        r"function cost\(plan, v\)\s*\{\s*return plan\.monthly\s*\+\s*"
+        r"Math\.max\(0,\s*v - plan\.included\)\s*\*\s*plan\.overage;\s*\}",
+        js,
+    ), "估算器 cost() 公式被改动（应为 monthly + max(0, V - included) * overage）"
+
+    # 私有化：saving 基准是「三档云端里最便宜的那档」，不得与 #estNote 的「比云端贵」打架
+    assert "cloudMin" in js
+    assert "比云端最低方案多" in js and "比云端最低方案省" in js
+    # V=30,000 勾私有化：云端最低 = 业务版 6,000 < 等效月 12,500 → 只能写「多」，不能写「省」
+    assert _cost(cards, "business", 30000) == 6000
+    assert 6000 < 150000 / 12
 
 
 def test_scene_default_matches_js_and_faq_count():

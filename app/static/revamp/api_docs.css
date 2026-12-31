@@ -102,7 +102,7 @@ padding:8px 16px;border-radius:999px;cursor:pointer;text-decoration:none;color:v
 border:1px solid var(--line-strong);background:rgba(255,255,255,.03);
 transition:border-color .15s ease,background .15s ease}
 .btn-ghost:hover{border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.07)}
-.btn-ghost--xs{font-size:11.5px;padding:3px 10px}
+.btn-ghost--xs{font-size:11.5px;padding:3px 10px;vertical-align:middle}
 .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;
 padding:2px 8px;border-radius:5px;line-height:1.6;white-space:nowrap}
 .tag--est{color:var(--warn);border:1px solid rgba(245,179,85,.45);background:rgba(245,179,85,.1)}
@@ -225,8 +225,8 @@ font-family:var(--mono);font-size:12.5px;letter-spacing:.08em;color:var(--blue);
 .fold[open] > summary::before{content:"\25BE"}
 .fold > summary:hover{color:var(--ink)}
 .apirow td:first-child{width:80px;padding-right:6px}
-.apirows td:nth-child(2){min-width:240px}
-.apirow__path{display:block;font-family:var(--mono);font-size:13px;color:var(--ink);overflow-wrap:anywhere;margin-bottom:4px}
+.apirows td:nth-child(2){min-width:360px;white-space:nowrap}
+.apirow__path{display:inline-block;vertical-align:middle;margin-right:6px;font-family:var(--mono);font-size:13px;color:var(--ink)}
 .apirow__err{font-family:var(--mono);font-size:12.5px;color:var(--dim);white-space:nowrap}
 .code-block{display:grid;gap:0;border:1px solid rgba(123,97,255,.2);border-radius:12px;
 background:rgba(8,10,16,.72);overflow:hidden;min-width:0}

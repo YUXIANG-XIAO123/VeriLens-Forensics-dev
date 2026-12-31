@@ -3,17 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<base href="/static/revamp/">
 <title>VeriLens · API 开放平台（内测）</title>
 <meta name="description" content="VeriLens 明鉴 API 开放平台（内测）：按域挂内核的单张图片篡改取证接口。HTTP Basic 口令、单张同步返回；价格与套餐为示意。">
-<link rel="stylesheet" href="api_docs.css?v=20261231a">
-<script defer src="api_docs.js?v=20261231a"></script>
+<link rel="stylesheet" href="/static/revamp/api_docs.css?v=20261231a">
+<script defer src="/static/revamp/api_docs.js?v=20261231a"></script>
 </head>
 <body>
 <div class="page">
 
   <nav class="nav" aria-label="站点">
-  <img src="assets/mark_mingjian.svg" alt="" width="38" height="38">
+  <img src="/static/revamp/assets/mark_mingjian.svg" alt="" width="38" height="38">
   <b>明鉴</b><span class="sub">API 开放平台</span>
   <div class="links">
   <a href="/">首页</a>
@@ -106,6 +105,9 @@
   <li><a class="toc__link" href="#api">05 接口参考</a></li>
   <li><a class="toc__link" href="#vs">06 同行对照</a></li>
   <li><a class="toc__link" href="#pricing">07 价目与算账</a></li>
+  <li><a class="toc__link" href="#estimator">08 算一算</a></li>
+  <li><a class="toc__link" href="#apply">09 接入申请</a></li>
+  <li><a class="toc__link" href="#faq">10 常见问题</a></li>
   </ol>
   </nav>
 
@@ -177,7 +179,7 @@
   </div>
 
   <p class="note" style="margin-top:14px">证据解读的取值只有三档：<code>usable</code> 可用（仅供辅助筛查）｜<code>limited</code> 受限（需人工复核）｜<code>unusable</code> 不可用（不能据此判断）。未知取值一律按「受限 · 需人工复核」处理。</p>
-  <p class="note">报告与存证：PDF 报告标注所用内核与本次生效的判读参数（<code>w_deep</code>、<code>conflict_deep_max</code>、<code>conflict_trad_min</code>、<code>deep_timeout</code>），参数为默认值时报告里不单列参数行、只在 <code>params_nondefault</code> 里标记；送检文件落盘并记 SHA-256。</p>
+  <p class="note">报告与存证：PDF 报告会标注所用内核；仅当判读参数偏离默认值时，报告才附一行参数（<code>w_deep</code>、<code>conflict_deep_max</code>、<code>conflict_trad_min</code>、<code>deep_timeout</code>），默认值下报告里没有这一行、只在 <code>params_nondefault</code> 里标记；送检文件落盘并记 SHA-256。</p>
   <p class="note">SHA-256 只证明从它被计算的那一刻起文件没再变过，不能证明采集之前就是真的。</p>
 
   <h3 class="ep__secTitle" style="margin:22px 0 8px">三档口径（分层检出率）</h3>
@@ -275,7 +277,7 @@
 
   <details class="fold" style="margin-top:14px">
   <summary>怎么拿到口令</summary>
-  <p class="calc__assume">口令由维护者设置 <code>VERILENS_AUTH=用户名:口令</code> 后单独告知，渠道和发送你的演示口令是同一个。本页本身也在口令后面，当前不支持自助注册、没有申请表单——需要的话用下一节的接入申请模板。</p>
+  <p class="calc__assume">口令由维护者设置 <code>VERILENS_AUTH=用户名:口令</code> 后单独告知，渠道和发送你的演示口令是同一个。本页本身也在口令后面，当前不支持自助注册、没有申请表单——需要的话用页面末尾「<a href="#apply">接入申请</a>」一节的模板。</p>
   </details>
 
   <p class="disclaim">当前版本是内测版：单一部署、单一口令、无配额与计费。接口路径与返回字段是真实的、可直接调通；本页的价格、套餐与同行对照为示意，最终以商务报价与合同为准。</p>
@@ -926,7 +928,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <p class="note"><code>api[]</code> 是本服务当前的路由清单（含本接口自身）；页面上的 22 条接口与它逐条对应，其余见 <code>GET /api/health</code> 的实际返回。</p>
   </section>
 
-  <h3 class="ep__secTitle" style="margin-top:6px">缓存可只清结果</h3>
+  <h3 class="ep__secTitle" style="margin-top:6px">缓存只清结果，不动证据</h3>
   <p class="note"><code>POST /api/cache/clear</code> 只清结果缓存（<code>outputs/cache</code> 的 JSON），不删证据图与报告——删了会让旧报告失效；清完再分析同一张图会走真推理。</p>
   </article>
 
@@ -939,7 +941,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <td><span class="badge badge--get">GET</span></td>
   <td><code class="apirow__path">/api/status</code> <button type="button" class="btn-ghost btn-ghost--xs" data-copy="GET /api/status" aria-label="复制 GET /api/status">复制</button></td>
   <td>运行环境自检：版本、内核就绪、目录与依赖检查；无</td>
-  <td><code>version</code> / <code>checked_at</code> / <code>kernels[]</code> / <code>checks[]</code> / <code>summary</code></td>
+  <td><code>version</code> / <code>checked_at</code> / <code>kernels[]</code> / <code>summary</code>（<code>overall</code> / <code>passed</code> / <code>warn</code> / <code>fail</code>）</td>
   <td class="apirow__err">—</td>
   </tr>
   <tr class="apirow" data-method="GET" data-path="/api/audit">
@@ -1181,7 +1183,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <caption class="sr-only">增值项与示意价</caption>
   <thead><tr><th scope="col">项目</th><th scope="col">示意价</th><th scope="col">说明</th></tr></thead>
   <tbody>
-  <tr><td>PDF 鉴定报告（超出含内份数）</td><td>¥8/份</td><td>标注内核与本次判读参数；参数为默认值时不单列参数行；不具司法鉴定文书效力</td></tr>
+  <tr><td>PDF 鉴定报告（超出含内份数）</td><td>¥8/份</td><td>标注所用内核；仅当判读参数偏离默认值时才附参数行；不具司法鉴定文书效力</td></tr>
   <tr><td>同源版本归组、复核队列</td><td>不计费</td><td>随分析次数；同一案例内的版本对照不单独收费</td></tr>
   <tr><td>存证归档</td><td>内测期不单独计费</td><td>保留策略与容量上限待定，上线前写进条款</td></tr>
   <tr><td>私有化部署 / 本地引擎授权</td><td>¥80,000–150,000/年/实例（示意）</td><td>需立项评估（部署、运维、更新机制都要单独谈）</td></tr>
@@ -1197,9 +1199,9 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <thead><tr><th scope="col">每月分析量</th><th scope="col">按量 ¥0.50/次</th><th scope="col">团队版 ¥1,500 含 5,000</th><th scope="col">业务版 ¥6,000 含 30,000</th><th scope="col">该量最省</th><th scope="col">折合单次</th></tr></thead>
   <tbody>
   <tr><td>1,000</td><td>¥500</td><td>¥1,500</td><td>¥6,000</td><td>按量</td><td>¥0.50</td></tr>
-  <tr><td>10,000</td><td>¥5,000</td><td>¥3,250</td><td>¥6,000</td><td>团队版</td><td>¥0.33</td></tr>
+  <tr><td>10,000</td><td>¥5,000</td><td>¥3,250</td><td>¥6,000</td><td>团队版</td><td>¥0.325</td></tr>
   <tr><td>50,000</td><td>¥25,000</td><td>¥17,250</td><td>¥11,000</td><td>业务版</td><td>¥0.22</td></tr>
-  <tr><td>200,000</td><td>¥100,000</td><td>¥69,750</td><td>¥48,500</td><td>业务版</td><td>¥0.24</td></tr>
+  <tr><td>200,000</td><td>¥100,000</td><td>¥69,750</td><td>¥48,500</td><td>业务版</td><td>¥0.2425</td></tr>
   </tbody>
   </table>
   </div>
@@ -1208,7 +1210,6 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
   <p class="disclaim">所有价格为示意，未含税、未含折扣，最终以商务报价为准；测算不含误判与返工成本，不构成收益承诺。</p>
   <ol class="list list--num">
-  <li>本页所有价格为示意，未含税、未含折扣，最终以商务报价为准；不构成收益承诺。</li>
   <li>结论是技术线索，不构成法律意见，不能替代司法鉴定；报告不具司法鉴定文书效力。</li>
   <li>当前为内测：单一部署、单一口令、无可用性与并发承诺；可能随时停机维护。</li>
   <li>送检材料会在服务端落盘存证（原文件 + SHA-256 + 报告）。请勿上传你不希望被留存的内容；保留与删除策略以正式条款为准。</li>
@@ -1240,9 +1241,10 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <button type="button" class="calc__preset" data-preset="200000">200,000</button>
   </div>
   </div>
-  <label class="calc__check" for="estPrivate">
-  <input type="checkbox" id="estPrivate"> 数据不能出内网（按私有化算）
-  </label>
+  <div class="calc__check">
+  <input type="checkbox" id="estPrivate">
+  <label for="estPrivate">数据不能出内网（按私有化算）</label>
+  </div>
   <div>
   <button type="button" class="btn-ghost" id="estReset">重置</button>
   </div>
@@ -1254,7 +1256,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <div class="calc__stat"><span class="calc__k">折合单次</span><span class="calc__num" id="estUnit">¥0.325</span></div>
   <div class="calc__stat"><span class="calc__k">相对按量省</span><span class="calc__num" id="estSaving">¥1,750</span></div>
   <div class="calc__stat"><span class="calc__k">人工对比</span><span class="calc__num" id="estHuman">人工 ¥30,000–¥130,000（比方案贵 ¥26,750–¥126,750）</span></div>
-  <p class="calc__summary" id="estSummary" aria-live="polite">每月 10,000 次，按示意价最省的是团队版：¥3,250/月，折合 ¥0.33/次；同样的量人工逐张看约 ¥30,000–¥130,000。</p>
+  <p class="calc__summary" id="estSummary" aria-live="polite">每月 10,000 次，按示意价最省的是团队版：¥3,250/月，折合 ¥0.325/次；同样的量人工逐张看约 ¥30,000–¥130,000。</p>
   <p class="calc__note" id="estNote" role="note">比按量省 ¥1,750</p>
   </div>
   </div>
@@ -1372,7 +1374,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </details>
   <details class="faq__q">
   <summary>有控制台、用量账单、发票吗？</summary>
-  <p>都没有。现在只有一条 HTTP Basic 口令和这一页价目。对账靠 <code>GET /api/audit</code> 的操作记录与我们的台账；开票与合同以商务确认为准。</p>
+  <p>都没有。现在只有一条 HTTP Basic 口令和这一页价目。<code>GET /api/audit</code> 能查到操作记录，但它不是账单（没有汇总、没有计费字段）；对账以商务台账为准，开票与合同以商务确认为准。</p>
   </details>
   <details class="faq__q">
   <summary>有可用性承诺吗？</summary>
@@ -1380,7 +1382,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </details>
   <details class="faq__q">
   <summary>报告能拿去报案或起诉吗？</summary>
-  <p>不能当司法鉴定意见书。它是技术线索：标注内核与参数、可复算。正式鉴定要走有资质的机构；这一页也不会对外承诺任何法律效力。</p>
+  <p>不能当司法鉴定意见书。它是技术线索：标注内核、可复算（判读参数偏离默认时才附参数行）。正式鉴定要走有资质的机构；这一页也不会对外承诺任何法律效力。</p>
   </details>
   <details class="faq__q">
   <summary>为什么价格写「示意」？</summary>
@@ -1542,7 +1544,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <div class="demo__num">04</div>
   <h2>归档</h2>
   <p>一句话结论、可疑区域、证据解读与 PDF 报告，一并落进案例。</p>
-  <p class="demo__hint">报告标注所用内核与参数，可复算。</p>
+  <p class="demo__hint">报告标注所用内核；判读参数偏离默认时才附参数行，可复算。</p>
   </div>
   <div class="demo__art">
   <svg viewBox="0 0 220 160" role="img" aria-label="报告归档与可复算标注">
