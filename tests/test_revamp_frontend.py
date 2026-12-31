@@ -359,3 +359,38 @@ def test_f16_version_fallback_text():
     idx = _read(REVAMP / "index.html")
     assert "本地源码运行 · 未标记发布版本" in idx
     assert "未写入（本地运行目录无 VERSION）" not in idx
+
+
+def test_status_probe_and_audit_block_are_not_duplicated():
+    """首屏只能探一次 /api/status、操作记录与 toReport 守卫只挂一次。
+
+    2026-12-31 QA 发现：`index.html` 里「操作记录折叠区（AUDIT_EVENTS / auditLoaded /
+    renderAudit / toggle IIFE）+ 顶栏健康点 IIFE + toReport 点击守卫」整段被贴了两遍
+    （两段逐字节相同），后果是首屏 /api/status 发 2 次、监听重复绑 2 次：
+    功能上不炸，但每次进页面多一个请求、多一份监听。这里把「只应有一份」锁住。
+    """
+    idx = _read(REVAMP / "index.html")
+    assert idx.count("var AUDIT_EVENTS") == 1
+    assert idx.count("var auditLoaded") == 1
+    assert idx.count("function renderAudit") == 1
+    assert idx.count('RV.getJSON("/api/audit?limit=50")') == 1
+    assert idx.count('closest("a#toReport")') == 1, "toReport 守卫只应挂一次"
+    # /api/status 恰好两处，各有职责：① 运行状态分区 loadStatus；② 顶栏健康点（进页面探一次）
+    assert idx.count('RV.getJSON("/api/status")') == 2, \
+        "只应有 loadStatus 与顶栏健康点各一处（多出来就是又贴重了）"
+    assert idx.count("function loadStatus") == 1
+
+
+def test_copytext_falls_back_to_exec_command_when_clipboard_rejected():
+    """复制兜底：剪贴板 API 被拒（无权限 / 非安全上下文）时回退 execCommand('copy')。
+
+    以前 writeText reject 就直接返回 false，用户只看到「复制失败」，
+    在 http 打开或浏览器拒权时基本等于复制不可用。
+    """
+    js = _read(REVAMP / "revamp.js")
+    assert "function legacyCopy(" in js
+    assert 'document.execCommand("copy")' in js
+    assert "return legacyCopy(text);" in js, "writeText 被拒时要走回退，不能直接返回 false"
+    assert "return Promise.resolve(legacyCopy(text));" in js, "API 不可用时也要能复制"
+    # 临时 textarea 必须清理（否则每次复制都在 body 里留一个节点）
+    assert "ta.parentNode.removeChild(ta)" in js

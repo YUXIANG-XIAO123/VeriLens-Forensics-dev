@@ -201,20 +201,41 @@
     return lines.join("\n");
   }
 
+  /* 老路子（选中 + execCommand）：剪贴板 API 不可用或被拒时兜底。
+     两种常见失败场景：① 用 http 打开（剪贴板 API 只在安全上下文可用）；
+     ② 用户/浏览器拒绝了权限。这两种情况下 writeText 要么不存在、要么 reject，
+     以前直接返回 false，用户只看到「复制失败」—— 现在再试一次老办法。 */
+  function legacyCopy(text) {
+    var ta = null;
+    var ok = false;
+    try {
+      ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) { /* 个别浏览器不支持 */ }
+      ok = !!document.execCommand("copy");
+    } catch (e2) {
+      ok = false;
+    } finally {
+      /* 临时节点一定要清掉，否则 body 里会攒下一堆隐藏 textarea */
+      if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+    }
+    return ok;
+  }
+
   function copyText(text) {
     if (!text) return Promise.resolve(false);
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { return true; })
-        .catch(function () { return false; });
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () {
+        return legacyCopy(text);      /* 被拒（无权限 / 非安全上下文）→ 回退老办法 */
+      });
     }
-    try {
-      var ta = document.createElement("textarea");
-      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      var ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return Promise.resolve(ok);
-    } catch (e) { return Promise.resolve(false); }
+    return Promise.resolve(legacyCopy(text));
   }
 
   /* ------------------------------------------------------------ 快捷复制动作（B3）
