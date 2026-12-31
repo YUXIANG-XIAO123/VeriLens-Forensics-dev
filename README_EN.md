@@ -16,9 +16,11 @@
 
 <p align="center"><a href="./README.md">中文</a> · English</p>
 
-<p align="center">
-  <img src="docs/assets/readme/hero.jpg" alt="Pro view: verdict card, read-out panel, decision basis">
-</p>
+## Demo
+
+![Live demo](docs/assets/readme/demo.gif)
+
+<p align="center"><sub>A real screen recording, compressed to GIF: upload a sample image, confirm the detected image type, run the analysis, read the verdict in the general view, open the evidence reading, send the same file again, then switch to the pro view for the decision basis and the read-out panel</sub></p>
 
 ## What it is for
 
@@ -40,13 +42,7 @@ replaces the accuracy claim with three things that survive scrutiny:
 | Tampered? | Suspicion score 0–100 and a risk band (low / mild / medium / high / severe) |
 | Where? | Region boxes on the original image, mask and heatmap in one coordinate system |
 | How? | Tampering method notes (splice, local repaint, text replacement) with the basis |
-| Usable? | Evidence reading: usable / reference only / needs manual review, with reasons |
-
-## Demo
-
-![Live demo](docs/assets/readme/demo.gif)
-
-<p align="center"><sub>A real screen recording, compressed to GIF: upload a sample image, confirm the detected image type, run the analysis, read the verdict in the general view, open the evidence reading, send the same file again, then switch to the pro view for the decision basis and the read-out panel</sub></p>
+| Usable? | Evidence reading: usable (screening aid only) / limited (needs manual review) / unusable, with reasons |
 
 ## Screens
 
