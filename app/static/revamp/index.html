@@ -96,6 +96,7 @@
           </span>
           <!-- 选中后由此图「盖住」整个送检框（object-fit: cover），不再另起一个预览框 -->
           <img id="preview" class="rv-drop__img" alt="待检图片预览" hidden>
+          <button type="button" class="rv-drop__zoom" id="previewZoom" hidden>查看大图</button>
         </label>
         <input type="file" id="fileInput" class="rv-sr" accept=".png,.jpg,.jpeg,.bmp,.webp">
         <div id="previewBox" style="margin-top: var(--ak-space-3);" hidden>
@@ -232,7 +233,7 @@
       <div class="rv-panel__head rv-panel__head--act">
         <span class="rv-eyebrow">Pending</span>
         <h2>待复核</h2>
-        <p>风险为「中」及以上的检测记录；同一文件重复检测只保留最新一条</p>
+        <p>风险为「中」及以上的最近一次检测记录；同一张图（按文件指纹）重复检测只保留最新一条；最新结论降到「中」以下时自动移出，已人工复核过的保留为「已失效」</p>
         <div class="rv-panel__acts">
           <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingRefresh">刷新列表</button>
           <button type="button" class="ak-button ak-button--outline rv-actbtn" data-resub>重新送检</button>
@@ -240,8 +241,8 @@
       </div>
       <div class="rv-batch rv-pro" id="pendingBatch">
         <label class="rv-batch__all"><input type="checkbox" id="pendingAll"> 全选</label>
-        <span class="rv-batch__count" id="pendingSel">已选 0</span>
-        <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingDoneSel" disabled>批量标记已复核</button>
+        <span class="rv-batch__count" id="pendingSel" role="status" aria-live="polite">已选 0</span>
+        <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingDoneSel" aria-label="批量移除所选" disabled>批量移除所选</button>
         <button type="button" class="ak-button ak-button--outline rv-actbtn" id="pendingCsv">导出 CSV</button>
       </div>
       <div class="rv-arc__stats" id="pendingStats" aria-label="待复核统计"></div>
@@ -258,6 +259,7 @@
           <option value="">全部状态</option>
           <option value="todo">待复核</option>
           <option value="done">已复核</option>
+          <option value="stale">已失效</option>
         </select>
         <select id="pendSort" aria-label="排序方式">
           <option value="newest">最新优先</option>
@@ -687,6 +689,7 @@
     img.dataset.url = objUrl;
     img.src = objUrl;
     img.hidden = false;
+    if ($("previewZoom")) $("previewZoom").hidden = false;
     drop.classList.add("is-filled");
     $("previewBox").hidden = false;
     $("resetBtn").disabled = false;
@@ -750,6 +753,22 @@
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);
   });
   fileInput.addEventListener("change", function () { pickFile(fileInput.files[0]); });
+
+  /* 2026-12-31（F04）：送检预览右下角「查看大图」。
+     它在 <label for="fileInput"> 里，所以必须 preventDefault + stopPropagation 双重拦截 ——
+     少拦一次，点「看大图」就会弹出选文件对话框。 */
+  (function () {
+    var zoom = $("previewZoom");
+    if (!zoom) return;
+    zoom.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var img = $("preview");
+      if (!img || !img.getAttribute("src")) return;
+      RV.lightbox.open(img.getAttribute("src"),
+        state.file ? "送检预览 · " + state.file.name : "送检预览");
+    });
+  })();
 
   /* ---------------------------------------------------------------- 分析 */
   /* 阶段提示：同步请求下拿不到服务端真实进度，故为「估算」推进。
@@ -1166,6 +1185,7 @@
     if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
     img.removeAttribute("src");
     img.hidden = true;
+    if ($("previewZoom")) $("previewZoom").hidden = true;
     drop.classList.remove("is-filled");
     $("previewBox").hidden = true;
     $("domainBox").innerHTML = "";
@@ -1240,14 +1260,42 @@
     return Array.prototype.slice.call(document.querySelectorAll(".rv-batch__pick:checked"))
       .map(function (el) { return el.dataset.pick; });
   }
+  /* 2026-12-31（F06）：批量动作的语义是「移除」，而且必须两步确认 ——
+     一次点击就删掉多条不可撤销，误点代价太高。第一次点只把按钮变成
+     「再点一次确认移除 N 条」（4 秒后自动复位），第二次点才真发请求。
+     选择一变（勾/取消勾）也立刻复位，避免「确认的是 3 条、删的是 5 条」。 */
+  var batchArmed = false, batchTimer = null, batchArmedIds = "";
+
+  function batchResetLabel() {
+    var btn = $("pendingDoneSel");
+    if (!btn) return;
+    var n = batchPicked().length;
+    btn.textContent = "批量移除所选";
+    btn.setAttribute("aria-label", n ? "批量移除所选（已选 " + n + " 条）" : "批量移除所选");
+  }
+  function batchDisarm() {
+    batchArmed = false;
+    batchArmedIds = "";
+    if (batchTimer) { clearTimeout(batchTimer); batchTimer = null; }
+    var btn = $("pendingDoneSel");
+    if (btn) btn.classList.remove("is-armed");
+    batchResetLabel();
+    var sel = $("pendingSel");
+    if (sel) sel.textContent = "已选 " + batchPicked().length;
+  }
   function refreshBatchCount() {
     var n = batchPicked().length;
     var sel = $("pendingSel");
-    if (sel) sel.textContent = "已选 " + n;
     var btn = $("pendingDoneSel");
-    if (btn) btn.disabled = !n;
     var all = $("pendingAll");
     if (all) all.checked = n > 0 && n === document.querySelectorAll(".rv-batch__pick").length;
+    /* 已进入确认态后选择又变了 → 之前的确认作废 */
+    if (batchArmed && batchArmedIds !== batchPicked().join(",")) batchDisarm();
+    if (btn) btn.disabled = !n;
+    if (!batchArmed) {
+      batchResetLabel();
+      if (sel) sel.textContent = "已选 " + n;
+    }
   }
   function bindBatch() {
     var all = $("pendingAll");
@@ -1262,7 +1310,32 @@
       $("pendingDoneSel").addEventListener("click", function () {
         var ids = batchPicked();
         if (!ids.length) return;
-        Promise.all(ids.map(function (id) { return RV.removeReview(id); })).then(function () {
+        var btn = $("pendingDoneSel");
+        var sel = $("pendingSel");
+        if (!batchArmed) {
+          /* 第一次点击：只改文案，不发任何请求 */
+          batchArmed = true;
+          batchArmedIds = ids.join(",");
+          if (btn) {
+            btn.classList.add("is-armed");
+            btn.textContent = "再点一次确认移除 " + ids.length + " 条";
+            btn.setAttribute("aria-label", "再点一次确认移除 " + ids.length + " 条");
+          }
+          if (sel) sel.textContent = "已选 " + ids.length + "（再点一次确认移除）";
+          if (batchTimer) clearTimeout(batchTimer);
+          batchTimer = setTimeout(function () { batchDisarm(); }, 4000);
+          return;
+        }
+        batchArmed = false;
+        if (batchTimer) { clearTimeout(batchTimer); batchTimer = null; }
+        /* 逐条串行删：服务端队列文件是「读-改-写」，并发 DELETE 在 Windows 上会撞 os.replace
+           （WinError 32 → 有的请求 500，那一条其实没删掉，界面却已刷新）。条数本来就不多，串行最稳。 */
+        var chain = Promise.resolve();
+        ids.forEach(function (id) {
+          chain = chain.then(function () { return RV.removeReview(id); });
+        });
+        chain.then(function () {
+          batchArmedIds = "";
           renderPending(); refreshPendingCount();
         });
       });
@@ -1331,6 +1404,8 @@
       if (rf && r.risk_level !== rf) return false;
       if (sf === "todo" && r.review) return false;
       if (sf === "done" && !r.review) return false;
+      /* 2026-12-31（F05）：已复核但最新结论降到「中」以下 → 保留并标失效，可单独筛出来 */
+      if (sf === "stale" && !r.stale) return false;
       return true;
     });
     function when(r) { return r.updated_at || r.added_at || ""; }
@@ -1363,7 +1438,10 @@
         + RV.esc(r.review.decision) + '</span>'
       : '<button type="button" class="ak-button ak-button--outline rv-arc-btn" data-review="'
         + RV.esc(r.id) + '">复核</button>';
+    var reportLink = location.origin + "/report?case_id=" + encodeURIComponent(r.case_id || "")
+      + "&filename=" + encodeURIComponent(r.filename || "");
     return '<article class="rv-pend-card' + (r.review ? " is-reviewed" : "")
+      + (r.stale ? " is-stale" : "")
       + '" data-id="' + RV.esc(r.id) + '" style="animation-delay:' + Math.min(idx, 10) * 22 + 'ms">'
       + (isPro ? '<input type="checkbox" class="rv-batch__pick" data-pick="' + RV.esc(r.id) + '" aria-label="选择该条">' : '')
       + '<button type="button" class="rv-pend-card__thumb" data-preview="' + RV.esc(thumb)
@@ -1383,8 +1461,11 @@
       + '" data-case="' + RV.esc(r.case_id || "") + '" data-file="' + RV.esc(r.filename || "")
       + '" data-kernel="' + RV.esc(kernelRaw) + '">复看结果</button>'
       + reviewTag
-      + '<button type="button" class="ak-button ak-button--outline rv-arc-btn" data-done="'
+      + '<button type="button" class="ak-button ak-button--outline rv-arc-btn" data-remove="'
       + RV.esc(r.id) + '">移除</button>'
+      /* 2026-12-31（B3）：卡片快捷动作 —— 复制报告链接 / 复制完整 SHA256（有指纹才给） */
+      + RV.copyButtonHtml(reportLink, "复制链接", "复制报告链接：" + title)
+      + (r.sha256 ? RV.copyButtonHtml(String(r.sha256), "复制 SHA256", "复制文件指纹 SHA256：" + title) : "")
       + '</div></header>'
       + '<div class="rv-pend-card__grid">'
       + arcKv("可疑度", score, "")
@@ -1393,6 +1474,12 @@
       + arcKv("复核状态", r.review ? "已复核 · " + RV.esc(r.review.decision) : "待人工复核",
               r.review ? "is-low" : "is-none")
       + '</div>'
+      + (r.stale
+        ? '<p class="rv-pend-card__stale"><span class="ak-tag ak-tag--warn">已失效</span> 最新结论：'
+          + RV.esc(r.stale_risk_level || "—") + '（'
+          + RV.esc(r.stale_score === null || r.stale_score === undefined ? "—" : r.stale_score)
+          + ' 分）' + (r.stale_at ? ' · ' + RV.esc(r.stale_at) : '') + '</p>'
+        : '')
       + (r.conclusion ? '<p class="rv-pend-card__concl">结论：' + RV.esc(r.conclusion) + '</p>' : '')
       + (r.review
         ? '<div class="rv-pend-card__reviewdone"><b>' + RV.esc(r.review.decision) + '</b>'
@@ -1460,6 +1547,7 @@
           + '</div>'
           + '<input type="text" class="rv-review__who" maxlength="40" placeholder="复核人（可空）">'
           + '<textarea class="rv-review__note" maxlength="500" rows="2" placeholder="理由：看到了什么、依据哪张图、是否与机器结论一致"></textarea>'
+          + '<p class="rv-review__err" role="alert" hidden></p>'
           + '<div class="rv-review__acts"><button type="button" class="ak-button ak-button--primary" data-save>保存复核</button>'
           + '<button type="button" class="ak-button ak-button--outline" data-cancel>取消</button></div>';
         form.hidden = false;
@@ -1470,24 +1558,42 @@
           e2.stopPropagation();
           var dec = form.querySelector('input[type="radio"]:checked');
           var who = form.querySelector(".rv-review__who").value.trim();
-          var note = form.querySelector(".rv-review__note").value.trim();
-          if (note.length < 4) { form.querySelector(".rv-review__note").focus(); return; }
+          var noteEl = form.querySelector(".rv-review__note");
+          var err = form.querySelector(".rv-review__err");
+          var note = noteEl.value.trim();
+          /* 2026-12-31（F11）：所有失败一律行内说明，整站不用系统弹窗（alert 已全部清除） */
+          function showErr(text) {
+            if (!err) return;
+            err.textContent = text;
+            err.hidden = false;
+          }
+          if (note.length < 4) {
+            showErr("请至少写 4 个字的理由（看到了什么 / 依据哪张图 / 是否与机器结论一致）");
+            noteEl.setAttribute("aria-invalid", "true");
+            noteEl.focus();
+            return;
+          }
+          if (noteEl.removeAttribute) noteEl.removeAttribute("aria-invalid");
+          if (err) { err.hidden = true; err.textContent = ""; }
           RV.reviewQueue(el.dataset.review, { decision: dec ? dec.value : "", reviewer: who, note: note })
             .then(function (res) {
-              if (res && res.success) { renderPending(); refreshPendingCount(); }
-              else { alert((res && res.message) || "保存失败"); }
+              if (res && res.success) { renderPending(); refreshPendingCount(); return; }
+              showErr((res && res.message) || "保存失败，请重试");
+            }).catch(function () {
+              showErr("保存失败（网络异常），请稍后重试");
             });
         });
       });
     });
-    box.querySelectorAll("[data-done]").forEach(function (el) {
+    box.querySelectorAll("[data-remove]").forEach(function (el) {
       el.addEventListener("click", function (ev) {
         ev.stopPropagation();
-        RV.removeReview(el.dataset.done).then(function () {
+        RV.removeReview(el.dataset.remove).then(function () {
           renderPending(); refreshPendingCount();
         });
       });
     });
+    RV.bindCopy(box);
     if (isPro) bindBatch();
     box.querySelectorAll("[data-open]").forEach(function (el) {
       el.addEventListener("click", function () {
@@ -1664,6 +1770,8 @@
       + '</div>'
       + '<div class="rv-arc-card__acts">'
       + (ok ? '<a class="ak-button ak-button--outline rv-arc-btn" href="' + report + '">查看报告</a>' : '')
+      /* 2026-12-31（B3）：卡片快捷动作 —— 复制报告链接 */
+      + RV.copyButtonHtml(location.origin + report, "复制链接", "复制报告链接：" + e.filename)
       + '<button type="button" class="ak-button ak-button--outline rv-arc-btn" data-analyze="'
       + RV.esc(e.filename) + '" data-caseid="' + RV.esc(e.case_id) + '" data-kernel="'
       + RV.esc(kernelRaw) + '">' + (a ? "重新分析" : "分析此文件") + '</button>'
@@ -1688,6 +1796,7 @@
     box.querySelectorAll(".rv-arc-card__thumb img").forEach(function (img) {
       img.addEventListener("error", function () { this.parentNode.classList.add("is-missing"); });
     });
+    RV.bindCopy(box);
   }
   function clearArchiveFilters() {
     if ($("arcKeyword")) $("arcKeyword").value = "";
