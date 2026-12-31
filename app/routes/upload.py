@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
+from ..services import audit_log
 from ..services import same_source
 from ..services import storage
 from ..services.storage import create_case, get_case, handle_upload, list_cases
@@ -50,9 +51,20 @@ def api_upload():
     try:
         result = handle_upload(_read_limited(f), f.filename, case_id=case_id)
     except Exception:  # 兜底，避免 500 暴露内部堆栈
+        audit_log.record_http("upload", case_id=case_id, result="fail", detail={"reason": "exception"})
         return jsonify({"success": False, "message": "上传处理失败，请稍后重试"}), 500
     if not result["success"]:
+        audit_log.record_http("upload", case_id=case_id, result="fail", detail={})
         return jsonify(result), 400
+    saved = result["data"]
+    # 审计：只记指纹前 12 位与大小（不落整份 payload，不落路径）；写失败不影响返回
+    audit_log.record_http(
+        "upload",
+        case_id=saved.get("case_id"),
+        filename=saved.get("filename"),
+        result="ok",
+        detail={"sha256": str(saved.get("sha256") or "")[:12], "size": saved.get("size")},
+    )
     return jsonify(result), 200
 
 

@@ -162,6 +162,9 @@ class DailyImageKernel(KernelAdapter):
     maturity = "experimental"   # 2026-09-19 声明
     domain = "photo"
     label = "自然照片"
+    # F09：本能力包按「整图判定」出结论（深度掩膜 + 像素护栏 + 融合），
+    #   判读参数（深度权重 / 冲突阈值 / 超时）对它不生效 → 前端据此置灰参数台、不带 params。
+    accepts_params = False
     # Issue #84/#75：与 analyze meta（PROVIDER_PROFILE）中的 scope_note 同源同文
     scope_note = ("适用：自然拍摄照片的局部篡改；"
                   "不适用：UI 截图、手机拍摄的文档 / 票据、同图复制")

@@ -186,6 +186,8 @@ class AIGeneratedKernel(KernelAdapter):
     domain = "photo"
     label = "AI 生成鉴别"
     scope_note = PROFILE["scope_note"]
+    # F09：整图 AI 生成判定只有图像级概率，没有定位与融合权重可言 → 判读参数不适用。
+    accepts_params = False
 
     def available(self) -> bool:
         return os.path.isfile(os.path.join(_MODEL_DIR, "config.json"))

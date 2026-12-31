@@ -13,6 +13,7 @@
       POST /api/review/queue        待复核队列（加入一条；仅风险档 中/高/严重 收录）
       POST /api/review/queue/sync   待复核队列（按最新结论同步；降档时移除 / 标失效）
       DELETE /api/review/queue/<id> 待复核队列（移除一条）
+      GET  /api/audit?limit=N       操作审计日志（最近 N 条，默认 50，上限 200）
       GET  /media/uploads/<case>/<file>      送检原图
       GET  /media/artifacts/<kind>/<file>    分析产物图（masks / heatmaps）
 健康：GET /api/health    服务状态（JSON）
@@ -26,6 +27,7 @@ import threading
 from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
 
 from .routes.analyze import analyze_bp
+from .routes.audit import audit_bp
 from .routes.media import media_bp
 from .routes.report import report_bp
 from .routes.review import review_bp
@@ -115,6 +117,7 @@ def create_app() -> Flask:
     app.register_blueprint(media_bp)
     app.register_blueprint(review_bp)
     app.register_blueprint(status_bp)
+    app.register_blueprint(audit_bp)
 
     @app.route("/")
     def index():
@@ -192,6 +195,7 @@ def create_app() -> Flask:
                 "POST /api/review/queue (JSON: case_id, filename, risk_level, score?, conclusion?, sha256?)",
                 "POST /api/review/queue/sync (JSON: case_id, filename, risk_level, score?, sha256?)",
                 "DELETE /api/review/queue/<item_id>",
+                "GET  /api/audit?limit=N (操作审计日志：最近 N 条，默认 50，上限 200)",
                 "GET  /media/uploads/<case_id>/<filename>",
                 "GET  /media/artifacts/<kind>/<filename>",
                 "GET  /report (报告页面)",

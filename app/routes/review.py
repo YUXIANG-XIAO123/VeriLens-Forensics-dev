@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
-from ..services import review_store
+from ..services import audit_log, review_store
 
 review_bp = Blueprint("review", __name__)
 
@@ -37,10 +37,19 @@ def api_review_add():
 
     result = review_store.add_item(body)
     if not result["success"]:
+        audit_log.record_http("review_add", case_id=str(body.get("case_id") or ""),
+                              filename=str(body.get("filename") or ""), result="fail", detail={})
         return jsonify(result), 400
 
+    inner = result["data"]
+    item = inner["item"]
+    audit_log.record_http(
+        "review_add", case_id=item.get("case_id"), filename=item.get("filename"),
+        result=inner["action"],
+        detail={"risk_level": item.get("risk_level") or "", "deduped": inner.get("deduped", 0)},
+    )
     # 已存在则更新（200），新增则 201 —— 便于前端区分
-    status = 200 if result["data"]["action"] == "updated" else 201
+    status = 200 if inner["action"] == "updated" else 201
     return jsonify(result), status
 
 
@@ -59,6 +68,25 @@ def api_review_sync():
     result = review_store.sync_item(body)
     if not result["success"]:
         return jsonify(result), 400
+
+    inner = result["data"]
+    action = inner.get("action")
+    if action in ("added", "updated"):
+        item = inner.get("item") or {}
+        audit_log.record_http(
+            "review_add", case_id=item.get("case_id"), filename=item.get("filename"),
+            result=action,
+            detail={"risk_level": item.get("risk_level") or "",
+                    "deduped": inner.get("deduped", 0)},
+        )
+    elif action in ("retired", "stale"):
+        # 降档：未复核 → 已移除；已复核 → 保留并标失效。两条都留一行审计
+        audit_log.record_http(
+            "review_retire", case_id=str(body.get("case_id") or ""),
+            filename=str(body.get("filename") or ""), result=action,
+            detail={"prev_risk_level": inner.get("prev_risk_level") or "",
+                    "score": body.get("score")},
+        )
     return jsonify(result), 200
 
 
@@ -75,6 +103,12 @@ def api_review_record(item_id: str):
     )
     if not result["success"]:
         return jsonify(result), 400 if "结论" in result["message"] else 404
+    item = result["data"]["item"]
+    audit_log.record_http(
+        "review_record", case_id=item.get("case_id"), filename=item.get("filename"),
+        result=str(body.get("decision") or ""),
+        detail={"reviewer": str(body.get("reviewer") or "")},
+    )
     return jsonify(result), 200
 
 
@@ -83,4 +117,7 @@ def api_review_remove(item_id: str):
     result = review_store.remove_item(item_id)
     if not result["success"]:
         return jsonify(result), 404
+    # 审计：条目已删，只记 id 与「非批量」标记（详情见 detail）
+    audit_log.record_http("review_remove", result="removed",
+                          detail={"item_id": item_id, "batch": False})
     return jsonify(result), 200

@@ -4,11 +4,20 @@
 - 各内核（open_vmunet / doc_unet / ui_unet / traditional / daily_image）实现同一抽象接口
 - 上层（编排/融合/前端）只依赖 get_provider / analyze 的统一返回 dict
 - 任何内核失败都返回 status="failed" + 中文 message，绝不抛异常（Fail Gracefully）
+
+对外文本（note / scope_note）统一过 `redact_paths()`：本机绝对路径不外露，只留相对名。
 """
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Optional
+
+_ROOT = Path(__file__).resolve().parents[2]   # 仓库根（用于把绝对路径换成相对名）
+
+_WIN_ABS = re.compile(r"[A-Za-z]:[\\/][^\s\"'<>|，。；;、）)\]】]*")
+_POSIX_ABS = re.compile(r"(?<![\w.])/(?:[\w.\-\u4e00-\u9fff]+/)+[\w.\-\u4e00-\u9fff]*")
 
 _REGISTRY: dict[str, type["KernelAdapter"]] = {}
 # 默认内核优先级（get_provider() 无参时按此顺序取第一个 available）。
@@ -22,6 +31,44 @@ _PRIORITY = ("open_vmunet", "doc_unet", "ui_unet", "traditional", "daily_image")
 # ai_generated（整图 AI 生成鉴别）排在可选项首位：与其它内核并列展示，不参与默认选择。
 _LIST_ORDER = ("ai_generated", "dfst", "open_vmunet", "doc_unet", "ui_unet",
                "traditional", "daily_image")
+
+
+def _root_variants(extra_roots=()) -> list[str]:
+    """项目根的各种写法（正斜杠 / 反斜杠），便于把绝对路径整段替换掉。"""
+    out: list[str] = []
+    for raw in (str(_ROOT),) + tuple(str(r) for r in (extra_roots or ())):
+        if not raw:
+            continue
+        for variant in (raw, raw.replace("\\", "/"), raw.replace("/", "\\")):
+            if variant and variant not in out:
+                out.append(variant)
+    return out
+
+
+def _last_segment(text: str) -> str:
+    """取路径末段名（`…/weights/ui_unet.pt` → `ui_unet.pt`）。"""
+    parts = [p for p in re.split(r"[\\/]+", text.rstrip("\\/")) if p]
+    return parts[-1] if parts else ""
+
+
+def redact_paths(text: str, extra_roots=()) -> str:
+    """对外文本脱敏：把本机绝对路径换成相对名，不泄露部署目录。
+
+    - 项目根（正 / 反斜杠两种写法）→ 整段去掉，只留后面的相对部分；
+    - 其余盘符路径（`X:\\…`）与以 `/` 开头的多段路径 → 末段名。
+
+    中文标点、括号、句读一概不动；非字符串 / 空串原样返回（幂等）。
+    """
+    if not isinstance(text, str) or not text:
+        return text
+    out = text
+    for root in _root_variants(extra_roots):
+        for sep in ("\\", "/"):
+            out = out.replace(root + sep, "")
+        out = out.replace(root, "")
+    out = _WIN_ABS.sub(lambda m: _last_segment(m.group(0)), out)
+    out = _POSIX_ABS.sub(lambda m: _last_segment(m.group(0)), out)
+    return out
 
 
 class KernelAdapter(ABC):
@@ -50,6 +97,12 @@ class KernelAdapter(ABC):
     #   前端不得再硬编码 provider → 适用说明的映射表。
     #   空串 = 未登记适用范围（前端如实显示「未登记适用范围」，不猜测）。
     scope_note: str = ""
+
+    # F09（2026-12）：该内核是否吃「判读参数」（深度权重 / 冲突阈值 / 超时）。
+    #   False = 整图判定类内核：前端据此把参数台置灰、文案改写为「不适用」，
+    #   并且请求体不带 params（避免给出「调了参数其实没用」的假象）。
+    #   缺省 True：未知内核按「参数有效」处理，保守但不会误伤。
+    accepts_params: bool = True
 
     def note(self) -> str:
         """可用性补充说明（可选）。空串 = 无补充。
@@ -96,13 +149,18 @@ def get_provider(name: Optional[str] = None) -> Optional[KernelAdapter]:
 
 
 def list_providers() -> list[dict]:
-    """[{provider, label, available, scope_note, note, selectable}]，供前端内核状态展示。
+    """[{provider, label, available, scope_note, note, selectable, accepts_params}]。
 
     scope_note（Issue #84 / #75）：内核自述的适用域声明；前端据此显示
     「该内核适用什么」，不再维护本地硬编码映射表。
 
     selectable（2026-11-16）：False = 内部内核，前端不得放进下拉；
     但仍下发标签，供结果页把「深度通道用的是谁」显示为中文。
+
+    accepts_params（F09）：该内核是否吃判读参数。前端据此置灰参数台 / 不带 params ——
+    能力边界由后端声明，前端不硬编码 provider 名单。
+
+    note / scope_note 一律过 `redact_paths()`：本机绝对路径不外露。
     """
     out = []
     for key in _LIST_ORDER:
@@ -110,6 +168,8 @@ def list_providers() -> list[dict]:
         if cls:
             inst = cls()
             out.append({"provider": key, "label": cls.label, "available": inst.available(),
-                        "scope_note": cls.scope_note, "note": inst.note(),
-                        "selectable": getattr(cls, "selectable", True)})
+                        "scope_note": redact_paths(cls.scope_note),
+                        "note": redact_paths(inst.note()),
+                        "selectable": getattr(cls, "selectable", True),
+                        "accepts_params": bool(getattr(cls, "accepts_params", True))})
     return out

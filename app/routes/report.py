@@ -18,6 +18,7 @@ import os
 
 from flask import Blueprint, jsonify, render_template, request, send_file, send_from_directory
 
+from ..services import audit_log
 from ..services import report_generator as reports
 
 report_bp = Blueprint("report", __name__)
@@ -61,11 +62,17 @@ def api_report_generate():
 
     image = analysis.get("image") if isinstance(analysis.get("image"), dict) else None
     result = reports.generate_report(analysis, image=image)
+    case_id = (image or {}).get("case_id") or ""
+    filename = (image or {}).get("filename") or ""
     if not result["success"]:
+        audit_log.record_http("report_generate", case_id=case_id, filename=filename,
+                              result="fail", detail={})
         return jsonify(result), 500
 
     data = result["data"]
     data["download_url"] = f"/api/report/download/{data['report_id']}"
+    audit_log.record_http("report_generate", case_id=case_id, filename=filename, result="ok",
+                          detail={"report_id": data["report_id"]})
     return jsonify({"success": True, "data": data}), 201
 
 

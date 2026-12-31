@@ -21,6 +21,7 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request
 
 from ..services import analysis, storage
+from ..services import audit_log
 from ..services import domain_guess
 from ..services.status_text import build_notices
 
@@ -200,6 +201,8 @@ def api_analyze():
                                    guess_domain=_gdom, guess_confidence=_gconf,
                                    selection_source=_src, params=params)
     if "error" in result:
+        audit_log.record_http("analyze", case_id=image["case_id"], filename=image["filename"],
+                              result="failed", detail={"reason": str(result["error"])[:120]})
         return jsonify({"success": False, "message": result["error"]}), 400
 
     final = result["final"]
@@ -240,7 +243,20 @@ def api_analyze():
     }
     if final.get("status") == "failed":
         # 两路皆不可用：无可用结论（§13.4），按失败语义返回，但保留原始输出便于排查
+        audit_log.record_http(
+            "analyze", case_id=image["case_id"], filename=image["filename"], result="failed",
+            detail={"score": final.get("score"), "risk_level": final.get("risk_level") or "",
+                    "kernel_used": result.get("kernel_used") or "",
+                    "params_nondefault": bool(final.get("params_nondefault"))},
+        )
         return jsonify({"success": False, "message": final["conclusion"], "data": payload}), 503
+    # 审计：一次成功的分析留一行（分数 / 档位 / 实际内核 / 是否非默认参数）
+    audit_log.record_http(
+        "analyze", case_id=image["case_id"], filename=image["filename"], result="ok",
+        detail={"score": final.get("score"), "risk_level": final.get("risk_level") or "",
+                "kernel_used": result.get("kernel_used") or "",
+                "params_nondefault": bool(final.get("params_nondefault"))},
+    )
     return jsonify({"success": True, "data": payload}), 200
 
 

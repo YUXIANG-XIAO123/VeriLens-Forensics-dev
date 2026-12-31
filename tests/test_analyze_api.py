@@ -297,6 +297,17 @@ def test_check_image_size_ok(tmp_path):
     assert analysis.check_image_size(str(p)) == (True, "ok")
 
 
+def test_kernels_endpoint_exposes_accepts_params():
+    """F09：判读参数的能力边界由后端下发 —— 整图判定类内核不吃参数。"""
+    kernels = _client().get("/api/kernels").get_json()["data"]["kernels"]
+    flags = {k["provider"]: k.get("accepts_params") for k in kernels}
+    assert all(isinstance(v, bool) for v in flags.values()), "每个内核都要有 accepts_params 布尔标记"
+    assert flags["daily_image"] is False, "能力包按整图判定出结论，判读参数不适用"
+    assert flags["ai_generated"] is False, "整图 AI 生成鉴别只有图像级概率，判读参数不适用"
+    for name in ("dfst", "open_vmunet", "doc_unet", "ui_unet", "traditional"):
+        assert flags[name] is True, f"{name} 应当吃判读参数"
+
+
 # ------------------------------------------------ 限额读与请求体上限（F21）
 
 def _big_bytes(size: int) -> bytes:
