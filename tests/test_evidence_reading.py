@@ -87,7 +87,7 @@ def test_branch5_degraded():
     r = build_reading(_final(score=50.0, status="degraded"), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "只有模型检测出分" in r["headline"]
+    assert "只有一项结果可用" in r["headline"]
 
 
 def test_branch6_fallback():
@@ -96,7 +96,7 @@ def test_branch6_fallback():
                              localization={"source": "traditional"}), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "模型检测这次不可用" in r["headline"]
+    assert "检测不完整" in r["headline"]
 
 
 def test_branch7_conflict_traditional():
@@ -105,7 +105,7 @@ def test_branch7_conflict_traditional():
                              localization={"source": "traditional"}), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "最终分按规则检测结果给出" in r["headline"]
+    assert "按其中一项给出分数" in r["headline"]
 
 
 def test_branch8_conflict_not_traditional():
@@ -114,14 +114,14 @@ def test_branch8_conflict_not_traditional():
                              localization={"source": "deep"}), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "不采用规则检测结果" in r["headline"]
+    assert "分数仅供参考" in r["headline"]
 
 
 def test_branch9_above_threshold():
     r = build_reading(_final(score=46.0, risk_level="高"), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "usable"
-    assert "45 分复核判据" in r["headline"]
+    assert "发现可疑迹象" in r["headline"]
     assert "高置信" not in _all_text(r)
 
 
@@ -130,25 +130,24 @@ def test_branch10_boundary_45_is_mid():
     r = build_reading(_final(score=45.0, risk_level="中"), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "limited"
-    assert "未达复核判据" in r["headline"]
-    assert "中" in r["headline"]
+    assert "少量疑点" in r["headline"]
 
 
 def test_branch10_mid_range():
     r = build_reading(_final(score=30.0, risk_level="中"), {}, {}, _interp())
     assert r["usability"] == "limited"
-    assert "未达复核判据" in r["headline"]
+    assert "少量疑点" in r["headline"]
 
 
 def test_branch11_low():
     r = build_reading(_final(score=0.0), {}, {}, _interp())
     _assert_shape(r)
     assert r["usability"] == "usable"
-    assert "未发现达到判据" in r["headline"]
+    assert "未发现明显改动" in r["headline"]
     text = " ".join(r["limits"])
-    assert "有效区分" in text
+    assert "能分出原图与改图" in text
     assert "存在漏检" not in text          # 不得说「存在漏检」
-    assert "原图本身已过线" in text
+    assert "11 对" in text
 
 
 # ------------------------------------------------------------------ 其他约束

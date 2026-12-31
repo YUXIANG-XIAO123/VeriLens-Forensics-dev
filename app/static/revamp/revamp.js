@@ -686,18 +686,18 @@
       + '<button type="button" class="rv-params__reset" id="paramReset">复位</button>'
       + '</span></div>'
       + '<div class="rv-params__read" id="paramRead">'
-      + '<span class="rv-params__readk">复算</span>'
+      + '<span class="rv-params__readk">预览</span>'
       + '<span class="rv-params__reads" id="paramNowBig">—</span>'
       + '<span class="rv-params__readd" id="paramDelta">与原值一致</span>'
       + '</div>'
       + (noWeight
-        ? '<p class="rv-param__note">该内核为整图判定，没有融合权重；只有复核线可调。</p>'
+        ? '<p class="rv-param__note">整图判定模式不涉及权重；只有复核线可调。</p>'
         : '<label class="rv-param"><span class="rv-param__k">深度权重<i class="rv-param__tag">改分数</i></span>'
           + '<span class="rv-param__v" id="paramWv">' + w0.toFixed(2) + '</span>'
           + '<input type="range" id="paramW" min="0.5" max="1" step="0.05" value="' + w0 + '"'
           + (wOn ? "" : " disabled") + '></label>'
           + '<p class="rv-param__note">'
-          + (wOn ? "深度分与传统分在最终分里的占比" : "本图判定走传统通道，权重不参与；复核线仍可拖")
+          + (wOn ? "模型分与规则分在最终分里的占比" : "本次判定以规则分为主，权重不参与；复核线仍可拖")
           + '</p>')
       + '<label class="rv-param"><span class="rv-param__k">复核线<i class="rv-param__tag">只改档位</i></span>'
       + '<span class="rv-param__v" id="paramCv">45</span>'
@@ -705,8 +705,8 @@
       + '<p class="rv-param__note" id="paramCnote">只决定档位怎么标，不改分数、不改区域</p>'
       + '<dl class="rv-params__out"><dt>当前</dt><dd id="paramNow">—</dd>'
       + '<dt>原始</dt><dd id="paramOrig">—</dd></dl>'
-      + '<p class="rv-params__hint">分数按后端同一公式重算，档位由复核线决定；'
-      + '区域、归档结论与 PDF 报告不变。</p>'
+      + '<p class="rv-params__hint">这里只是预览：按调整后的参数重算分数和档位，'
+      + '原图和已保存的报告不受影响。</p>'
       + '</aside>';
   }
 
@@ -790,7 +790,7 @@
       var badge = document.getElementById("paramBadge");
       if (badge) badge.hidden = !((s !== s0) || (lv !== lv0));
       var cn = document.getElementById("paramCnote");
-      if (cn) cn.textContent = "复核线 " + cut + "：≤" + cut + " 记「中」，超过记「高」；12 / 25 分界不变";
+      if (cn) cn.textContent = "复核线 " + cut + " 分：不超过记「中」，超过记「高」";
 
     }
 
@@ -865,7 +865,7 @@
          提示如果还留在默认折叠的结论块里，等于没提示。 */
       + (interpNotices ? '<div class="ak-notice-stack rv-verdict-card__notices">' + interpNotices + '</div>' : '')
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
-      + '<p class="rv-param-badge" id="paramBadge" hidden>参数已改 · 以下是本地复算，归档结论不变</p>'
+      + '<p class="rv-param-badge" id="paramBadge" hidden>当前按调整后的参数预览，未写入报告</p>'
       + '<div class="rv-kpis">'
       + '<span class="rv-kpi"><span class="rv-kpi__label">风险档</span>'
       + '<span class="rv-kpi__value" id="kpiRisk">' + esc(level) + '</span></span>'

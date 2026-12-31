@@ -205,9 +205,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "规则检测这次不可用，本次只有模型检测出分",
-            "next_step": "先当参考；需要对照的话，等环境恢复后重测，或直接人工核对。",
-            "limits": ["只有一项检测出分，缺少另一项对照，分数不能单独作为判断依据。"],
+            "headline": "检测不完整，本次只有一项结果可用",
+            "next_step": "本次结果仅作参考；建议稍后重测，或直接核对原始文件。",
+            "limits": ["本次只完成一项检测，缺少交叉对照，分数不能单独作为判断依据。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -217,9 +217,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "模型检测这次不可用，分数来自规则检测",
+            "headline": "检测不完整，本次结果仅供参考",
             "next_step": _ASK_EVIDENCE,
-            "limits": ["位置和分数都来自规则检测，缺少模型检测的对照。"],
+            "limits": ["位置和分数来自其中一项检测，缺少另一项对照。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -229,9 +229,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "模型与规则检测结论不一致，最终分按规则检测结果给出",
+            "headline": "检测结果存在分歧，本次按其中一项给出分数",
             "next_step": _ASK_EVIDENCE,
-            "limits": ["模型检测未发现明显改动，本次最终分来自规则检测。"],
+            "limits": ["两项检测结果存在分歧，本次按其中一项给出分数。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -241,9 +241,9 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "limited",
-            "headline": "模型与规则检测结论不一致，最终分不采用规则检测结果",
-            "next_step": "两边结论对不上，建议拿原始文件和标出的区域人工对照看一眼。",
-            "limits": ["两边对不上只作提示，本次最终分并非按规则检测给出。"],
+            "headline": "检测结果存在分歧，本次分数仅供参考",
+            "next_step": "两项检测结论对不上，建议拿原始文件和标出的区域人工对照。",
+            "limits": ["两项结果对不上，本次分数只作参考。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -253,23 +253,22 @@ def build_reading(final: dict, deep: dict | None = None,
         return {
             "available": True,
             "usability": "usable",
-            "headline": "达到本系统 45 分复核判据的图像线索",
+            "headline": "发现可疑迹象，建议进一步核查",
             "next_step": ("建议拿原始文件与标出的区域对照核查；"
-                          "本结果说明「需要进一步核查」，不等于「已确认修改」。"),
-            "limits": ["技术线索不等于改图事实，最终认定需人工核对。", _SCOPE_NOTE],
+                          "这个结果表示还需要进一步确认，不能认定图片已被改过。"),
+            "limits": ["分数偏高不等于已经确认被修改，最终认定需人工核对。", _SCOPE_NOTE],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
 
     # ---------------------------------------------------------------- 分支 10
     if score > 12:
-        band = final.get("risk_level") or "中"
         return {
             "available": True,
             "usability": "limited",
-            "headline": "存在线索，未达复核判据（当前档位：%s）" % band,
-            "next_step": "拿原始凭证对照看一眼再判断；没到判据线，不构成处理依据。",
-            "limits": ["未达判据，不构成处置依据。"],
+            "headline": "发现少量疑点，建议对照原图判断",
+            "next_step": "建议对照原始文件核对后再判断；本次结果仅作参考，不能作为处理依据。",
+            "limits": ["本次结果仅作参考，不能单独作为处理依据。"],
             "basis": _basis_basic(final, tech),
             "tech": tech,
         }
@@ -278,12 +277,11 @@ def build_reading(final: dict, deep: dict | None = None,
     return {
         "available": True,
         "usability": "usable",
-        "headline": "未发现达到判据的技术线索",
-        "next_step": "可以结合其他证据判断；要确认的话，请调取原始文件。",
+        "headline": "未发现明显改动迹象",
+        "next_step": "可以结合其他材料判断；如需确认，请核对原始文件。",
         "limits": [
-            "未检出不等于未修改。在一组 12 对真实 PS 改价样本中，形成有效区分的结果为 11/12；"
-            "其中一张原图本身已过线，故不计入有效检出（该批 12 张改图均过线，不存在被漏检的改图）。"
-            "该结果仅适用于该批样本和规则检测路径，不代表本图的判断概率或总体检出率。",
+            "没发现明显改动，不代表一定没改过；建议结合原始文件和其他材料综合判断。",
+            "在一组 12 对真实改图样本里，有 11 对能分出原图与改图；该比例只适用于那批样本，不代表本图的准确率。",
             _SCOPE_NOTE,
         ],
         "basis": _basis_basic(final, tech),

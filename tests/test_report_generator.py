@@ -396,7 +396,7 @@ def test_report_pdf_contains_reading_sections(tmp_path):
     # 2026-12-05：报告版式按《图片篡改鉴定报告模板》重排，证据解读改为「六、分析说明」
     assert "六、分析说明" in compact
     assert "可用性：可用·仅供辅助筛查" in compact
-    assert "达到本系统45分复核判据" in compact
+    assert "发现可疑迹象" in compact
     assert "下一步" in compact and "不能推出" in compact
 
 
@@ -414,8 +414,8 @@ def test_report_pdf_score_45_says_not_reached(tmp_path):
                                                          risk_text="中风险"))
     r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
     compact = "".join(_pdf_text(r["data"]["path"]).split())
-    assert "未达复核判据" in compact
-    assert "达到本系统45分复核判据" not in compact
+    assert "少量疑点" in compact
+    assert "发现可疑迹象" not in compact
 
 
 def test_report_pdf_traditional_channel_wording(tmp_path):
@@ -424,7 +424,7 @@ def test_report_pdf_traditional_channel_wording(tmp_path):
     analysis = _mock_analysis(tmp_path, **final)
     r = rg.generate_report(analysis, out_dir=tmp_path / "reports")
     compact = "".join(_pdf_text(r["data"]["path"]).split())
-    assert "最终分按规则检测结果给出" in compact
+    assert "检测结果存在分歧" in compact
     assert "模型发现异常" not in compact
 
 

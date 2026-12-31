@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261231a">
+<link rel="stylesheet" href="revamp.css?v=20261231b">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -139,8 +139,8 @@
         <!-- 2026-11-20：右列此前下半段全空，补一条「怎么读这次结果」的口径说明 -->
         <dl class="rv-scale rv-gen">
           <div class="rv-scale__row"><dt>可疑度</dt><dd>0–100，分数越高表示越可能存在改动</dd></div>
-          <div class="rv-scale__row"><dt>复核线</dt><dd>45 分以上判为达到复核判据</dd></div>
-          <div class="rv-scale__row"><dt>结论性质</dt><dd>技术线索，不替代人工认定</dd></div>
+          <div class="rv-scale__row"><dt>复核线</dt><dd>超过 45 分，建议人工复核</dd></div>
+          <div class="rv-scale__row"><dt>结论性质</dt><dd>结果仅供参考，不能代替人工认定</dd></div>
           <div class="rv-scale__row"><dt>适用范围</dt><dd>由所选检测模式决定，确认前会给出提示</dd></div>
         </dl>
         <div class="rv-actions">
@@ -168,10 +168,10 @@
         <span class="rv-paramtable__caret" aria-hidden="true"></span>
       </summary>
       <div class="rv-paramtable__body">
-        <p class="rv-paramtable__desc" id="paramDesc">默认值即契约 §12 取值；改动只对本次分析生效；使用非默认参数时报告会标注。</p>
+        <p class="rv-paramtable__desc" id="paramDesc">括号内为推荐默认值；调整只对本次分析生效，并在报告中注明。</p>
         <div class="rv-paramtable__grid">
           <label class="rv-paramtable__field" data-pfield="w_deep">
-            <span class="rv-paramtable__k">深度通道权重</span>
+            <span class="rv-paramtable__k">深度权重</span>
             <code class="rv-paramtable__code">w_deep</code>
             <input type="number" id="ppWDeep" min="0.5" max="1" step="0.05" value="0.7" inputmode="decimal">
             <span class="rv-paramtable__hint">0.50–1.00 · 步进 0.05 · 默认 0.70</span>
@@ -197,7 +197,7 @@
         </div>
         <div class="rv-paramtable__acts">
           <button type="button" class="ak-button ak-button--outline rv-actbtn" id="ppReset">恢复默认</button>
-          <span class="rv-paramtable__msg" id="ppMsg" role="status">当前为默认参数，请求体不带 params</span>
+          <span class="rv-paramtable__msg" id="ppMsg" role="status">当前为默认参数</span>
         </div>
       </div>
     </details>
@@ -380,7 +380,7 @@
   </div>
 </div>
 
-<script src="revamp.js?v=20261231a"></script>
+<script src="revamp.js?v=20261231b"></script>
 <script>
 (function () {
   "use strict";
@@ -1074,7 +1074,7 @@
     if (desc) {
       desc.textContent = off
         ? "当前检测模式按整图判定出结论，判读参数不生效；本次按默认参数执行，报告不会标注参数。"
-        : "默认值即契约 §12 取值；改动只对本次分析生效；使用非默认参数时报告会标注。";
+        : "括号内为推荐默认值；调整只对本次分析生效，并在报告中注明。";
     }
     if (off) {
       var chip = $("paramChip");
@@ -1082,7 +1082,7 @@
       var msg = $("ppMsg");
       if (msg) {
         msg.classList.remove("is-bad");
-        msg.textContent = "整图判定 · 判读参数不适用：本次请求体不带 params";
+        msg.textContent = "整图判定 · 判读参数不适用：本次按默认参数执行";
       }
     } else {
       ppRender();
@@ -1125,13 +1125,13 @@
     if (msg) {
       msg.classList.toggle("is-bad", !r.off && r.invalid.length > 0);
       msg.textContent = r.off
-        ? "整图判定 · 判读参数不适用：本次请求体不带 params"
+        ? "整图判定 · 判读参数不适用：本次按默认参数执行"
         : (r.invalid.length
           ? "参数超出范围：" + r.invalid.map(function (f) { return f.key; }).join(" / ")
             + "（已标红，无法提交）"
           : (r.nondefault
-            ? "非默认参数：本次请求体将带上 params，报告会标注"
-            : "当前为默认参数，请求体不带 params"));
+            ? "已调整参数：本次按新参数分析，并在报告中注明"
+            : "当前为默认参数"));
     }
     return r;
   }
