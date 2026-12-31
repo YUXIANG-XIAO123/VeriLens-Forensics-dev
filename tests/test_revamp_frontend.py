@@ -396,3 +396,57 @@ def test_f06_batch_remove_runs_serially():
     idx = _read(REVAMP / "index.html")
     assert "var chain = Promise.resolve();" in idx
     assert "chain = chain.then(function () { return RV.removeReview(id); });" in idx
+
+
+# ============================================================ T05 新增契约断言（2026-12-31）
+
+def test_b1_b2_status_page_wiring():
+    """B1/B2 前端接线：操作记录折叠区（兄弟节点，不替换 #statusBody）+ 顶栏健康提示。"""
+    idx = _read(REVAMP / "index.html")
+    assert 'getJSON("/api/audit' in idx, "运行状态页未接 /api/audit"
+    assert 'id="auditBox"' in idx and 'id="auditList"' in idx
+    assert 'id="statusBody"' in idx, "审计区不得替换 #statusBody（既有断言）"
+    assert "healthDot" in idx
+    assert "summary" in idx and "overall" in idx, "未读取 /api/status 的 summary"
+    assert "通过 " in idx and "注意 " in idx and "异常 " in idx
+    assert "必需" in idx and "可选" in idx, "自检项要标必需 / 可选"
+    # 折叠区展开才读一次（toggle 会触发两次，必须有已加载标记）
+    assert "auditLoaded" in idx
+    assert "if (!box.open || auditLoaded) return;" in idx
+    # 健康提示：只探一次、失败静默、点击进运行状态
+    assert 'showSection("status")' in idx
+    assert "sum.overall === \"ok\"" in idx
+
+
+def test_f16_version_fallback_text():
+    """F16 前端：本地源码运行没有 VERSION 文件时给可读文案，不展示文件名。"""
+    idx = _read(REVAMP / "index.html")
+    assert "本地源码运行 · 未标记发布版本" in idx
+    assert "未写入（本地运行目录无 VERSION）" not in idx
+
+
+# ============================================================ T05 新增契约断言（2026-12-31）
+
+def test_b1_b2_status_page_wiring():
+    """B1/B2 前端接线：操作记录折叠区（兄弟节点，不替换 #statusBody）+ 顶栏健康提示。"""
+    idx = _read(REVAMP / "index.html")
+    assert 'getJSON("/api/audit' in idx, "运行状态页未接 /api/audit"
+    assert 'id="auditBox"' in idx and 'id="auditList"' in idx
+    assert 'id="statusBody"' in idx, "审计区不得替换 #statusBody（既有断言）"
+    assert "healthDot" in idx
+    assert "summary" in idx and "overall" in idx, "未读取 /api/status 的 summary"
+    assert "通过 " in idx and "注意 " in idx and "异常 " in idx
+    assert "必需" in idx and "可选" in idx, "自检项要标必需 / 可选"
+    # 折叠区展开才读一次（toggle 会触发两次，必须有已加载标记）
+    assert "auditLoaded" in idx
+    assert "if (!box.open || auditLoaded) return;" in idx
+    # 健康提示：只探一次、失败静默、点击进运行状态
+    assert 'showSection("status")' in idx
+    assert "sum.overall === \"ok\"" in idx
+
+
+def test_f16_version_fallback_text():
+    """F16 前端：本地源码运行没有 VERSION 文件时给可读文案，不展示文件名。"""
+    idx = _read(REVAMP / "index.html")
+    assert "本地源码运行 · 未标记发布版本" in idx
+    assert "未写入（本地运行目录无 VERSION）" not in idx
