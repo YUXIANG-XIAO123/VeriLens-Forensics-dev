@@ -152,6 +152,7 @@ def test_main_templates_untouched_by_revamp():
 # ============================================================ 2026-12-31 新增契约断言（§6.2）
 # 无 npm / 无 jsdom：仍用「源码切片 + 关键字」锁行为契约，行为级冒烟靠无头截图复验。
 
+
 def test_f02_param_panel_owns_w0_and_uses_actual_kernel():
     """F02：bindParamPanel 自带 w0（原来跨函数引用外层局部变量 → 拖滑块抛 ReferenceError）；
     整图判定的判据改成「实际执行内核」（used === "ai_generated"），不再用 tradW === 0 猜。"""
@@ -258,72 +259,6 @@ def test_f02_f03_regressions_hold_with_default_gate_visible():
 
 # ============================================================ T04 新增契约断言（2026-12-31）
 
-def test_f06_batch_remove_is_two_step_and_renamed():
-    """F06：批量动作改名「批量移除所选」+ 两步式行内确认；单条按钮由 data-done 改 data-remove。"""
-    idx = _read(REVAMP / "index.html")
-    assert "批量标记已复核" not in idx
-    assert "批量移除" in idx
-    assert "data-done" not in idx and "data-remove" in idx
-    assert "is-armed" in idx and "再点一次确认移除" in idx
-    assert "batchArmed" in idx, "两步确认要有 armed 状态"
-    # 第一次点击必须在 armed 分支里 return —— 只有第二次才发 delete
-    i = idx.index("$(\"pendingDoneSel\").addEventListener")
-    block = idx[i:i + 1400]
-    assert "if (!batchArmed)" in block and "return;" in block
-    # 自动复位（4 秒）与「选择一变就复位」
-    assert "batchTimer = setTimeout" in idx
-    assert "batchDisarm()" in idx
-
-
-def test_f11_no_system_dialogs_and_inline_review_error():
-    """F11：整站禁用 alert/confirm/prompt；复核理由不足与保存失败都给行内提示。"""
-    idx = _read(REVAMP / "index.html")
-    assert "alert(" not in idx
-    assert "confirm(" not in idx and "prompt(" not in idx
-    assert "rv-review__err" in idx
-    assert "请至少写 4 个字的理由" in idx
-    assert 'role="alert"' in idx
-    assert 'aria-invalid' in idx
-
-
-def test_f05_stale_tag_filter_and_pending_copy():
-    """F05：已复核后被降档的条目保留并标「已失效」；筛选能单独筛出来；口径文案仍保留旧子串。"""
-    idx = _read(REVAMP / "index.html")
-    assert 'value="stale"' in idx, "筛选下拉缺少「已失效」"
-    assert "r.stale" in idx
-    assert "已失效" in idx
-    assert "最新结论：" in idx
-    assert "只保留最新一条" in idx, "F05 新文案必须保留该子串（既有断言）"
-    assert "同一张图（按文件指纹）" in idx
-
-
-def test_b3_card_copy_actions():
-    """B3：待复核卡 2 个复制按钮（链接 / SHA256）、档案卡 1 个（链接）、结果卡 1 个（SHA256）；
-    统一走 RV.copyText，按钮带 aria-label，纯前端零依赖。"""
-    idx = _read(REVAMP / "index.html")
-    js = _read(REVAMP / "revamp.js")
-    assert idx.count("RV.copyButtonHtml(") >= 3
-    assert "复制链接" in idx and "复制 SHA256" in idx
-    assert js.count('data-copy="') >= 1
-    assert "bindCopy" in js and "navigator.clipboard" in js
-    assert 'role="status"' in js, "复制结果要播报（role=status）"
-    assert "已复制" in js and "复制失败" in js
-
-
-def test_f04_preview_zoom_does_not_open_file_picker():
-    """F04 页面侧：送检预览右下角「查看大图」在 <label> 内 —— 必须 preventDefault + stopPropagation 双拦截。"""
-    idx = _read(REVAMP / "index.html")
-    assert 'id="previewZoom"' in idx and "查看大图" in idx
-    i = idx.index('var zoom = $("previewZoom")')
-    block = idx[i:i + 900]
-    assert "ev.preventDefault();" in block
-    assert "ev.stopPropagation();" in block
-    assert "RV.lightbox.open(" in block
-    assert '$("previewZoom").hidden = false;' in idx, "选图后角标要出现"
-    assert '$("previewZoom").hidden = true;' in idx, "重新送检后角标要收回"
-
-
-# ============================================================ T04 新增契约断言（2026-12-31）
 
 def test_f06_batch_remove_is_two_step_and_renamed():
     """F06：批量动作改名「批量移除所选」+ 两步式行内确认；单条按钮由 data-done 改 data-remove。"""
@@ -400,32 +335,6 @@ def test_f06_batch_remove_runs_serially():
 
 # ============================================================ T05 新增契约断言（2026-12-31）
 
-def test_b1_b2_status_page_wiring():
-    """B1/B2 前端接线：操作记录折叠区（兄弟节点，不替换 #statusBody）+ 顶栏健康提示。"""
-    idx = _read(REVAMP / "index.html")
-    assert 'getJSON("/api/audit' in idx, "运行状态页未接 /api/audit"
-    assert 'id="auditBox"' in idx and 'id="auditList"' in idx
-    assert 'id="statusBody"' in idx, "审计区不得替换 #statusBody（既有断言）"
-    assert "healthDot" in idx
-    assert "summary" in idx and "overall" in idx, "未读取 /api/status 的 summary"
-    assert "通过 " in idx and "注意 " in idx and "异常 " in idx
-    assert "必需" in idx and "可选" in idx, "自检项要标必需 / 可选"
-    # 折叠区展开才读一次（toggle 会触发两次，必须有已加载标记）
-    assert "auditLoaded" in idx
-    assert "if (!box.open || auditLoaded) return;" in idx
-    # 健康提示：只探一次、失败静默、点击进运行状态
-    assert 'showSection("status")' in idx
-    assert "sum.overall === \"ok\"" in idx
-
-
-def test_f16_version_fallback_text():
-    """F16 前端：本地源码运行没有 VERSION 文件时给可读文案，不展示文件名。"""
-    idx = _read(REVAMP / "index.html")
-    assert "本地源码运行 · 未标记发布版本" in idx
-    assert "未写入（本地运行目录无 VERSION）" not in idx
-
-
-# ============================================================ T05 新增契约断言（2026-12-31）
 
 def test_b1_b2_status_page_wiring():
     """B1/B2 前端接线：操作记录折叠区（兄弟节点，不替换 #statusBody）+ 顶栏健康提示。"""
