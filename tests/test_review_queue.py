@@ -9,11 +9,17 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+import time
+from pathlib import Path
 
 import pytest
 
 from app.app import create_app
 from app.services import review_store, storage
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(autouse=True)
@@ -659,3 +665,129 @@ def test_read_queue_retries_after_permission_error(_isolate_uploads, monkeypatch
         r = review_store.add_item(_entry(filename="second.jpg", sha256="e" * 64))
     assert r["success"] is True
     assert review_store.count() == 2, "读重试成功后应在新旧两条之上追加，而不是把旧的覆盖掉"
+
+
+# ============================================================ 跨进程文件锁（2026-12-31）
+# 线上是 gunicorn 多 worker（多个独立进程）：threading.RLock 只管单进程，跨进程仍会
+# 「A 读旧 → B 读旧 → A 写 → B 覆盖」。这层靠 <队列文件>.lock 上的 flock / msvcrt 锁。
+# 多进程测试用子进程（subprocess）而不是 multiprocessing：Windows 上 multiprocessing 的
+# spawn 语义要求被测函数可被重新 import，测试模块不在包里时很容易踩坑。
+
+_CHILD_ADD = """
+import sys
+from app.services import review_store
+
+up, tag, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+for i in range(n):
+    entry = {"case_id": "conc", "filename": "%s-%02d.jpg" % (tag, i), "risk_level": "高",
+             "score": 60.0, "sha256": ("%s%03d" % (tag, i)).ljust(64, "0")}
+    r = review_store.add_item(entry, upload_dir=up)
+    if not r.get("success"):
+        raise SystemExit("add failed: %r" % (r,))
+sys.stdout.write("ok")
+"""
+
+_CHILD_HOLD = """
+import sys, time
+from app.services import review_store
+
+with review_store._file_lock(review_store._lock_path(sys.argv[1])):
+    sys.stdout.write("locked\\n")
+    sys.stdout.flush()
+    time.sleep(1.5)
+"""
+
+_CHILD_WAIT = """
+import sys, time
+from app.services import review_store
+
+t0 = time.time()
+with review_store._file_lock(review_store._lock_path(sys.argv[1])):
+    sys.stdout.write("%.3f" % (time.time() - t0))
+"""
+
+
+def test_lock_file_sits_next_to_queue(_isolate_uploads):
+    review_store.add_item(_entry(filename="lockfile.jpg", sha256="8" * 64))
+    lock = _isolate_uploads / (review_store.QUEUE_NAME + ".lock")
+    assert lock.is_file(), "跨进程锁文件应建在队列同目录（uploads/ 已在 .gitignore 内）"
+
+
+def test_two_processes_adding_concurrently_do_not_lose_rows(tmp_path):
+    """两个独立进程各入 20 条 → 合计 40 条、id 全不同（丢更新就凑不齐 40）。"""
+    up = str(tmp_path / "uploads")
+    procs = [subprocess.Popen([sys.executable, "-c", _CHILD_ADD, up, tag, "20"], cwd=str(ROOT),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+             for tag in ("a", "b")]
+    outs = [p.communicate(timeout=180) for p in procs]
+    for p, (out, err) in zip(procs, outs):
+        assert p.returncode == 0, f"子进程失败：{err[-800:]}"
+        assert out.strip() == "ok", out
+
+    data = review_store.list_items(up)["data"]
+    assert data["count"] == 40, "两个进程各 20 条 → 40 条，不能互相覆盖"
+    ids = {x["id"] for x in data["items"]}
+    assert len(ids) == 40
+    names = sorted(x["filename"] for x in data["items"])
+    assert names[0] == "a-00.jpg" and names[-1] == "b-19.jpg"
+
+
+def test_file_lock_serializes_two_processes(tmp_path):
+    """A 进程握着锁时，B 进程要等它放行（等不到就说明文件锁没生效）。"""
+    up = str(tmp_path / "uploads")
+    holder = subprocess.Popen([sys.executable, "-c", _CHILD_HOLD, up], cwd=str(ROOT),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "locked", "持锁子进程没起来"
+        t0 = time.time()
+        waiter = subprocess.run([sys.executable, "-c", _CHILD_WAIT, up], cwd=str(ROOT),
+                                capture_output=True, text=True, timeout=120)
+        total = time.time() - t0
+    finally:
+        holder.wait(timeout=60)
+
+    assert waiter.returncode == 0, waiter.stderr[-800:]
+    waited = float(waiter.stdout.strip())
+    assert waited >= 0.4, f"第二个进程应被锁挡住（实测只等了 {waited:.3f}s，总耗时 {total:.3f}s）"
+
+
+def test_queue_ops_are_reentrant_within_one_thread(tmp_path):
+    """sync_item → add_item 会嵌套：同一线程不能自己把自己锁死（文件锁按 fd 算，重入必须短路）。"""
+    up = tmp_path / "uploads"
+    r = review_store.sync_item(_entry(filename="reentrant.jpg", sha256="7" * 64,
+                                      risk_level="高"), upload_dir=up)
+    assert r["success"] is True and r["data"]["action"] == "added"
+    r2 = review_store.sync_item(_entry(filename="reentrant.jpg", sha256="7" * 64,
+                                       risk_level="低", score=3.0), upload_dir=up)
+    assert r2["success"] is True and r2["data"]["action"] == "retired"
+    assert review_store.count(up) == 0
+
+
+def test_file_lock_open_retries_on_transient_permission_error(tmp_path, monkeypatch):
+    """Windows 并发创建同名锁文件会瞬时 PermissionError（实测 200 次撞 1 次）。
+
+    那时如果直接「降级成只有进程内锁」，恰好是「两个进程都在第一批写」的窗口 ——
+    就是丢更新的现场。所以打开锁文件本身要退避重试，不能一次失败就降级。
+    """
+    import builtins
+
+    up = tmp_path / "uploads"
+    up.mkdir(parents=True, exist_ok=True)
+    lock = review_store._lock_path(str(up))
+    real_open = builtins.open
+    calls = {"n": 0}
+
+    def flaky_open(file, *args, **kwargs):
+        if str(file).endswith(".lock"):
+            calls["n"] += 1
+            if calls["n"] <= 2:
+                raise PermissionError(13, "另一个程序正在使用此文件")
+        return real_open(file, *args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(builtins, "open", flaky_open)
+        with review_store._file_lock(lock):
+            pass
+
+    assert calls["n"] == 3, "前两次打开失败应重试到第三次才成功"
+    assert lock.is_file()

@@ -17,20 +17,29 @@
 
 并发（2026-12-31）
 ------------------
-队列是**一个 JSON 文件的读-改-写**，所以两件事必须同时做到：
+队列是**一个 JSON 文件的读-改-写**，所以三层都要做到：
     · 进程内：所有复合操作都在 `_LOCK`（`threading.RLock`）里串行 —— 否则并发的
       DELETE / POST 会各自读到旧内容再各自写回（丢更新，甚至只剩最后一条）；
-    · 跨进程：Windows 上 `os.replace` 会被「文件正被占用」挡掉（PermissionError /
+    · 跨进程：线上是 gunicorn 多 worker（多个独立进程），线程锁管不到 —— 再加一把
+      **文件锁** `<队列文件>.lock`（POSIX 用 `fcntl.flock`，Windows 用 `msvcrt.locking`，
+      都是标准库，不引依赖）。拿锁顺序固定：先 `_LOCK` 再文件锁（不会死锁）；
+    · 文件占用：Windows 上 `os.replace` 还会被「文件正被占用」挡掉（PermissionError /
       WinError 32），故读与写都做短暂退避重试（3 次，20ms 递增）。重试仍失败时
       **不假装成功**：写操作把异常抛给调用方，读操作按「读不到」返回空列表。
+
+    文件锁拿不到时（锁文件所在目录不可写等）**降级**为只有进程内锁 —— 读还要能读出来，
+    写会在 `_write_queue` 那步如实失败，不静默成功。
 
 返回结构沿用 storage 层约定：{"success": bool, "data": ..., "message": "中文原因"}
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
+import inspect
 import json
+import os
 import threading
 import time
 from datetime import datetime
@@ -54,17 +63,150 @@ _IO_RETRIES = 3
 _IO_RETRY_DELAY = 0.02  # 秒；第 n 次失败后退避 n × 20ms
 
 
+
+def _lock_path(upload_dir=None) -> Path:
+    """跨进程锁文件：与队列同目录的 `<队列名>.lock`（uploads/ 已在 .gitignore 内）。"""
+    qp = _queue_path(upload_dir)
+    return qp.with_name(qp.name + ".lock")
+
+
+if os.name == "nt":  # pragma: no cover - 平台分支，另一支在 Linux CI 上跑
+    import msvcrt
+
+    def _lock_handle(fh):
+        """锁住第 0 字节（msvcrt 语义：从当前文件位置起锁 n 字节）。"""
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+
+    def _unlock_handle(fh):
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _lock_handle(fh):
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+
+    def _unlock_handle(fh):
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
+@contextlib.contextmanager
+def _file_lock(lock_path: Path):
+    """跨进程互斥（阻塞拿锁）。两种失败要区别对待：
+
+    · 锁文件建不出来 / 打不开（目录只读等）→ **降级**放行：读还得读得出来，
+      写会在 `_write_queue` 那步如实失败（不静默成功）；
+    · 文件锁拿不到（别的进程一直占着；Windows 上 msvcrt 自己会等约 10s 再报错）→
+      **不降级**，异常抛给调用方 —— 宁可这次失败，也不能在没锁的情况下读旧值覆盖别人。
+
+    ★ 打开锁文件本身要重试：Windows 上两个进程同时 `open(同一个新文件, "a+b")`
+      会瞬时 `PermissionError`（实测 200 次里会撞到 1 次）。如果这时直接降级，
+      恰好是「两个进程都在第一批写」的窗口 —— 那正是丢更新的现场（实测丢过 1 条）。
+    """
+    fh = None
+    for attempt in range(_IO_RETRIES):
+        try:
+            lock_path.parent.mkdir(parents=True, exist_ok=True)
+            # "a+b"：不截断既有锁文件；Windows 的 msvcrt.locking 要求文件至少 1 字节可锁
+            fh = open(lock_path, "a+b")
+            break
+        except Exception:  # noqa: BLE001 —— 可能是并发的瞬时占用，退避再试
+            fh = None
+            if attempt == _IO_RETRIES - 1:
+                break
+            time.sleep(_IO_RETRY_DELAY * (attempt + 1))
+    if fh is None:  # 真的建不出来：降级为只有进程内锁（见 docstring）
+        yield
+        return
+
+    try:
+        try:
+            fh.seek(0, os.SEEK_END)
+            if fh.tell() == 0:
+                fh.write(b"\0")     # 给 Windows 留一个可锁的字节
+                fh.flush()
+        except Exception:  # noqa: BLE001 —— 哨兵字节写失败不影响拿锁（POSIX 不需要它）
+            pass
+        _lock_handle(fh)
+        try:
+            yield
+        finally:
+            try:
+                _unlock_handle(fh)
+            except Exception:  # noqa: BLE001 —— 释放失败不应盖掉业务异常
+                pass
+    finally:
+        try:
+            fh.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+_SIGNATURES: dict = {}
+
+
+def _upload_dir_of(fn, args, kwargs):
+    """从这次调用的实参里取 upload_dir（位置 / 关键字 / 默认值都认）。"""
+    sig = _SIGNATURES.get(fn)
+    if sig is None:
+        try:
+            sig = inspect.signature(fn)
+        except (TypeError, ValueError):  # pragma: no cover
+            return None
+        _SIGNATURES[fn] = sig
+    try:
+        bound = sig.bind(*args, **kwargs)
+    except TypeError:  # pragma: no cover
+        return None
+    bound.apply_defaults()
+    return bound.arguments.get("upload_dir")
+
+
+# 每个线程当前是否已在「队列临界区」里（用于同线程嵌套时不重复拿文件锁）
+_TL = threading.local()
+
+
+@contextlib.contextmanager
+def _queue_guard(upload_dir=None):
+    """一次「读-改-写」的完整互斥：进程内 RLock → 跨进程文件锁。
+
+    拿锁顺序全局固定（先线程锁、后文件锁），所以不会死锁。
+    同线程嵌套（`sync_item` → `add_item` / `retire_item`）只拿一次锁：
+    `flock` 是「按打开的文件描述符」算的，同一线程再开一个 fd 对同一文件加锁
+    会被自己挡住（死锁），必须用嵌套计数短路。
+    """
+    with _LOCK:
+        depth = getattr(_TL, "depth", 0)
+        if depth:
+            _TL.depth = depth + 1
+            try:
+                yield
+            finally:
+                _TL.depth = depth
+            return
+        with _file_lock(_lock_path(upload_dir)):
+            _TL.depth = 1
+            try:
+                yield
+            finally:
+                del _TL.depth
+
+
 def _locked(fn):
-    """把整次「读-改-写」放进进程锁 —— 队列是一个 JSON 文件的读改写，
+    """把整次「读-改-写」放进 **进程内锁 + 跨进程文件锁** —— 队列是一个 JSON 文件的读改写，
     两步之间必须没有别人插进来，否则会互相覆盖（丢更新）。
 
-    `RLock` 可重入：`sync_item` 里再调 `add_item` / `retire_item` 不会自锁。
-    读操作（list_items / count）同样进锁：让调用方看到的总是一份完整快照。
+    进程内 `RLock` 挡住同进程多线程；跨进程靠 `<队列>.lock` 文件锁（gunicorn 多 worker
+    是多个独立进程，线程锁管不到）。读操作（list_items / count）同样进锁：
+    让调用方看到的总是一份完整快照。
     """
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
-        with _LOCK:
+        upload_dir = _upload_dir_of(fn, args, kwargs)
+        with _queue_guard(upload_dir):
             return fn(*args, **kwargs)
 
     return wrapper
