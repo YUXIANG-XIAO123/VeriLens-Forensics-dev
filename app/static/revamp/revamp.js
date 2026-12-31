@@ -853,6 +853,9 @@
 
     /* —— 结论卡：第一屏只给结论，依据收在下面的按钮里 —— */
     var usedLabel = used ? kernelLabel(used) : "—";
+    /* 2026-12-31：结论卡整体重排 —— 左侧放大的分数盘，右侧是结论 / 来源 / 建议；
+       四项指标单独成条；状态提示（实验性 / 结果不一致等）移到指标条下方、铺满整行，
+       不再和结论抢中间那一列。 */
     html += '<section class="rv-verdict-card">'
       + '<div class="rv-verdict-card__row">'
       + '<div class="ak-gauge' + (level === "高" || level === "严重" ? " ak-gauge--warning" : "") + '"'
@@ -861,11 +864,18 @@
       + '<span class="ak-gauge__value" id="gaugeVal">' + (score === null ? "—" : esc(score)) + '</span>'
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div class="rv-verdict-card__body">'
-      /* 2026-12-31（F03）：状态提示从 01 块提到结论卡 —— 通用模式默认展开的是证据图，
-         提示如果还留在默认折叠的结论块里，等于没提示。 */
-      + (interpNotices ? '<div class="ak-notice-stack rv-verdict-card__notices">' + interpNotices + '</div>' : '')
+      + '<div class="rv-verdict-card__verdict">'
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
       + '<p class="rv-param-badge" id="paramBadge" hidden>当前按调整后的参数预览，未写入报告</p>'
+      + '</div>'
+      + '<p class="rv-verdict-card__meta">结果取自：'
+      + esc(CHANNEL_TEXT[f.final_channel] || "—")
+      + (mn && mn.headline
+        ? '<span class="rv-pro"> · 手法：' + esc(mn.headline) + '</span>'
+        : '')
+      + '</p>'
+      + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
+      + '</div></div>'
       + '<div class="rv-kpis">'
       + '<span class="rv-kpi"><span class="rv-kpi__label">风险档</span>'
       + '<span class="rv-kpi__value" id="kpiRisk">' + esc(level) + '</span></span>'
@@ -880,14 +890,9 @@
       + esc(trad.score === null || trad.score === undefined ? "—" : trad.score)
       + '</span></span>'
       + '</div>'
-      + '<p class="rv-verdict-card__meta">结果取自：'
-      + esc(CHANNEL_TEXT[f.final_channel] || "—")
-      + (mn && mn.headline
-        ? '<span class="rv-pro"> · 手法：' + esc(mn.headline) + '</span>'
-        : '')
-      + '</p>'
-      + '</div></div>'
-      + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
+      /* 2026-12-31（F03）：状态提示从 01 块提到结论卡 —— 通用模式默认展开的是证据图，
+         提示如果还留在默认折叠的结论块里，等于没提示。 */
+      + (interpNotices ? '<div class="ak-notice-stack rv-verdict-card__notices">' + interpNotices + '</div>' : '')
       + (img.sha256
         ? '<p class="rv-verdict-card__hash rv-pro">文件指纹 SHA256：'
           + esc(String(img.sha256).slice(0, 16)) + '…'

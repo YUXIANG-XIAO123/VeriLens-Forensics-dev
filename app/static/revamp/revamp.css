@@ -2891,3 +2891,31 @@ body.rv-noscroll { overflow: hidden; }
 .rv-health__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .rv-health.is-warn { color: #E3A008; }
 .rv-health.is-fail { color: var(--ak-signal-danger, #F0553C); }
+
+/* ---------- 11. 结论卡整体重排（2026-12-31）：大分数盘 + 结论/来源/建议 + 指标条 + 整行提示 ---------- */
+.rv-verdict-card__row { align-items: center; gap: 28px; }
+.rv-verdict-card .ak-gauge { width: 10.5rem; flex: none; }
+.rv-verdict-card .ak-gauge__value { font-size: 3.05rem; }
+.rv-verdict-card .ak-gauge__label,
+.rv-verdict-card .ak-gauge__unit { font-size: .78rem; }
+.rv-verdict-card__body { display: flex; flex-direction: column; gap: 7px; }
+.rv-verdict-card__verdict { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
+.rv-verdict-card__conclusion { margin: 0; }
+.rv-verdict-card__meta { margin: 0; }
+.rv-verdict-card__hint { margin: 0; font-size: .9rem; }
+.rv-verdict-card .rv-kpis { margin-top: 18px; }
+.rv-verdict-card__notices {
+  margin-top: 16px; width: 100%; max-width: none;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+}
+.rv-verdict-card__notices .ak-notice { padding: 13px 18px; }
+.rv-verdict-card__notices .ak-notice__code { padding: 0 12px; min-width: 96px; font-size: .72rem; }
+.rv-verdict-card__notices .ak-notice__body { padding-left: 1.9rem; }
+.rv-verdict-card__notices .ak-notice__title { font-size: 1rem; }
+.rv-verdict-card__notices .ak-notice__message { margin-top: 6px; font-size: .8rem; line-height: 1.6; }
+@media (max-width: 620px) {
+  .rv-verdict-card .ak-gauge { width: 112px !important; height: 112px !important; }
+  .rv-verdict-card .ak-gauge__value { font-size: 2.35rem; }
+  .rv-verdict-card__row { gap: 16px; }
+}
