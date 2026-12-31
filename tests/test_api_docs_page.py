@@ -461,29 +461,6 @@ def test_priceplans_match_static_examples():
         assert cloud < 150000 / 12, "这三档下私有化月摊高于云端最低价，只能写「多」：%s" % volume
     assert min(_cost(cards, t, 300000) for t in ("metered", "team", "business")) > 150000 / 12
 
-    # --- 折合单次精度：fmtUnit 必须从 4 位起算（改成固定 2 位就红），且静态值精确到 ¥0.325 / ¥0.2485 ---
-    assert re.search(r"function fmtUnit\(v\) \{[^}]*fmtMoney\(v, 4\)", js), "fmtUnit 应基于 4 位小数"
-    assert 'id="estUnit">¥0.325<' in src, "HTML 默认（V=10,000）折合单次应为 ¥0.325"
-    assert "折合 ¥0.325/次" in src, "摘要默认句应同为 ¥0.325"
-    for volume, unit in ((1000, "0.50"), (3000, "0.50"), (5000, "0.30"), (10000, "0.325"),
-                         (20000, "0.30"), (50000, "0.22"), (200000, "0.2425"),
-                         (1000000, "0.2485")):
-        costs = {t: _cost(cards, t, volume) for t in ("metered", "team", "business")}
-        best = min(("metered", "team", "business"),
-                   key=lambda t: (costs[t], ("metered", "team", "business").index(t)))
-        assert _fmt_unit(costs[best] / volume) == unit, (volume, unit)
-
-    # --- 金额口径：小钱到分（V=1 的 0.50 不四舍五入成 ¥1） ---
-    assert "function money(v)" in js and "money(Math.max(0, metered - pick.cost))" in js
-
-    # --- 私有化 saving 方向：贵只能写「多」，便宜才写「省」（与 #estNote 不打架） ---
-    assert "eqHigh > cloudMin" in js
-    assert "比云端最低方案多" in js and "比云端最低方案省" in js
-    for volume in (25000, 30000, 33000):
-        cloud = min(_cost(cards, t, volume) for t in ("metered", "team", "business"))
-        assert cloud < 150000 / 12, "这三档下私有化月摊高于云端最低价，只能写「多」：%s" % volume
-    assert min(_cost(cards, t, 300000) for t in ("metered", "team", "business")) > 150000 / 12
-
     # --- 11 行基线（PM §4.2.5）+ 两个交叉点：实现漂了就红 ---
     baseline = [
         (500, "trial", 0), (1000, "metered", 500), (3000, "metered", 1500),
