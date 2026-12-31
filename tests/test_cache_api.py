@@ -13,7 +13,6 @@
 import io
 import json
 import re
-import re
 
 import pytest
 from PIL import Image
@@ -195,12 +194,9 @@ def test_cache_dir_is_redacted(env):
 
     for value in (stats["cache_dir"], cleared["cache_dir"]):
         assert isinstance(value, str) and value, value
-        assert ":" not in value, "不应出现盘符：" + value
-        assert ":" not in value, "不应出现盘符：" + value
         norm = value.replace("\\", "/")
         assert ":" not in value, "不应出现盘符：" + value
-        assert not norm.startswith("/"), "不应是绝对路径：" + value
         assert not re.match(r"^[A-Za-z]:", norm), "不应以盘符开头：" + value
-        assert norm.endswith("cache") and len(norm) < 64, value
+        assert not norm.startswith("/"), "不应是绝对路径：" + value
         assert norm.endswith("cache"), "末段应为 cache：" + value
         assert len(norm) < 64, value

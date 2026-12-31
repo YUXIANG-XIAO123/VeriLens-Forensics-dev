@@ -1,6 +1,5 @@
-/* VeriLens · 明鉴 — /developers「API 开放平台（内测）」页交互。
-   ES5（var / function）、无构建、无外链库、不写 innerHTML；每个模块独立 try/catch。
-   价格与文案的单一数据源在 DOM：#pricePlans 的 data-*、data-name 与 #roiAssumption。 */
+/* API 开放平台页交互：ES5（var/function）、无构建、无外链库、无 innerHTML；每模块独立 try/catch。
+   价格与文案单一数据源在 DOM：#pricePlans 的 data-*、data-name 与 #roiAssumption。 */
 (function() {
 'use strict';
 var D = document, W = window;
@@ -18,7 +17,7 @@ function safe(name, fn) {
   try { fn(); } catch (err) { if (W.console && W.console.warn) { W.console.warn('[api_docs] ' + name, err); } }
 }
 
-/* ---------- 复制：Clipboard API 优先，失败退回 textarea + execCommand ---------- */
+/* 复制：Clipboard API 优先，失败退回 textarea + execCommand */
 var COPY = '复制';
 function copyText(text) {
   return new Promise(function(resolve, reject) {
@@ -83,7 +82,7 @@ function initCopy() {
   });
 }
 
-/* ---------- 示例代码：__BASE__ 换成当前站点地址 + 环境标签 ---------- */
+/* 示例代码：__BASE__ 换成当前站点地址 + 环境标签 */
 function initBase() {
   var isLocal = ['localhost', '127.0.0.1', '0.0.0.0'].indexOf(location.hostname) !== -1;
   each(q('.code-block'), function(block) {
@@ -98,7 +97,7 @@ function initBase() {
   });
 }
 
-/* ---------- 四步演示弹层（dialog 语义 / 焦点陷阱 / Esc / 焦点归还） ---------- */
+/* 四步演示弹层：dialog 语义 / 焦点陷阱 / Esc / 焦点归还 */
 function initDemo() {
   var dlg = id('demo'), card = id('demoCard'), trigger = id('demoOpen');
   var prev = id('demoPrev'), next = id('demoNext');
@@ -172,7 +171,7 @@ function initDemo() {
   on(dlg, 'click', function(e) { if (e.target === dlg) { close(); } });
 }
 
-/* ---------- 互斥按钮组：radios / tabs 共用（←→ Home End + roving tabindex） ---------- */
+/* 互斥按钮组：radios / tabs 共用（←→ Home End + roving tabindex） */
 function roving(items, stateAttr, onSelect) {
   var cur = 0, i;
   for (i = 0; i < items.length; i++) {
@@ -206,7 +205,7 @@ function roving(items, stateAttr, onSelect) {
   return { select: select, index: function() { return cur; } };
 }
 
-/* ---------- 场景选择器：第 1 条同时硬编码在 HTML 里（逐字一致） ---------- */
+/* 场景选择器：第 1 条同时硬编码在 HTML（逐字一致） */
 var SCENES = [
   { kernel: 'ui_unet（kernel=auto 时由系统推荐，最终由你确认）',
     gets: '0–100 可疑度与风险档（低/轻度/中/高/严重/未知）；可疑区域框、掩膜、热力图；一句话结论与下一步建议',
@@ -245,7 +244,7 @@ function initScene() {
   paint(roving(buttons, 'aria-checked', paint).index());
 }
 
-/* ---------- 快速开始三语言 Tab（JS 未跑时三段代码都展开可读） ---------- */
+/* 快速开始 Tab（JS 未跑时三段都展开） */
 function initTabs() {
   var root = D.querySelector('.qs[data-tabs]');
   if (!root) { return; }
@@ -259,7 +258,7 @@ function initTabs() {
   show(group.index());
 }
 
-/* ---------- TOC 滚动高亮：最后一个越过阈值的目标 ---------- */
+/* TOC 滚动高亮：最后一个越过阈值的目标 */
 function initToc() {
   var toc = id('toc');
   if (!toc) { return; }
@@ -292,7 +291,7 @@ function initToc() {
   update();
 }
 
-/* ---------- 用量估算器：cost = monthly + max(0, V − included) × overage ---------- */
+/* 用量估算器：cost = monthly + max(0, V - included) * overage */
 var PRIVATE_BREAKEVEN = 33000, MAX_V = 1000000;
 function toNumber(raw) {
   if (raw === null || raw === undefined) { return NaN; }
@@ -307,7 +306,12 @@ function fmtMoney(v, d) {
   var p = Math.abs(n).toFixed(typeof d === 'number' ? d : 0).split('.');
   return (n < 0 ? '-' : '') + '¥' + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (p[1] ? '.' + p[1] : '');
 }
-/* 折合单次：最多 4 位、至少 2 位小数（¥0.50 / ¥0.325 / ¥0.2425） */
+/* 金额：整元显示整元；<100 元且有角分则到分（V=1 的 0.50 不变 ¥1） */
+function money(v) {
+  var n = isFinite(v) ? v : 0;
+  var frac = Math.abs(n - Math.round(n)) > 1e-9;
+  return fmtMoney(n, frac && Math.abs(n) < 100 ? 2 : 0);
+}
 function fmtUnit(v) {
   var s = fmtMoney(v, 4);
   if (s.indexOf('.') === -1) { return s + '.00'; }
@@ -355,7 +359,7 @@ function readPlans() {
 
 function cost(plan, v) { return plan.monthly + Math.max(0, v - plan.included) * plan.overage; }
 
-/* 推荐档：按档位顺序取月费最小者，同价优先低档（按量 → 团队 → 业务）。 */
+/* 推荐档：月费最小者，同价优先低档（按量 → 团队 → 业务） */
 function recommend(v, isPrivate, data) {
   if (isPrivate) { return { tier: 'private', name: data.names.private, cost: NaN }; }
   if (!(v > 0)) { return { tier: 'none', name: '', cost: NaN }; }
@@ -397,7 +401,7 @@ function initEstimator() {
     }
 
     var hRange = fmtMoney(v * data.hLow) + '–' + fmtMoney(v * data.hHigh);
-    /* 按量 ↔ 团队版的临界点由 DOM 里的单价推出（当前数据下 = 3,000 次/月）。 */
+    /* 按量↔团队临界点由 DOM 单价推出（当前 = 3,000 次/月） */
     var crossMetered = Math.round(data.plans.team.monthly / data.plans.metered.overage);
     human = '人工 ' + hRange;
     pick = recommend(v, !!(pBox && pBox.checked), data);
@@ -410,8 +414,7 @@ function initEstimator() {
       var eqMonths = fmtMoney(eqLow) + '–' + fmtMoney(eqHigh);
       monthly = '年 ' + years + '（等效月 ' + eqMonths + '）';
       unit = fmtMoney(data.yearLow / 12 / v, 2) + '–' + fmtMoney(data.yearHigh / 12 / v, 2);
-      /* 私有化按年授权计价：基准换成「三档云套餐里最便宜的那一档」，
-         比它贵就直说多多少，不说「省」，避免与 #estNote 的话术打架。 */
+      /* 私有化按年授权：基准取三档云套餐里最便宜的一档；比它贵就写「多」不写「省」 */
       var cloudMin = Math.min(metered, cost(data.plans.team, v), cost(data.plans.business, v));
       saving = eqHigh > cloudMin
         ? '—（比云端最低方案多 ' + fmtMoney(eqHigh - cloudMin) + ' 起）'
@@ -422,23 +425,23 @@ function initEstimator() {
       if (v < PRIVATE_BREAKEVEN) { notes.push('这个量下私有化通常比云端套餐贵，建议先按量或套餐。'); }
     } else {
       planCost = pick.cost;
-      monthly = fmtMoney(pick.cost);
+      monthly = money(pick.cost);
       unit = fmtUnit(pick.cost / v);
-      saving = pick.tier === 'metered' ? '—' : fmtMoney(Math.max(0, metered - pick.cost));
+      saving = pick.tier === 'metered' ? '—' : money(Math.max(0, metered - pick.cost));
       if (pick.tier === 'metered') {
         notes.push(v === crossMetered
           ? '临界：与团队版同价（' + fmtMoney(cost(data.plans.team, v)) + '）；' +
             fmtInt(crossMetered) + ' 次/月是分界，高于它团队版更省。'
           : fmtInt(crossMetered) + ' 次/月是分界：高于它，团队版更省。');
       } else if (pick.tier === 'team') {
-        notes.push('比按量省 ' + fmtMoney(Math.max(0, metered - pick.cost)));
+        notes.push('比按量省 ' + money(Math.max(0, metered - pick.cost)));
       } else if (pick.tier === 'business') {
         notes.push(v > 200000 ? '这个量建议年度框架或私有化，面议；单实例不适合，需评估部署方式。'
           : '超出部分 ' + fmtMoney(data.plans.business.overage, 2) + '/次');
       } else {
         notes.push('内测额度内；转正式用量再看下面三档');
       }
-      summary = '每月 ' + fmtInt(v) + ' 次，按示意价最省的是' + pick.name + '：' + fmtMoney(pick.cost) +
+      summary = '每月 ' + fmtInt(v) + ' 次，按示意价最省的是' + pick.name + '：' + money(pick.cost) +
         '/月，折合 ' + fmtUnit(pick.cost / v) + '/次；同样的量人工逐张看约 ' + hRange + '。';
     }
 
@@ -474,7 +477,24 @@ function initEstimator() {
   render();
 }
 
-/* 入口：脚本用 defer 加载，正常已过 loading 阶段；仍留 readyState 兜底。 */
+/* 横滚引导：容器真能横滚时才亮提示（竞品表 + 移动端目录） */
+function initScrollHints() {
+  var toc = id('toc');
+  var tocList = toc ? toc.querySelector('.toc__list') : null;
+  var wraps = q('.vs__wrap');
+  function sync() {
+    each(wraps, function (w) {
+      flag(w.parentNode, 'is-scrollable', w.scrollWidth > w.clientWidth + 1);
+    });
+    if (toc && tocList) {
+      flag(toc, 'is-scrollable', tocList.scrollWidth > tocList.clientWidth + 1);
+    }
+  }
+  each(wraps, function (w) { on(w, 'scroll', sync); });
+  on(tocList, 'scroll', sync);
+  on(W, 'resize', sync);
+  sync();
+}
 function initAll() {
   safe('initBase', initBase);
   safe('initCopy', initCopy);
@@ -482,6 +502,7 @@ function initAll() {
   safe('initScene', initScene);
   safe('initTabs', initTabs);
   safe('initToc', initToc);
+  safe('initScrollHints', initScrollHints);
   safe('initEstimator', initEstimator);
 }
 if (D.readyState === 'loading') { D.addEventListener('DOMContentLoaded', initAll, false); } else { initAll(); }
