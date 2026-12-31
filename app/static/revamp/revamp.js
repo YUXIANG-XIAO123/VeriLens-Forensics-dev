@@ -10,6 +10,8 @@
   var LAST_KEY = "verilens:last-analysis:v4";  // v4：2026-11-20 结果新增定位框坐标，旧缓存没有，作废
   /* 2026-10-12：原 LOG_KEY（sessionStorage 会话记录）已废弃 —— 待复核改走后端队列接口 */
   var KERNEL_INDEX = {};
+  /* 通用模式默认展开哪一块（2026-12-31，F03）：定位证据图 —— 「改在哪」是普通人最先想看的 */
+  var DEFAULT_GATE = "evidence";
 
   /* ------------------------------------------------------------------ 基础 */
   function esc(s) {
@@ -31,19 +33,54 @@
     });
   }
 
-  function postForm(url, form) {
-    return fetch(url, { method: "POST", body: form }).then(function (r) {
+  function postForm(url, form, signal) {
+    var opts = { method: "POST", body: form };
+    if (signal) opts.signal = signal;
+    return fetch(url, opts).then(function (r) {
       return r.json().catch(function () { return { success: false, message: "HTTP " + r.status }; });
     });
   }
 
-  function postJSON(url, obj) {
-    return fetch(url, {
+  function postJSON(url, obj, signal) {
+    var opts = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(obj)
-    }).then(function (r) {
+    };
+    if (signal) opts.signal = signal;
+    return fetch(url, opts).then(function (r) {
       return r.json().catch(function () { return { success: false, message: "HTTP " + r.status }; });
+    });
+  }
+
+  /* ------------------------------------------------------------ 请求超时（F21）
+     分析是同步长任务：服务还在算的时候，界面不能永远停在「分析中…」。
+     180 秒没返回就按超时处理（AbortController 可用时同时把请求真的取消掉，
+     不可用时只是不再等待 —— 不能让等待本身变成无解的死等）。 */
+  var ANALYZE_TIMEOUT_MS = 180000;
+  var ANALYZE_TIMEOUT_MSG = "分析超时（180 秒未返回）：服务可能仍在计算或已无响应，请稍后重试，"
+    + "或到运行状态查看内核就绪情况";
+
+  function withTimeout(promise, ms, msg, ctrl) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (ctrl && ctrl.abort) { try { ctrl.abort(); } catch (e) { /* 已结束的请求忽略 */ } }
+        reject(new Error(msg || "请求超时"));
+      }, ms);
+      promise.then(function (v) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(v);
+      }, function (e) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(e);
+      });
     });
   }
 
@@ -179,20 +216,70 @@
       return Promise.resolve(ok);
     } catch (e) { return Promise.resolve(false); }
   }
+
+  /* ------------------------------------------------------------ 快捷复制动作（B3）
+     卡片上的「复制链接 / 复制 SHA256」共用这一对函数：只做复制与文案反馈，
+     不碰任何判定逻辑。反馈写在按钮自己身上（1.2 秒后还原），同时在
+     role="status" 的播报区说一句（读屏用户也能得到结果）。 */
+  function announce(text) {
+    var box = document.getElementById("rvCopyStatus");
+    if (!box) {
+      box = document.createElement("span");
+      box.id = "rvCopyStatus";
+      box.className = "rv-sr";
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      document.body.appendChild(box);
+    }
+    box.textContent = text;
+  }
+
+  function copyButtonHtml(text, label, ariaLabel) {
+    return '<button type="button" class="rv-icobtn" data-copy="' + esc(text)
+      + '" data-copy-label="' + esc(label) + '" aria-label="' + esc(ariaLabel || label)
+      + '">' + esc(label) + '</button>';
+  }
+
+  function bindCopy(root) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll("[data-copy]"), function (btn) {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var label = btn.dataset.copyLabel || btn.textContent;
+        copyText(btn.dataset.copy).then(function (ok) {
+          btn.textContent = ok ? "已复制" : "复制失败";
+          announce(ok ? "已复制到剪贴板" : "复制失败，请手动选择文本复制");
+          setTimeout(function () { btn.textContent = label; }, 1200);
+        });
+      });
+    });
+  }
+
   function readAnalysis() {
     try { return JSON.parse(sessionStorage.getItem(LAST_KEY) || "null"); } catch (e) { return null; }
   }
   /* 2026-10-12：待复核改走后端队列（Issue #140 遗留项）—— 服务端持久化，
-     跨会话 / 跨设备可见；收录口径（风险档 中/高/严重）与 (case_id, filename) 去重
-     均由服务端校验，前端不做过滤。 */
+     跨会话 / 跨设备可见；收录口径（风险档 中/高/严重）与同一张图只保留一条
+     均由服务端校验，前端不做过滤。
+     2026-12-31（F05）：改打 /api/review/queue/sync —— 同一入口同时负责
+     「档位 ≥ 中 → 入队 / 更新」与「降到中以下 → 失效处理」（服务端判）。 */
   function addReview(entry) {
     // 失败不阻塞主流程：分析已成功，仅队列记录缺失
-    return postJSON("/api/review/queue", entry).catch(function () { return null; });
+    return postJSON("/api/review/queue/sync", entry).catch(function () { return null; });
   }
+  /* 2026-12-31（F08）：返回 {ok, items, message} —— 调用方必须能区分
+     「读取失败」与「确实没有记录」，不能再把两者都渲染成空列表。 */
   function listReview() {
     return getJSON("/api/review/queue").then(function (d) {
-      return (d && d.success && d.data && d.data.items) || [];
-    }).catch(function () { return []; });
+      if (d && d.success && d.data && d.data.items) {
+        return { ok: true, items: d.data.items, message: "" };
+      }
+      return { ok: false, items: [], message: (d && d.message) || "待复核列表读取失败" };
+    }).catch(function () {
+      return { ok: false, items: [], message: "待复核列表读取失败" };
+    });
   }
   /* 2026-11-26：人工复核结论（维持 / 推翻 / 无法判断 + 理由 + 复核人），条目保留。 */
   function reviewQueue(itemId, body) {
@@ -216,12 +303,13 @@
 
   /* 内核未登记在 /api/kernels 时的兜底显示名（避免界面出现 traditional / ui_unet 这类代码） */
   var PROVIDER_CN = {
-    traditional: "传统线索",
+    traditional: "规则定位",
     open_vmunet: "VM-UNet",
-    ui_unet: "UI 截图内核",
-    doc_unet: "文档内核",
-    dfst: "DFST",
-    daily_image: "日常图片能力包"
+    ui_unet: "手机截图（深度模型）",
+    doc_unet: "文档（深度模型）",
+    dfst: "自然照片（深度模型）",
+    daily_image: "自然照片",
+    ai_generated: "AI 生成鉴别"
   };
 
   function kernelLabel(provider) {
@@ -243,6 +331,15 @@
     return (k && k.scope_note) ? k.scope_note : "未登记适用范围";
   }
 
+  /* 该内核是否吃判读参数（报告 F09）：口径来自 /api/kernels 的 accepts_params，
+     前端不维护 provider 名单。未登记 / 缺字段 → 按「支持」处理（保守，不误伤可调参数的内核）。 */
+  function paramsSupported(provider) {
+    if (!provider) return true;
+    var k = KERNEL_INDEX[provider];
+    if (!k) return true;
+    return k.accepts_params !== false;
+  }
+
   /* ------------------------------------------------------------------ 四问渲染 */
   function noteBlock(kind, code, title, message) {
     return '<div class="ak-notice' + (kind ? " ak-notice--" + kind : "") + '">'
@@ -254,7 +351,9 @@
   function renderEvidenceImage(deep, trad, fin, img) {
     /* 2026-10-30（#186）：定位与判分同源 —— final 由传统分决定时，证据图取传统通道 */
     var loc = (fin && fin.localization) || null;
-    var srcName = (loc && loc.source === "traditional") ? "传统线索" : "深度内核";
+    /* 2026-12-31（F10）：面向用户的说法统一成「模型定位 / 规则定位」，
+       不再出现「深度内核 / 传统线索」这类内部叫法。 */
+    var srcName = (loc && loc.source === "traditional") ? "规则定位" : "模型定位";
     var primary = (loc && loc.source === "traditional") ? (trad || {}) : (deep || {});
     var mask = mediaUrl(primary.mask_path);
     var heat = mediaUrl(primary.heatmap_path)
@@ -290,7 +389,7 @@
         + '<figcaption>' + esc(origCap) + '</figcaption></figure>';
     }
     if (mask) {
-      var maskCap = esc(srcName) + ' 掩膜（Q2 · 定位证据）';
+      var maskCap = esc(srcName) + ' 掩膜（改动区域定位图）';
       out += '<figure><div class="rv-frame"><img src="' + esc(mask) + '"' + dim + ' alt="掩膜定位图"'
         + ' data-preview="' + esc(mask) + '" data-caption="' + maskCap + '" title="点击放大"></div>'
         + '<figcaption>' + maskCap + '</figcaption></figure>';
@@ -545,17 +644,20 @@
    */
   /* ---------------------------------------------------------------- 判读参数台
      2026-11-20：专业视图的交互层。拖权重 / 复核线，实时重算分数与档位，
-     只改当前视图，不改归档结论（页面里明写）。 */
-  function renderParamPanel(f, deep, trad) {
+     只改当前视图，不改归档结论（页面里明写）。
+     2026-12-31（F02）：整图判定的判据改成「实际执行的内核是不是整图判定」
+     （used === "ai_generated"），不再拿融合权重里传统权重是否为 0 去猜 ——
+     深度权重配到 1.0 时融合权重里传统权重恰好是 0，那只是参数取值，与
+     「这个方法吃不吃权重」无关。 */
+  function renderParamPanel(f, deep, trad, used) {
     var w0 = 0.7;
     if (f && f.detail && f.detail.weights && f.detail.weights.deep !== undefined) {
       w0 = Number(f.detail.weights.deep);
+      if (isNaN(w0)) w0 = 0.7;
     }
     var ch = f && f.final_channel;
-    var tradW = (f && f.detail && f.detail.weights && f.detail.weights.traditional !== undefined)
-      ? Number(f.detail.weights.traditional) : null;
-    /* 2026-11-25：整图判定内核（传统权重 0）没有融合权重，滑块会变成「改概率」，一律不显示 */
-    var noWeight = (tradW === 0);
+    /* 整图判定内核（ai_generated）没有融合权重，滑块会变成「改概率」，一律不显示 */
+    var noWeight = (used === "ai_generated");
     var wOn = !noWeight && (ch === "fused" || ch === "deep");
     return '<aside class="rv-params rv-pro" id="paramPanel">'
       + '<div class="rv-params__head"><span class="rv-eyebrow rv-sub">判读参数</span>'
@@ -597,9 +699,18 @@
     return "严重";
   }
 
-  function bindParamPanel(f, deep, trad) {
+  function bindParamPanel(f, deep, trad, used) {
     var panel = document.getElementById("paramPanel");
     if (!panel) return;
+    /* 2026-12-31（F02）：w0 必须在本函数里自己取 —— 原来引用的是 renderParamPanel 的
+       外层局部变量，那个变量在本函数作用域里根本不存在，一拖滑块就抛 ReferenceError，
+       整条结果态链路被弹到「分析失败」。口径与 renderParamPanel 一致：
+       取后端回的融合权重（f.detail.weights.deep），取不到 / 非数值回落 0.7。 */
+    var w0 = 0.7;
+    if (f && f.detail && f.detail.weights && f.detail.weights.deep !== undefined) {
+      var w0n = Number(f.detail.weights.deep);
+      if (!isNaN(w0n)) w0 = w0n;
+    }
     var d = (deep && deep.score !== undefined && deep.score !== null) ? Number(deep.score) : null;
     var t = (trad && trad.score !== undefined && trad.score !== null) ? Number(trad.score) : null;
     var ch = f.final_channel;
@@ -729,6 +840,9 @@
       + '<span class="ak-gauge__value" id="gaugeVal">' + (score === null ? "—" : esc(score)) + '</span>'
       + '<span class="ak-gauge__unit">/ 100</span></div></div>'
       + '<div class="rv-verdict-card__body">'
+      /* 2026-12-31（F03）：状态提示从 01 块提到结论卡 —— 通用模式默认展开的是证据图，
+         提示如果还留在默认折叠的结论块里，等于没提示。 */
+      + (interpNotices ? '<div class="ak-notice-stack rv-verdict-card__notices">' + interpNotices + '</div>' : '')
       + '<p class="rv-verdict-card__conclusion">' + esc(f.conclusion || "无可用结论") + '</p>'
       + '<p class="rv-param-badge" id="paramBadge" hidden>参数已改 · 以下是本地复算，归档结论不变</p>'
       + '<div class="rv-kpis">'
@@ -755,7 +869,10 @@
       + (f.advice ? '<p class="rv-verdict-card__hint">' + esc(f.advice) + '</p>' : '')
       + (img.sha256
         ? '<p class="rv-verdict-card__hash rv-pro">文件指纹 SHA256：'
-          + esc(String(img.sha256).slice(0, 16)) + '…</p>'
+          + esc(String(img.sha256).slice(0, 16)) + '…'
+          + copyButtonHtml(String(img.sha256), "复制 SHA256",
+            "复制文件指纹 SHA256（完整 64 位）" + (img.filename ? "：" + img.filename : ""))
+          + '</p>'
         : '')
       + '</section>';
 
@@ -772,8 +889,8 @@
       auto: "自动选择"
     };
     var loc0 = (f.localization) || {};
-    var locSrc = loc0.source === "traditional" ? "传统线索"
-      : (loc0.source === "deep" ? "深度内核" : "—");
+    var locSrc = loc0.source === "traditional" ? "规则定位"
+      : (loc0.source === "deep" ? "模型定位" : "—");
     var locCount = (loc0.boxes || []).length;
     var weights = (f.detail && f.detail.weights) || null;
     /* 2026-12-08（C）：实际生效的判读参数（后端 data.final.params_used）。
@@ -813,7 +930,6 @@
       + '<h2>鉴定结论</h2><p>改没改？</p></div>'
       + '<div class="rv-concl">'
       + '<div class="rv-concl__main">'
-      + (interpNotices ? '<div class="ak-notice-stack">' + interpNotices + '</div>' : '')
       + '<div class="ak-status-group">'
       + '<div class="ak-status ' + riskModifier(level) + '"><span class="ak-status__signal"></span>'
       + '<span class="ak-status__label" id="riskLabel">RISK · ' + esc(level) + '</span>'
@@ -880,65 +996,193 @@
       /* 专业模式：三块常显 + 通道明细 */
       html += '<div class="rv-lab"><div class="rv-main">' + bConclusion + bEvidence + bReading
         + renderChannels(deep, trad, f, interp) + '</div>'
-        + renderParamPanel(f, deep, trad) + '</div>';
+        + renderParamPanel(f, deep, trad, used) + '</div>';
     } else {
-      /* 通用模式：三块收起，按钮展开；只有结论卡常显 */
+      /* 通用模式（2026-12-31，F03）：三块里默认展开「定位证据图」。
+         - 只切不收：点页签是纯切换，当前那块永远开着（原来再点一次会全部收起 → 一片空白）；
+         - 状态提示已提到结论卡（见上），所以默认展开证据图不会把重要提示藏起来。 */
+      var gates = [["conclusion", bConclusion], ["evidence", bEvidence], ["reading", bReading]];
+      var gateLabel = { conclusion: "鉴定结论", evidence: "定位证据图", reading: "证据解读" };
       html += '<div class="rv-tabbar rv-tabbar--general" role="tablist">'
-        + '<button type="button" class="rv-gtab" role="tab" data-gate="conclusion"'
-        + ' aria-selected="false">鉴定结论</button>'
-        + '<button type="button" class="rv-gtab" role="tab" data-gate="evidence"'
-        + ' aria-selected="false">定位证据图</button>'
-        + '<button type="button" class="rv-gtab" role="tab" data-gate="reading"'
-        + ' aria-selected="false">证据解读</button>'
+        + gates.map(function (g) {
+          return '<button type="button" class="rv-gtab" role="tab" id="gate-tab-' + g[0]
+            + '" aria-controls="gate-' + g[0] + '" data-gate="' + g[0]
+            + '" aria-selected="' + (g[0] === DEFAULT_GATE ? "true" : "false") + '">'
+            + gateLabel[g[0]] + '</button>';
+        }).join("")
         + '</div>'
         + '<div class="rv-main">'
-        + '<div class="rv-gate" data-gate="conclusion" hidden>' + bConclusion + '</div>'
-        + '<div class="rv-gate" data-gate="evidence" hidden>' + bEvidence + '</div>'
-        + '<div class="rv-gate" data-gate="reading" hidden>' + bReading + '</div>'
+        + gates.map(function (g) {
+          return '<div class="rv-gate" data-gate="' + g[0] + '" id="gate-' + g[0]
+            + '" role="tabpanel" aria-labelledby="gate-tab-' + g[0] + '"'
+            + (g[0] === DEFAULT_GATE ? "" : " hidden") + '>' + g[1] + '</div>';
+        }).join("")
         + '</div>';
     }
 
     root.innerHTML = html;
 
+    /* 2026-12-31（F02）：渲染与绑定分两段，绑定段**逐块隔离** ——
+       任何一块绑定抛错都只影响那一块，绝不能再把整条结果态推翻成「分析失败」。 */
+
     /* 2026-11-26：定位框 → 区域证据卡（只展开一个，再点收起） */
-    (function () {
+    try {
       var card = root.querySelector("#boxCard");
       var rows = root.querySelectorAll(".rv-boxes__row");
-      if (!card || !rows.length) return;
-      var loc = f.localization || {};
-      var openIdx = -1;
-      Array.prototype.forEach.call(rows, function (row) {
-        row.addEventListener("click", function () {
-          var idx = Number(row.dataset.box);
-          if (openIdx === idx) { card.hidden = true; openIdx = -1; return; }
-          openIdx = idx;
-          card.innerHTML = renderBoxCard(loc, idx, img);
-          card.hidden = false;
-          var close = card.querySelector("[data-boxclose]");
-          if (close) close.addEventListener("click", function (ev) {
-            ev.stopPropagation(); card.hidden = true; openIdx = -1;
+      if (card && rows.length) {
+        var loc = f.localization || {};
+        var openIdx = -1;
+        Array.prototype.forEach.call(rows, function (row) {
+          row.addEventListener("click", function () {
+            var idx = Number(row.dataset.box);
+            if (openIdx === idx) { card.hidden = true; openIdx = -1; return; }
+            openIdx = idx;
+            card.innerHTML = renderBoxCard(loc, idx, img);
+            card.hidden = false;
+            var close = card.querySelector("[data-boxclose]");
+            if (close) close.addEventListener("click", function (ev) {
+              ev.stopPropagation(); card.hidden = true; openIdx = -1;
+            });
+          });
+        });
+      }
+    } catch (e) { /* 区域证据卡绑定失败不影响整条结果态 */ }
+
+    /* 专业模式：绑定判读参数台（2026-11-20） */
+    if (isPro) {
+      try { bindParamPanel(f, deep, trad, used); } catch (e2) { /* 参数台异常不推翻结果 */ }
+    }
+
+    /* 通用模式：页签纯切换（至少一块常开，不再允许全部收起） */
+    try {
+      var gtabs = root.querySelectorAll(".rv-gtab");
+      Array.prototype.forEach.call(gtabs, function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.dataset.gate;
+          Array.prototype.forEach.call(gtabs, function (b) {
+            b.setAttribute("aria-selected", b === btn ? "true" : "false");
+          });
+          root.querySelectorAll(".rv-gate").forEach(function (g) {
+            g.hidden = (g.dataset.gate !== key);
           });
         });
       });
-    })();
+    } catch (e3) { /* 页签绑定失败不影响整条结果态 */ }
 
-    /* 专业模式：绑定判读参数台（2026-11-20） */
-    if (isPro) bindParamPanel(f, deep, trad);
-
-    /* 通用模式：点按钮展开一块，再点收起 */
-    root.querySelectorAll(".rv-gtab").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var key = btn.dataset.gate;
-        var on = btn.getAttribute("aria-selected") === "true";
-        root.querySelectorAll(".rv-gtab").forEach(function (b) {
-          b.setAttribute("aria-selected", (b === btn && !on) ? "true" : "false");
-        });
-        root.querySelectorAll(".rv-gate").forEach(function (g) {
-          g.hidden = !(g.dataset.gate === key && !on);
-        });
-      });
-    });
+    /* 快捷复制（结论卡上的「复制 SHA256」） */
+    try { bindCopy(root); } catch (e4) { /* 复制绑定失败不影响结果 */ }
   }
+
+  /* ------------------------------------------------------------ 灯箱（F04）
+     2026-12-31：从 index.html 里那段「只对本页有效」的实现抽出来 —— 之前 report.html
+     的三张图看起来能点，其实没有任何委托，点了没反应。现在：
+       · 一个 document 级 [data-preview] 委托（不再逐元素绑定：逐元素绑定 + 委托并存会开两次灯箱）；
+       · 「适应窗口 / 1:1 原尺寸」双态：长图按原尺寸时可在容器内滚动看细节；
+       · 打开时记住触发元素，关闭时把焦点还回去；Tab 只在弹层内循环。 */
+  var lightbox = (function () {
+    var lastFocus = null;
+    var started = false;
+
+    function byId(id) { return document.getElementById(id); }
+
+    function setActual(on) {
+      var lb = byId("lightbox");
+      if (!lb) return;
+      lb.classList.toggle("is-actual", !!on);
+      var btn = byId("lightboxZoom");
+      if (btn) {
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.textContent = on ? "适应窗口" : "1:1 原尺寸";
+      }
+      var canvas = byId("lightboxCanvas");
+      if (canvas) { canvas.scrollTop = 0; canvas.scrollLeft = 0; }
+    }
+
+    function open(url, caption) {
+      var lb = byId("lightbox"), img = byId("lightboxImg"), cap = byId("lightboxCap");
+      if (!lb || !img) return;
+      lastFocus = document.activeElement;
+      img.classList.remove("is-bad");
+      img.src = url;
+      img.alt = caption || "图片预览";
+      if (cap) cap.textContent = caption || "";
+      lb.hidden = false;
+      document.body.classList.add("rv-noscroll");
+      setActual(false);                 // 每次打开都从「适应窗口」开始
+      var closeBtn = byId("lightboxClose");
+      if (closeBtn) closeBtn.focus();
+    }
+
+    function close() {
+      var lb = byId("lightbox"), img = byId("lightboxImg");
+      if (!lb || lb.hidden) return;
+      lb.hidden = true;
+      lb.classList.remove("is-actual");
+      if (img) img.removeAttribute("src");
+      document.body.classList.remove("rv-noscroll");
+      var back = lastFocus;
+      lastFocus = null;
+      if (back && typeof back.focus === "function") {
+        try { back.focus(); } catch (e) { /* 触发元素已不在 DOM */ }
+      }
+    }
+
+    /* Tab / Shift+Tab 只在弹层内的两个按钮之间循环，不跑到背后的页面 */
+    function trapTab(ev) {
+      var zoom = byId("lightboxZoom"), closeBtn = byId("lightboxClose");
+      var ring = [zoom, closeBtn].filter(function (el) { return !!el; });
+      if (!ring.length) return;
+      var first = ring[0], last = ring[ring.length - 1];
+      var active = document.activeElement;
+      var inside = ring.indexOf(active) >= 0;
+      if (ev.shiftKey && (active === first || !inside)) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && (active === last || !inside)) {
+        ev.preventDefault();
+        first.focus();
+      }
+    }
+
+    function init() {
+      var lb = byId("lightbox");
+      if (!lb || started) return;
+      started = true;
+      /* 全局唯一委托：任何带 data-preview 的元素（结果区、待复核卡、档案卡、同源卡、报告页原图）
+         都靠它；各页不得再逐元素绑一遍。 */
+      document.addEventListener("click", function (ev) {
+        var t = ev.target && ev.target.closest ? ev.target.closest("[data-preview]") : null;
+        if (!t) return;
+        ev.preventDefault();
+        open(t.getAttribute("data-preview"), t.getAttribute("data-caption"));
+      });
+      lb.addEventListener("click", function (ev) { if (ev.target === lb) close(); });
+      var closeBtn = byId("lightboxClose");
+      if (closeBtn) closeBtn.addEventListener("click", close);
+      var zoomBtn = byId("lightboxZoom");
+      if (zoomBtn) zoomBtn.addEventListener("click", function () {
+        setActual(!lb.classList.contains("is-actual"));
+      });
+      var img = byId("lightboxImg");
+      if (img) img.addEventListener("error", function () {
+        if (!img.getAttribute("src")) return;
+        img.classList.add("is-bad");
+        var cap = byId("lightboxCap");
+        if (cap) cap.textContent = "图片无法加载（文件可能已不在存档中）";
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (lb.hidden) return;
+        if (ev.key === "Escape" || ev.key === "Esc") { close(); return; }
+        if (ev.key === "Tab") trapTab(ev);
+      });
+    }
+
+    return {
+      open: open, close: close, init: init,
+      isOpen: function () { var lb = byId("lightbox"); return !!lb && !lb.hidden; },
+      setActual: setActual
+    };
+  })();
 
   /* ------------------------------------------------------------------ 上传与分析 */
   /* 2026-12-08（C）：判读参数台。params 为可选第 5/4 参：
@@ -954,25 +1198,35 @@
     }
     form.append("selection_source", selectionSource || "default");
     if (params) form.append("params", JSON.stringify(params));
-    return postForm("/api/analyze", form);
+    /* F21：分析是同步长任务，180 秒没回按超时处理（不再无限等） */
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    return withTimeout(postForm("/api/analyze", form, ctrl ? ctrl.signal : null),
+      ANALYZE_TIMEOUT_MS, ANALYZE_TIMEOUT_MSG, ctrl);
   }
 
   function analyzeArchived(caseId, filename, kernel, params) {
     var body = { case_id: caseId, filename: filename, kernel: kernel || "auto" };
     if (params) body.params = params;
-    return postJSON("/api/analyze", body);
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    return withTimeout(postJSON("/api/analyze", body, ctrl ? ctrl.signal : null),
+      ANALYZE_TIMEOUT_MS, ANALYZE_TIMEOUT_MSG, ctrl);
   }
 
   global.RV = {
     esc: esc, fmtSize: fmtSize,
     getJSON: getJSON, postForm: postForm, postJSON: postJSON,
+    withTimeout: withTimeout, ANALYZE_TIMEOUT_MS: ANALYZE_TIMEOUT_MS,
     mediaUrl: mediaUrl, origUrl: origUrl,
     riskModifier: riskModifier, typeText: typeText,
     storeAnalysis: storeAnalysis, readAnalysis: readAnalysis,
     pushHistory: pushHistory, prevRun: prevRun,
     exportJSON: exportJSON, summaryText: summaryText, copyText: copyText,
-    addReview: addReview, listReview: listReview, removeReview: removeReview, reviewQueue: reviewQueue, LAST_KEY: LAST_KEY,
+    announce: announce, copyButtonHtml: copyButtonHtml, bindCopy: bindCopy,
+    addReview: addReview, listReview: listReview, removeReview: removeReview,
+    reviewQueue: reviewQueue, LAST_KEY: LAST_KEY,
     loadKernels: loadKernels, kernelLabel: kernelLabel, channelLabel: channelLabel, scopeNote: scopeNote,
+    paramsSupported: paramsSupported,
+    lightbox: lightbox, openLightbox: lightbox.open, closeLightbox: lightbox.close,
     renderResult: renderResult, renderMethodNote: renderMethodNote,
     noteBlock: noteBlock,
     analyzeFile: analyzeFile, analyzeArchived: analyzeArchived

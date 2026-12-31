@@ -13,7 +13,7 @@
   口径：分数/档位/结论/报告编号/SHA256 一律取后端返回值。
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261223a">
+<link rel="stylesheet" href="revamp.css?v=20261231a">
 </head>
 <body>
 <div class="rv-wrap">
@@ -78,12 +78,30 @@
   <p class="rv-footer">本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。</p>
 </div>
 
-<script src="revamp.js?v=20261223a"></script>
+<!-- 2026-12-31（F04）：报告页此前没有任何灯箱标记 —— 三张证据图「看起来能点、点了没反应」。
+     现在与工作台共用同一份结构与同一个组件（RV.lightbox），一处维护。 -->
+<div class="rv-lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="图片预览">
+  <div class="rv-lightbox__bar">
+    <button type="button" class="rv-lightbox__zoom" id="lightboxZoom" aria-pressed="false">1:1 原尺寸</button>
+  </div>
+  <button type="button" class="rv-lightbox__close" id="lightboxClose" aria-label="关闭预览">×</button>
+  <div class="rv-lightbox__canvas" id="lightboxCanvas">
+    <figure class="rv-lightbox__fig">
+      <img id="lightboxImg" alt="">
+      <figcaption id="lightboxCap"></figcaption>
+    </figure>
+  </div>
+</div>
+
+<script src="revamp.js?v=20261231a"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var current = null;
+
+  /* 灯箱（F04）：组件在 revamp.js（与工作台共用），这里初始化一次 */
+  RV.lightbox.init();
 
   function showStage(html, loading) {
     var box = $("stageBox");
@@ -97,7 +115,13 @@
     if (!img.filename) return;
     $("imagePanel").hidden = false;
     var u = RV.origUrl(img);
-    if (u) $("origImg").src = u;
+    if (u) {
+      $("origImg").src = u;
+      /* 2026-12-31（F04）：原图可点开看大图（走 RV.lightbox 的全局委托） */
+      $("origImg").setAttribute("data-preview", u);
+      $("origImg").setAttribute("data-caption", "送检原图 · " + (img.filename || ""));
+      $("origImg").setAttribute("title", "点击放大");
+    }
     // 2026-11-20：宽高随分析结果下发，先占位，图解码后不再把版面往下顶
     if (img.width && img.height) {
       $("origImg").setAttribute("width", img.width);

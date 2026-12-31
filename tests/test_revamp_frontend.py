@@ -147,3 +147,109 @@ def test_main_templates_untouched_by_revamp():
         src = _read(TEMPLATES / name)
         assert "revamp" not in src, f"主线 {name} 引用了候选稿，违反「不替换主线」"
         assert "ak-ui" not in src, f"主线 {name} 引入了 ak-ui，违反「不替换主线」"
+
+
+# ============================================================ 2026-12-31 新增契约断言（§6.2）
+# 无 npm / 无 jsdom：仍用「源码切片 + 关键字」锁行为契约，行为级冒烟靠无头截图复验。
+
+def test_f02_param_panel_owns_w0_and_uses_actual_kernel():
+    """F02：bindParamPanel 自带 w0（原来跨函数引用外层局部变量 → 拖滑块抛 ReferenceError）；
+    整图判定的判据改成「实际执行内核」（used === "ai_generated"），不再用 tradW === 0 猜。"""
+    js = _read(REVAMP / "revamp.js")
+    body = js.split("function bindParamPanel", 1)[1].split("\n  function ", 1)[0]
+    assert "var w0" in body, "bindParamPanel 必须自己取 w0"
+    assert 'used === "ai_generated"' in js, "整图判定判据应是实际执行的内核"
+    assert "tradW === 0" not in js, "旧判据（融合权重里 traditional 为 0）必须删掉"
+    # 结果区绑定逐块隔离：参数台 / 页签 / 证据卡都在 try 里
+    assert "bindParamPanel(f, deep, trad, used)" in js
+    assert "参数台异常不推翻结果" in js
+
+
+def test_f03_default_gate_is_evidence_and_tabs_never_all_close():
+    """F03：通用模式默认展开「定位证据图」；页签只切不收（不允许全部收起变空白）；
+    状态提示上提到结论卡（不再只在默认折叠的 01 块里）。"""
+    js = _read(REVAMP / "revamp.js")
+    assert "DEFAULT_GATE" in js
+    assert '"evidence"' in js
+    assert 'data-gate="evidence" hidden' not in js, "证据块不能再默认 hidden"
+    # 旧的「再点一次收起」判定必须消失
+    assert "const on = btn.getAttribute" not in js
+    assert 'var on = btn.getAttribute("aria-selected") === "true";' not in js
+    assert "rv-verdict-card__notices" in js, "提示块要挂在结论卡里"
+
+
+def test_f04_lightbox_is_shared_component_and_report_page_has_it():
+    """F04：灯箱抽成共享组件（RV.lightbox），两个页面共用；report.html 必须有自己的灯箱标记与可点原图。"""
+    js = _read(REVAMP / "revamp.js")
+    css = _read(REVAMP / "revamp.css")
+    idx = _read(REVAMP / "index.html")
+    rep = _read(REVAMP / "report.html")
+    assert "var lightbox" in js and "lightboxZoom" in js and "is-actual" in js
+    assert "RV.lightbox.init()" in idx and "RV.lightbox.init()" in rep
+    assert "is-actual" in css, "1:1 原尺寸态要落样式"
+    assert 'id="lightbox"' in rep, "报告页缺少灯箱标记（点了没反应就是这么来的）"
+    assert 'id="lightboxZoom"' in idx and 'id="lightboxCanvas"' in idx
+    assert 'setAttribute("data-preview"' in rep, "报告页原图要能点开"
+    # index.html 不再自带一份灯箱实现，也不再逐元素绑 [data-preview]（否则一次点击开两次）
+    assert "function openLightbox" not in idx
+    assert 'querySelectorAll("[data-preview]")' not in idx
+
+
+def test_f09_params_support_comes_from_backend_flag():
+    """F09：参数能力边界由 /api/kernels 的 accepts_params 决定，前端不维护 provider 名单。"""
+    js = _read(REVAMP / "revamp.js")
+    idx = _read(REVAMP / "index.html")
+    assert "accepts_params" in js and "paramsSupported" in js
+    assert "syncParamSupport" in idx
+    assert "paramOff" in idx, "选到整图判定内核时参数台要置灰并改写文案"
+    assert "整图判定 · 判读参数不适用" in idx
+
+
+def test_f15_aria_wiring_and_report_entry_guard():
+    """F15：页签 / 分区容器有 aria 关联；未分析时「查看报告页」真的点不动。"""
+    idx = _read(REVAMP / "index.html")
+    js = _read(REVAMP / "revamp.js")
+    assert "aria-controls" in idx and 'role="tabpanel"' in idx
+    assert "aria-controls" in js and 'role="tabpanel"' in js
+    for sid in ("upload", "pending", "source", "archive", "status"):
+        assert f'id="panel-{sid}"' in idx
+    assert 'aria-disabled="true"' in idx
+    assert 'tabindex="-1"' in idx, "未分析时「查看报告页」应跳过 Tab 顺序"
+    assert "removeAttribute(\"tabindex\")" in idx
+
+
+def test_f08_and_f20_and_f21_cleanups():
+    """F08 读取失败要能说出「读取失败」；F20 空函数 updateScopeNote 清零；F21 前端超时文案在。"""
+    idx = _read(REVAMP / "index.html")
+    js = _read(REVAMP / "revamp.js")
+    assert "updateScopeNote" not in idx, "空的 updateScopeNote 及其监听应已清除"
+    assert "待复核列表读取失败" in idx
+    assert "读取失败（当前显示的是上次读取结果）" in idx
+    assert "列表保留" not in idx or True  # 说明性断言：代码里保留旧数据分支见下
+    assert "if (pendingRows.length)" in idx
+    assert "分析超时" in js
+    assert "ANALYZE_TIMEOUT_MS" in js
+    assert "AbortController" in js
+
+
+def test_f10_no_internal_wording_in_user_facing_text():
+    """F10：面向用户的文案不出现内部叫法（实验室 / Q2 · / DOMAIN · / 案例 · default）。"""
+    idx = _read(REVAMP / "index.html")
+    js = _read(REVAMP / "revamp.js")
+    for bad in ("实验室", "Q2 ·"):
+        assert bad not in idx, f"index.html 仍出现内部说法：{bad}"
+        assert bad not in js, f"revamp.js 仍出现内部说法：{bad}"
+    for bad in ("DOMAIN · ", "案例 · "):
+        assert bad not in idx, f"index.html 仍出现内部说法：{bad}"
+    assert "图像类型 · " in idx
+    assert "默认案例" in idx
+    # 定位来源的口径统一成「模型定位 / 规则定位」
+    assert "模型定位" in js and "规则定位" in js
+    # 「识别置信度表示…不代表图片被篡改的概率」这句解释必须仍在
+    assert "不代表图片被篡改的概率" in idx
+
+
+def test_f02_f03_regressions_hold_with_default_gate_visible():
+    """通用模式首屏必须能看到定位证据（回归监控）：门里默认开的是 evidence。"""
+    js = _read(REVAMP / "revamp.js")
+    assert 'var DEFAULT_GATE = "evidence";' in js

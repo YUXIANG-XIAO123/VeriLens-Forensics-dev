@@ -3,6 +3,7 @@
    设计语言：ak-ui 1.1.0 CSS Core（vendor/ak-ui.min.css，零运行时）
    本文件除顶部高程覆盖块外，不重定义 token；不覆盖 ak-* 组件类。
    命名：rv-* = 自有布局类；ak-* = ak-ui 组件类（直接复用，不覆盖）
+   ★ 最终生效值以文件末尾的追加块为准（2026-12-31：新样式一律追加，不改既有声明）
    ========================================================================= */
 
 /* 覆盖 ak-ui 默认 token：建立三层高程，去掉平涂感（2026-12-08，B 档 2026-12-09）
@@ -2795,3 +2796,98 @@ body.rv-noscroll { overflow: hidden; }
   .rv-arc-card, .rv-pend-card, .rv-src-card { animation: none !important; }
   .rv-paramtable__caret, .rv-arc-card__zoom { transition: none !important; }
 }
+
+/* ============================================================================
+   2026-12-31 追加块（公开仓改进：F02 / F04 / F06 / F09 / F11 / F14 / F16 / B1 / B2 / B3）
+   ★ 最终生效值以本文件末尾为准 —— 上面的既有声明一律不动，冲突时由本块覆盖。
+   ========================================================================= */
+
+/* ---------- 1. 灯箱：适应窗口 / 1:1 原尺寸（F04） ---------- */
+.rv-lightbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.rv-lightbox__bar { display: flex; align-items: center; gap: 8px; }
+.rv-lightbox__zoom {
+  padding: 4px 12px; border: 1px solid rgba(255, 255, 255, .26); background: rgba(255, 255, 255, .08);
+  color: #fff; font-family: var(--ak-font-mono); font-size: .76rem; cursor: pointer;
+}
+.rv-lightbox__zoom:hover { background: rgba(255, 255, 255, .16); }
+.rv-lightbox__zoom[aria-pressed="true"] { background: var(--ak-signal-action, #4AABEA); color: #04121B; border-color: transparent; }
+.rv-lightbox__canvas {
+  max-width: 92vw; max-height: calc(92vh - 96px); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.rv-lightbox__canvas .rv-lightbox__fig { max-width: 100%; max-height: none; }
+.rv-lightbox.is-actual .rv-lightbox__canvas { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+.rv-lightbox.is-actual .rv-lightbox__canvas .rv-lightbox__fig img { max-width: none; max-height: none; }
+.rv-lightbox__fig img { max-width: 92vw; max-height: calc(92vh - 150px); }
+#origImg { cursor: zoom-in; }
+
+/* ---------- 2. 送检预览「查看大图」角标（F04 页面侧） ---------- */
+.rv-drop { position: relative; }
+.rv-drop__zoom {
+  position: absolute; right: 10px; bottom: 10px; z-index: 2;
+  padding: 4px 12px; border: 1px solid rgba(255, 255, 255, .28); background: rgba(8, 12, 18, .78);
+  color: #fff; font-family: var(--ak-font-mono); font-size: .74rem; cursor: zoom-in;
+}
+.rv-drop__zoom:hover { background: rgba(8, 12, 18, .92); }
+.rv-drop__zoom[hidden] { display: none; }
+
+/* ---------- 3. 模式锁：按钮真的禁用（F14） ---------- */
+.rv-mode__btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ---------- 4. 复核表单行内错误（F11） ---------- */
+.rv-review__err { margin: 6px 0 0; color: var(--ak-signal-danger, #F0553C); font-size: .78rem; line-height: 1.5; }
+.rv-review__err[hidden] { display: none; }
+
+/* ---------- 5. 卡片快捷复制按钮（B3） ---------- */
+.rv-icobtn {
+  margin-left: 6px; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--ak-text-primary) 22%, transparent);
+  background: transparent; color: var(--ak-text-secondary);
+  font-family: var(--ak-font-mono); font-size: .72rem; cursor: pointer;
+}
+.rv-icobtn:hover { color: var(--ak-text-primary); border-color: color-mix(in srgb, var(--ak-text-primary) 40%, transparent); }
+.rv-icobtn:focus-visible { outline: 2px solid var(--ak-signal-action, #4ABAAE); outline-offset: 1px; }
+
+/* ---------- 6. 待复核「已失效」（F05） ---------- */
+.rv-pend-card.is-stale { opacity: .92; }
+.rv-pend-card__stale { margin: 4px 0 0; color: #E3A008; font-family: var(--ak-font-mono); font-size: .75rem; }
+.rv-stale { color: #E3A008; }
+
+/* ---------- 7. 判读参数台：整图判定时置灰（F09） ---------- */
+.rv-paramtable.is-na .rv-paramtable__field { opacity: .55; }
+.rv-paramtable.is-na input { cursor: not-allowed; }
+
+/* ---------- 8. 结果态提示块与失败提示（F03 / F08） ---------- */
+.rv-verdict-card__notices { margin-bottom: var(--ak-space-3); }
+.rv-empty--fail { border-left: 2px solid var(--ak-signal-danger, #F0553C); }
+
+/* ---------- 9. 运行状态：分级标签 + 汇总条 + 操作记录（B1 / B2） ---------- */
+.rv-status__lvl {
+  margin-left: 6px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--ak-text-primary) 22%, transparent);
+  color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .68rem;
+}
+.rv-status__lvl.is-req { border-color: color-mix(in srgb, #E3A008 55%, transparent); color: #E3A008; }
+.rv-status__tally { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 var(--ak-space-3); }
+.rv-status__tally span { padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--ak-text-primary) 18%, transparent); font-family: var(--ak-font-mono); font-size: .74rem; }
+.rv-status__tally .is-ok { color: var(--ak-signal-success, #35C08B); }
+.rv-status__tally .is-warn { color: #E3A008; }
+.rv-status__tally .is-fail { color: var(--ak-signal-danger, #F0553C); }
+.rv-audit { margin-top: var(--ak-space-4); }
+.rv-audit > summary { cursor: pointer; color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .8rem; }
+.rv-audit__list { margin-top: 8px; display: grid; gap: 4px; }
+.rv-audit__row {
+  display: grid; grid-template-columns: 150px 96px 110px minmax(0, 1fr) 60px; gap: 8px;
+  padding: 2px 8px; border-left: 2px solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
+  font-family: var(--ak-font-mono); font-size: .74rem;
+}
+.rv-audit__row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 10. 顶栏健康提示（B2） ---------- */
+.rv-health {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border: 1px solid currentColor; background: transparent; cursor: pointer;
+  font-family: var(--ak-font-mono); font-size: .74rem;
+}
+.rv-health[hidden] { display: none; }
+.rv-health__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rv-health.is-warn { color: #E3A008; }
+.rv-health.is-fail { color: var(--ak-signal-danger, #F0553C); }
