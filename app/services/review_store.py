@@ -15,12 +15,24 @@
     · 排序：按 updated_at 倒序（最近分析的排最前）
     · 文件损坏或读取失败 → 返回空列表，**不静默清空**（保留原文件待人工查看）
 
+并发（2026-12-31）
+------------------
+队列是**一个 JSON 文件的读-改-写**，所以两件事必须同时做到：
+    · 进程内：所有复合操作都在 `_LOCK`（`threading.RLock`）里串行 —— 否则并发的
+      DELETE / POST 会各自读到旧内容再各自写回（丢更新，甚至只剩最后一条）；
+    · 跨进程：Windows 上 `os.replace` 会被「文件正被占用」挡掉（PermissionError /
+      WinError 32），故读与写都做短暂退避重试（3 次，20ms 递增）。重试仍失败时
+      **不假装成功**：写操作把异常抛给调用方，读操作按「读不到」返回空列表。
+
 返回结构沿用 storage 层约定：{"success": bool, "data": ..., "message": "中文原因"}
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -33,6 +45,29 @@ REVIEW_LEVELS = ("中", "高", "严重")
 
 QUEUE_NAME = "_review_queue.json"
 MAX_ITEMS = 500  # 上限，防止无限增长
+
+# 进程内互斥（可重入：sync_item → add_item / retire_item 会嵌套进同一把锁）
+_LOCK = threading.RLock()
+
+# 跨进程占用（Windows os.replace / read 被挡）时的短暂退避重试
+_IO_RETRIES = 3
+_IO_RETRY_DELAY = 0.02  # 秒；第 n 次失败后退避 n × 20ms
+
+
+def _locked(fn):
+    """把整次「读-改-写」放进进程锁 —— 队列是一个 JSON 文件的读改写，
+    两步之间必须没有别人插进来，否则会互相覆盖（丢更新）。
+
+    `RLock` 可重入：`sync_item` 里再调 `add_item` / `retire_item` 不会自锁。
+    读操作（list_items / count）同样进锁：让调用方看到的总是一份完整快照。
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _LOCK:
+            return fn(*args, **kwargs)
+
+    return wrapper
 
 
 def _queue_path(upload_dir=None) -> Path:
@@ -59,11 +94,29 @@ def _item_id(case_id: str, filename: str, sha256: str | None = None) -> str:
 
 
 def _read_queue(path: Path) -> list[dict]:
-    """读队列。任何异常（不存在 / 损坏 / 非数组）→ 返回空列表，不清空原文件。"""
+    """读队列。任何异常（不存在 / 损坏 / 非数组）→ 返回空列表，不清空原文件。
+
+    例外（2026-12-31）：`PermissionError` 表示文件正被别的进程短暂占用 ——
+    这时**不能**当成「空队列」，否则下一次写入会把整份队列覆盖掉；
+    退避重读 `_IO_RETRIES` 次，仍读不到才放弃（返回空列表，不动原文件）。
+    """
     if not path.is_file():
         return []
+    text = None
+    for attempt in range(_IO_RETRIES):
+        try:
+            text = path.read_text(encoding="utf-8")
+            break
+        except PermissionError:
+            if attempt == _IO_RETRIES - 1:
+                return []
+            time.sleep(_IO_RETRY_DELAY * (attempt + 1))
+        except Exception:
+            return []
+    if text is None:
+        return []
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(text)
     except Exception:
         return []
     if not isinstance(data, list):
@@ -72,11 +125,26 @@ def _read_queue(path: Path) -> list[dict]:
 
 
 def _write_queue(path: Path, items: list[dict]) -> None:
-    """原子写：先写临时文件再 replace，避免写一半损坏。"""
+    """原子写：先写临时文件再 replace，避免写一半损坏。
+
+    2026-12-31：进程内并发已经由 `_LOCK` 串行化，但 Windows 上 `os.replace` 仍可能被
+    外部占用挡掉（PermissionError / WinError 32：杀软扫描、用户正打开这个 json、
+    另一个进程实例）。短暂退避重试 `_IO_RETRIES` 次；都失败就把异常抛出去 ——
+    写失败绝不能装作成功（否则调用方以为入队了、实际没落盘）。
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(items, ensure_ascii=False, indent=1)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(path)
+    last_err = None
+    for attempt in range(_IO_RETRIES):
+        try:
+            tmp.write_text(payload, encoding="utf-8")
+            tmp.replace(path)
+            return
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(_IO_RETRY_DELAY * (attempt + 1))
+    raise last_err if last_err is not None else OSError("队列写入失败")
 
 
 def _now() -> str:
@@ -130,6 +198,7 @@ def _latest_index(items: list[dict], hits: list[int]) -> int:
                                        or items[i].get("added_at") or ""), -i))
 
 
+@_locked
 def list_items(upload_dir=None) -> dict:
     """列出待复核条目（按 updated_at 倒序）。"""
     items = _read_queue(_queue_path(upload_dir))
@@ -137,6 +206,7 @@ def list_items(upload_dir=None) -> dict:
     return {"success": True, "data": {"items": items, "count": len(items)}}
 
 
+@_locked
 def add_item(entry: dict, upload_dir=None) -> dict:
     """加入一条。风险档不在 REVIEW_LEVELS 内 → 拒绝（success=False）。
 
@@ -232,6 +302,7 @@ def add_item(entry: dict, upload_dir=None) -> dict:
                      "deduped": len(drop)}}
 
 
+@_locked
 def retire_item(case_id: str, filename: str, sha256: str | None = None,
                 risk_level: str = "", score=None, upload_dir=None) -> dict:
     """降档处理（最新结论降到「中」以下时调用）。
@@ -291,6 +362,7 @@ def retire_item(case_id: str, filename: str, sha256: str | None = None,
                      "prev_risk_level": prev_risk_level, "count": len(kept)}}
 
 
+@_locked
 def sync_item(entry: dict, upload_dir=None) -> dict:
     """按最新一次检测结论同步队列（前端唯一调用入口）。
 
@@ -313,6 +385,7 @@ def sync_item(entry: dict, upload_dir=None) -> dict:
     )
 
 
+@_locked
 def remove_item(item_id: str, upload_dir=None) -> dict:
     """按 id 移除（真正删除；人工复核结论请用 record_review，条目保留）。不存在 → success=False。"""
     item_id = str(item_id or "").strip()
@@ -328,6 +401,7 @@ def remove_item(item_id: str, upload_dir=None) -> dict:
     return {"success": True, "data": {"removed": item_id, "count": len(kept)}}
 
 
+@_locked
 def count(upload_dir=None) -> int:
     return len(_read_queue(_queue_path(upload_dir)))
 
@@ -336,6 +410,7 @@ def count(upload_dir=None) -> int:
 REVIEW_DECISIONS = ("维持", "推翻", "无法判断")
 
 
+@_locked
 def record_review(item_id: str, decision: str, note: str = "",
                   reviewer: str = "", upload_dir=None) -> dict:
     """写入人工复核结论：维持 / 推翻 / 无法判断 + 理由 + 复核人 + 时间。

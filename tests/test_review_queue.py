@@ -46,6 +46,7 @@ def _queue_file(uploads):
 
 # ============================================================ 服务层
 
+
 def test_add_accepts_only_review_levels(_isolate_uploads):
     for lv in review_store.REVIEW_LEVELS:
         r = review_store.add_item(_entry(filename=f"{lv}.jpg", risk_level=lv))
@@ -150,6 +151,7 @@ def test_score_non_numeric_becomes_null(_isolate_uploads):
 
 
 # ============================================================ 路由层
+
 
 def test_api_list_empty(client):
     r = client.get("/api/review/queue")
@@ -341,6 +343,7 @@ def test_review_record_survives_reanalysis(_isolate_uploads):
 
 # ============================================================ 降档处理（retire_item / sync_item）
 
+
 def test_retire_removes_unreviewed_item(_isolate_uploads):
     item = review_store.add_item(_entry(sha256=SHA_A))["data"]["item"]
     r = review_store.retire_item("default", item["filename"], SHA_A, risk_level="低", score=8.0)
@@ -439,6 +442,7 @@ def test_sync_with_downgrade_requires_filename(_isolate_uploads):
 
 # ============================================================ 路由层：/sync
 
+
 def test_api_sync_added_then_updated(client):
     r1 = client.post("/api/review/queue/sync", json=_entry(risk_level="高", sha256=SHA_A))
     assert r1.status_code == 200
@@ -487,3 +491,171 @@ def test_api_sync_missing_filename_is_400(client):
 def test_health_lists_sync_endpoint(client):
     api = client.get("/api/health").get_json()["api"]
     assert any("/api/review/queue/sync" in line for line in api)
+
+
+# ============================================================ 并发写（2026-12-31）
+# 队列是一个 JSON 文件的「读-改-写」：并发写必须串行（进程内 RLock）+ 遇到外部占用要短暂重试
+# （Windows os.replace 的 PermissionError / WinError 32）。此前实测：并发 DELETE 一条 200 一条 500。
+
+
+def test_concurrent_adds_all_land_without_loss(_isolate_uploads):
+    """多线程并发入队 → 一条不丢、id 不重复、文件仍是合法 JSON。"""
+    import threading
+
+    n = 24
+    errors = []
+
+    def worker(i):
+        try:
+            r = review_store.add_item(_entry(filename=f"c{i}.jpg", sha256=f"{i:064x}"))
+            assert r["success"] is True, r
+        except Exception as exc:  # noqa: BLE001 —— 收集起来由断言判定
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors, f"并发入队不应抛异常：{errors}"
+    assert review_store.count() == n, "并发入队不能丢条目（丢更新）"
+    items = review_store.list_items()["data"]["items"]
+    assert len({x["id"] for x in items}) == n
+
+
+def test_concurrent_add_and_remove_keeps_queue_consistent(_isolate_uploads):
+    """并发 add / remove 混跑 → 无异常、无残留、条数自洽。"""
+    import threading
+
+    ids = []
+    for i in range(12):
+        ids.append(review_store.add_item(
+            _entry(filename=f"b{i}.jpg", sha256=f"{i + 100:064x}"))["data"]["item"]["id"])
+
+    errors = []
+
+    def remover(item_id):
+        try:
+            r = review_store.remove_item(item_id)
+            assert r["success"] is True, r
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    def adder(i):
+        try:
+            r = review_store.add_item(_entry(filename=f"k{i}.jpg", sha256=f"{i + 200:064x}"))
+            assert r["success"] is True, r
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=remover, args=(x,)) for x in ids]
+    threads += [threading.Thread(target=adder, args=(i,)) for i in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors, f"并发读写不应抛异常：{errors}"
+    items = review_store.list_items()["data"]["items"]
+    assert len(items) == 12, "12 删 + 12 增 → 净剩 12 条"
+    assert all(x["filename"].startswith("k") for x in items), "被删的 b* 不应残留，新增的 k* 都该在"
+
+
+def test_concurrent_http_writes_never_500(_isolate_uploads):
+    """并发 HTTP 写（POST 与 DELETE 并行）不再出现 500 —— 这是 Windows 上撞 os.replace 的老问题。"""
+    import threading
+
+    app = create_app()
+    ids = []
+    for i in range(6):
+        r = app.test_client().post("/api/review/queue",
+                                   json=_entry(filename=f"h{i}.jpg", sha256=f"{i + 300:064x}"))
+        assert r.status_code == 201
+        ids.append(r.get_json()["data"]["item"]["id"])
+
+    codes = []
+    guard = threading.Lock()
+
+    def post_add(i):
+        client = create_app().test_client()
+        r = client.post("/api/review/queue",
+                        json=_entry(filename=f"p{i}.jpg", sha256=f"{i + 400:064x}"))
+        with guard:
+            codes.append(r.status_code)
+
+    def delete_one(item_id):
+        client = create_app().test_client()
+        r = client.delete(f"/api/review/queue/{item_id}")
+        with guard:
+            codes.append(r.status_code)
+
+    threads = [threading.Thread(target=post_add, args=(i,)) for i in range(6)]
+    threads += [threading.Thread(target=delete_one, args=(x,)) for x in ids]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert 500 not in codes, f"并发写下不应有 500：{codes}"
+    assert all(c in (200, 201) for c in codes), codes
+    assert review_store.count() == 6, "6 删 + 6 增 → 净剩 6 条"
+
+
+def test_write_queue_retries_after_permission_error(_isolate_uploads, monkeypatch):
+    """os.replace 撞 PermissionError（WinError 32）→ 短暂退避重试；前两次失败、第三次成功。"""
+    from pathlib import Path
+
+    calls = {"n": 0}
+    real_replace = Path.replace
+
+    def flaky_replace(self, target):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(13, "另一个程序正在使用此文件，进程无法访问")
+        return real_replace(self, target)
+
+    # 用 context() 只撤自己这段补丁：monkeypatch.undo() 会把隔离夹具的
+    # storage.DEFAULT_UPLOAD_DIR 补丁一并撤掉，于是读到了真实 uploads/（不是本测试要验的东西）
+    with monkeypatch.context() as m:
+        m.setattr(Path, "replace", flaky_replace)
+        r = review_store.add_item(_entry(filename="retry.jpg", sha256="f" * 64))
+    assert r["success"] is True
+    assert calls["n"] == 3, "应重试到第三次才成功"
+    assert review_store.count() == 1, "重试成功后条目要真的落盘"
+
+
+def test_write_queue_gives_up_after_retries(_isolate_uploads, monkeypatch):
+    """重试仍失败 → 把异常抛出去（写失败绝不能装作成功）。"""
+    from pathlib import Path
+
+    def always_fail(self, target):
+        raise PermissionError(13, "文件一直被占用")
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "replace", always_fail)
+        with pytest.raises(PermissionError):
+            review_store.add_item(_entry(filename="nope.jpg", sha256="9" * 64))
+    assert review_store.count() == 0
+
+
+def test_read_queue_retries_after_permission_error(_isolate_uploads, monkeypatch):
+    """读时撞 PermissionError 要退避重读 —— 不能把「读不到」当成「空队列」把原内容覆盖掉。"""
+    from pathlib import Path
+
+    review_store.add_item(_entry(filename="keep.jpg", sha256="d" * 64))
+    calls = {"n": 0}
+    real_read = Path.read_text
+
+    def flaky_read(self, *args, **kwargs):
+        if self.name == review_store.QUEUE_NAME:
+            calls["n"] += 1
+            if calls["n"] <= 2:
+                raise PermissionError(13, "另一个程序正在使用此文件")
+        return real_read(self, *args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_text", flaky_read)
+        r = review_store.add_item(_entry(filename="second.jpg", sha256="e" * 64))
+    assert r["success"] is True
+    assert review_store.count() == 2, "读重试成功后应在新旧两条之上追加，而不是把旧的覆盖掉"
