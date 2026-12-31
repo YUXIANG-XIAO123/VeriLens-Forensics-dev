@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
-  <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 tests passing">
+  <img src="https://img.shields.io/badge/tests-541%20passed-1F883D" alt="541 tests passing">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -42,21 +42,65 @@ replaces the accuracy claim with three things that survive scrutiny:
 | How? | Tampering method notes (splice, local repaint, text replacement) with the basis |
 | Usable? | Evidence reading: usable / reference only / needs manual review, with reasons |
 
-## Two ways to read a result
+## Demo
 
-<p align="center">
-  <img src="docs/assets/readme/general.jpg" alt="General view" width="49%">
-  <img src="docs/assets/readme/hero.jpg" alt="Pro view" width="49%">
-</p>
+![Live demo](docs/assets/readme/demo.gif)
 
-<p align="center">General: verdict, location, advice · Pro: decision basis, channel details, tunable read-out panel</p>
+<p align="center"><sub>A real screen recording, compressed to GIF: upload a sample image, confirm the detected image type, run the analysis, read the verdict in the general view, open the evidence reading, send the same file again, then switch to the pro view for the decision basis and the read-out panel</sub></p>
+
+## Screens
 
 The general view answers what the verdict is, with the three questions expanding on demand and
 per-kernel readiness lights under the detection-mode selector. The pro view lays out the decision
 chain — fusion weights, per-channel scores, localization source, tunable read-out panel — with a
 runtime status and self-check panel on the right. Four tabs sit at the top of the workbench: upload,
 pending review, version compare, archive; the later three use stat bars, search and filter controls
-and thumbnail cards, with a lightbox on click.
+and thumbnail cards, with a lightbox on click. All screenshots are taken from the local build,
+using the sample images in `examples/demo`.
+
+<table>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/general.jpg" width="100%" alt="General view: verdict card and evidence image">
+  <br><sub><b>General view</b> · verdict card (suspicion score / risk band / model and rule scores) with the localized evidence image</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/hero.jpg" width="100%" alt="Pro view: decision basis, channel details, read-out panel">
+  <br><sub><b>Pro view</b> · decision basis, per-channel details and the read-out panel (recomputed locally, never alters the archived verdict)</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/review.jpg" width="100%" alt="Pending review: queue items with batch selection">
+  <br><sub><b>Pending review</b> · anything medium and above is queued automatically; batch removal, re-open and manual review</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/versions.jpg" width="100%" alt="Version compare: same-source grouping and pixel difference">
+  <br><sub><b>Version compare</b> · versions of one source image are grouped automatically, each with its own difference ratio and verdict</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/archive.jpg" width="100%" alt="Archive: case cards with thumbnails">
+  <br><sub><b>Archive</b> · thumbnail cards per case, each carrying its latest verdict, with search, filter and sort</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/status.jpg" width="100%" alt="Runtime status: kernel readiness and environment self-check">
+  <br><sub><b>Runtime status</b> · kernel readiness lights and an environment self-check (directories, weights, PyTorch / CUDA, cache)</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/report.jpg" width="100%" alt="Report: submitted image, verdict and report id">
+  <br><sub><b>Report</b> · submitted image and fingerprint, verdict card and evidence, one click to a PDF report</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/api.jpg" width="100%" alt="API platform (internal preview)">
+  <br><sub><b>API platform (internal preview)</b> · <code>/developers</code>: onboarding flow, reference and how to apply</sub>
+</td>
+</tr>
+</table>
+
 
 ## Capability and limits
 
@@ -106,13 +150,15 @@ Open `http://127.0.0.1:5000`. The first analysis loads the weights: 20–25 s co
 
 Set `VERILENS_PYTHON` to pick a specific interpreter; otherwise the launch scripts use the active conda env, a repo-local `.venv`, then `python` on PATH.
 
+Both launch scripts open the cover page (`/`) first; the workbench lives at `/workbench`. To integrate instead, see `/developers` (API platform, internal preview) and [docs/API接入指南.md](docs/API接入指南.md) (Chinese).
+
 ## Layout
 
 ```
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                430 tests and fixtures
+tests/                541 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```
@@ -122,6 +168,7 @@ scripts/              Launch and maintenance scripts
 | Document | Content |
 |---|---|
 | [docs/development-handbook.md](docs/development-handbook.md) | Development and collaboration rules |
+| [docs/API接入指南.md](docs/API接入指南.md) | API onboarding guide (auth / limits / error codes / 22 endpoints) |
 | [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | Automated test record (430 passed, 1 skipped, 2026-12-30) |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A acceptance record |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | Deep vs traditional comparison |

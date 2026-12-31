@@ -6,7 +6,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-7-6E40C9" alt="7 个内核">
-  <img src="https://img.shields.io/badge/tests-430%20passed-1F883D" alt="430 项测试通过">
+  <img src="https://img.shields.io/badge/tests-541%20passed-1F883D" alt="541 项测试通过">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -40,19 +40,62 @@
 | 怎么改的 | 手法说明（拼接、局部重绘、文字替换等）与判定依据 |
 | 结果能不能用 | 证据解读：可用（仅供辅助筛查）/ 受限（需人工复核）/ 不可用，附解读理由 |
 
-## 两种读法
+## 演示
 
-<p align="center">
-  <img src="docs/assets/readme/general.jpg" alt="通用视图" width="49%">
-  <img src="docs/assets/readme/hero.jpg" alt="专业视图" width="49%">
-</p>
+![实机演示](docs/assets/readme/demo.gif)
 
-<p align="center">通用：结论、位置、建议 · 专业：判定依据、通道明细、判读参数台</p>
+<p align="center"><sub>真实操作录屏（已压缩为 GIF）：上传示例图 → 识别图像类型 → 确认路径 → 开始分析 → 通用视图结论 → 证据解读 → 重新送检 → 专业视图看判定依据与判读参数台</sub></p>
+
+## 界面实机截图
 
 通用视图回答「结论是什么」，结论卡下方按需展开三个问题，检测模式下方有内核可用状态灯。
 专业视图把判定链路摊开：融合权重、两条通道各自的分数、定位来源、可拖动的判读参数，右侧
 另有运行状态与自检面板。工作台顶部是四个分区：上传图片、待复核、版本对比、历史档案；
-后三页以统计条、搜索筛选与缩略图卡片呈现，点图可放大。
+后三页以统计条、搜索筛选与缩略图卡片呈现，点图可放大。以下截图均取自本机运行版界面，
+样本为仓库 `examples/demo` 的演示样例。
+
+<table>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/general.jpg" width="100%" alt="通用视图：结论卡与定位证据图">
+  <br><sub><b>通用视图</b> · 结论卡（可疑度 / 风险档 / 模型分 / 规则分）与定位证据图</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/hero.jpg" width="100%" alt="专业视图：判定依据、通道明细与判读参数台">
+  <br><sub><b>专业视图</b> · 判定依据、通道明细与判读参数台（本地复算，不改写归档结论）</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/review.jpg" width="100%" alt="待复核：队列条目与批量勾选">
+  <br><sub><b>待复核</b> · 风险档「中」及以上自动入队，可勾选批量移除、复看结果与人工复核</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/versions.jpg" width="100%" alt="版本对比：同源归组与像素差异">
+  <br><sub><b>版本对比</b> · 同一原图改出的多个版本自动归组，逐版本给出差异率与各自结论</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/archive.jpg" width="100%" alt="历史档案：案例卡片与缩略图">
+  <br><sub><b>历史档案</b> · 按案例归档的缩略图卡片，附最近一次结论与筛选、搜索、排序</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/status.jpg" width="100%" alt="运行状态：内核就绪灯与运行环境自检">
+  <br><sub><b>运行状态</b> · 内核就绪灯与运行环境自检（目录、权重、PyTorch / CUDA、缓存）</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/report.jpg" width="100%" alt="鉴定报告：送检原图、结论与报告编号">
+  <br><sub><b>鉴定报告</b> · 送检原图与存证信息、结论卡与证据图，可一键生成 PDF 鉴定报告</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/api.jpg" width="100%" alt="API 开放平台（内测）">
+  <br><sub><b>API 开放平台（内测）</b> · <code>/developers</code>：接入流程、接口参考与申请方式，另见 <a href="docs/API接入指南.md">docs/API接入指南.md</a></sub>
+</td>
+</tr>
+</table>
 
 ## 能力与边界
 
@@ -120,7 +163,7 @@ scripts\启动_仅本机.bat
 app/                  Flask 应用、路由与服务编排
 app/static/revamp/    工作台前端（通用 / 专业双视图）
 forensics/            取证内核、融合决策、证据解读
-tests/                430 项测试与样本清单
+tests/                541 项测试与样本清单
 docs/                 验收记录、评测、决策与协作规范
 scripts/              启动与运维脚本
 ```
