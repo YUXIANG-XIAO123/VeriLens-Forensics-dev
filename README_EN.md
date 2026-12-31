@@ -52,7 +52,7 @@ chain — fusion weights, per-channel scores, localization source, tunable read-
 runtime status and self-check panel on the right. Four tabs sit at the top of the workbench: upload,
 pending review, version compare, archive; the later three use stat bars, search and filter controls
 and thumbnail cards, with a lightbox on click. All screenshots are taken from the local build,
-using the sample images in `examples/demo`.
+using neutral WeChat wallet / Meituan demo samples without personal or platform billing details.
 
 <table>
 <tr>
