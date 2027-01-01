@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriLens · 明鉴 — 批量送检</title>
+<meta name="description" content="VeriLens 明鉴批量送检：一次选 1–10 张图片，服务端按提交顺序逐张分析，结果与单张送检同一口径，可导出 CSV。">
+<link rel="stylesheet" href="/static/vendor/ak-ui.min.css">
+<link rel="stylesheet" href="/static/revamp/revamp.css?v=20270101a">
+<link rel="stylesheet" href="/static/revamp/batch.css?v=20270102a">
+</head>
+<body>
+
+<noscript>
+<p class="bt-noscript">批量送检需要 JavaScript；选图、进度与结果都在浏览器里调用本机接口完成。也可以直接去<a href="/workbench">工作台</a>单张送检。</p>
+</noscript>
+
+<div class="rv-wrap">
+
+  <header class="rv-topbar">
+    <div class="rv-brand">
+      <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="" width="34" height="34">
+      <span class="rv-brand__mark">明鉴</span>
+      <span class="rv-brand__sub">批量送检</span>
+    </div>
+    <nav class="bt-nav" aria-label="站点导航">
+      <a href="/workbench">工作台</a>
+      <a href="/batch" aria-current="page">批量送检</a>
+      <a href="/developers">API 说明</a>
+    </nav>
+  </header>
+
+  <main class="bt-main" id="main">
+
+    <!-- ══════════ 1 首屏 ══════════ -->
+    <section class="bt-hero" id="top" aria-labelledby="heroTitle">
+      <p class="bt-kick">批量送检 · 工作台能力</p>
+      <h1 class="bt-h1" id="heroTitle">一次选多张，逐张给出同样的结论</h1>
+      <p class="bt-sub">每批最多 10 张。服务端按提交顺序一张一张分析——不并发、不加速。每张的结果与单张送检同一口径：可疑度、风险档、证据解读、实际内核与 SHA-256。</p>
+      <p class="bt-note" role="note">批量只是把单张分析逐张跑一遍：耗时随张数线性增加（热态每张约 3–4 秒，10 张约 30–45 秒；服务刚启动时第一张另有 20–25 秒权重加载）。批量不改变检出率、适用域与边界，也不给整批一个合并结论。</p>
+      <div class="bt-cta">
+        <a class="bt-btn bt-btn--main" href="#pick">选择图片</a>
+        <a class="bt-link" href="/workbench">工作台 →</a>
+      </div>
+    </section>
+
+    <!-- ══════════ 2 选择文件与配置 ══════════ -->
+    <section class="bt-sec" id="pick" aria-labelledby="pickTitle">
+      <div class="bt-sec__head">
+        <p class="bt-kick">01 / 选择</p>
+        <h2 class="bt-h2" id="pickTitle">选择图片与检测模式</h2>
+      </div>
+
+      <div class="bt-pick">
+        <div class="bt-pick__col">
+          <label class="bt-drop" for="batchFiles">
+            <span class="bt-drop__main">点击选择图片，或把多张图片拖到这里</span>
+            <span class="bt-drop__sub">PNG / JPG / JPEG / BMP / WEBP · 每批最多 10 张 · 单张 ≤ 20MB · 整批合计 ≤ 24MB</span>
+          </label>
+          <input class="bt-file" type="file" id="batchFiles" multiple accept=".png,.jpg,.jpeg,.bmp,.webp">
+          <p class="bt-summary" id="pickSummary" aria-live="polite">还没有选择图片（最多 10 张，整批合计不超过 24MB）。</p>
+          <ul class="bt-picklist" id="pickList"></ul>
+        </div>
+
+        <div class="bt-pick__col">
+          <label class="bt-label" for="batchKernel">检测模式</label>
+          <select class="bt-select" id="batchKernel">
+            <option value="auto">自动（默认）</option>
+          </select>
+          <p class="bt-hint" id="kernelHint">整批统一用一个检测模式；批量不支持判读参数台，一律按默认参数。不确定这批图是什么类型时先用「自动（默认）」；整批同类（手机截图 / 文档票据 / 拼接 / 自然照片）时选对应模式更合适。</p>
+          <button type="button" class="bt-btn bt-btn--main bt-submit" id="pickSubmit" disabled>开始送检</button>
+          <p class="bt-hint">提交后在服务端排队逐张处理，关掉页面也会继续；回来看本页即可。</p>
+          <p class="bt-hint">风险档为「中」及以上的结果会自动加入待复核（与单张送检同一规则）；不弹窗确认，可在工作台「待复核」查看。</p>
+        </div>
+      </div>
+
+      <p class="bt-alert" id="pickAlert" role="alert"></p>
+    </section>
+
+    <!-- ══════════ 3 任务进度 ══════════ -->
+    <section class="bt-sec" id="progress" aria-labelledby="progressTitle">
+      <div class="bt-sec__head">
+        <p class="bt-kick">02 / 进度</p>
+        <h2 class="bt-h2" id="progressTitle">任务进度</h2>
+      </div>
+
+      <p class="bt-empty" id="progressEmpty">还没有批次。选好图片点「开始送检」，进度会显示在这里。</p>
+
+      <div class="bt-job" id="jobPanel" hidden>
+        <div class="bt-job__head" id="jobState">
+          <span class="bt-job__title" id="jobTitle"></span>
+          <span class="bt-tag" id="jobTag"></span>
+          <button type="button" class="bt-btn bt-btn--ghost" id="refreshJob">刷新状态</button>
+        </div>
+        <div class="bt-bar" id="jobBar" role="progressbar" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="本批处理进度">
+          <span class="bt-bar__fill" id="jobBarFill"></span>
+        </div>
+        <p class="bt-job__counts" id="jobCounts" aria-live="polite"></p>
+        <p class="bt-job__meta" id="jobMeta"></p>
+        <p class="bt-job__est" id="estimate"></p>
+        <p class="bt-job__extra" id="jobExtra"></p>
+      </div>
+
+      <p class="bt-live" id="pollMsg" role="status"></p>
+    </section>
+
+    <!-- ══════════ 4 结果表 ══════════ -->
+    <section class="bt-sec" id="results" aria-labelledby="resultsTitle">
+      <div class="bt-sec__head">
+        <p class="bt-kick">03 / 结果</p>
+        <h2 class="bt-h2" id="resultsTitle">本批结果</h2>
+        <p class="bt-lead">本批结果会随进度逐行填入</p>
+      </div>
+
+      <p class="bt-empty" id="resultEmpty">提交后这里会逐行出现每张的结果。</p>
+
+      <div class="bt-tableWrap" id="resultWrap" hidden>
+        <table class="bt-table" id="resultTable">
+          <caption class="sr-only">本批每一张的结果</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="c1">#</th>
+              <th scope="col" class="c2">文件</th>
+              <th scope="col" class="c3">状态</th>
+              <th scope="col" class="c4">可疑度</th>
+              <th scope="col" class="c5">风险档</th>
+              <th scope="col" class="c6">证据解读</th>
+              <th scope="col" class="c7">实际内核</th>
+              <th scope="col" class="c8">SHA-256</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+
+      <p class="bt-note" id="resultNote">可疑度、风险档、证据解读、实际内核与 SHA-256 都取自这一张的后端分析结果，与单张送检同一套口径；证据解读为「可用」也只表示可供辅助筛查，不是认定结论。</p>
+    </section>
+
+    <!-- ══════════ 5 导出与批次历史 ══════════ -->
+    <section class="bt-sec" id="history" aria-labelledby="historyTitle">
+      <div class="bt-sec__head">
+        <p class="bt-kick">04 / 导出与历史</p>
+        <h2 class="bt-h2" id="historyTitle">导出与批次历史</h2>
+      </div>
+
+      <div class="bt-export">
+        <button type="button" class="bt-btn" id="exportCsv" disabled title="批次结束后可导出">导出本批 CSV</button>
+        <span class="bt-live" id="historyLive" aria-live="polite"></span>
+      </div>
+      <p class="bt-note" id="exportNote">CSV 为 UTF-8（带 BOM），Excel 可直接打开不乱码；一行一张，含失败与跳过的行。列：序号、原始文件名、归档文件名、状态、分数、风险档、证据解读、实际内核、SHA-256、说明。</p>
+
+      <h3 class="bt-h3">批次历史（最近 10 条）</h3>
+      <ul class="bt-history" id="historyList">
+        <li class="bt-history__empty">正在读取批次历史…</li>
+      </ul>
+    </section>
+
+    <!-- ══════════ 6 常见问题 ══════════ -->
+    <section class="bt-sec" id="faq" aria-labelledby="faqTitle">
+      <div class="bt-sec__head">
+        <p class="bt-kick">05 / 口径</p>
+        <h2 class="bt-h2" id="faqTitle">批量的口径</h2>
+      </div>
+
+      <div class="bt-faq">
+        <details class="bt-faq__q" open>
+          <summary>批量能省时间吗？</summary>
+          <p>不会。服务端一次只分析一张，10 张就是单张耗时的 10 倍左右：热态每张约 3–4 秒，10 张约 30–45 秒；服务刚启动时第一张还要加 20–25 秒。批量不并发、不加速，只是省去一张张上传。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>分数和单张送检一样吗？</summary>
+          <p>一样。每张都走与单张相同的分析编排、同一个检测模式和默认参数，分数、风险档、证据解读、实际内核与 SHA-256 都取自后端返回。批量不另算一套分，也不给整批汇总值或合并结论。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>哪些结果会进待复核？</summary>
+          <p>与单张同一规则：风险档为「中」及以上的自动进入待复核；同一张图（同指纹）只保留一条最新记录；降到「中」以下时按既有规则移出或标失效。不弹窗、不需要确认。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>重复的图片怎么处理？</summary>
+          <p>同一批里内容完全相同（SHA-256 一致）的多张，只分析第一张，其余标「已跳过」并写明原因，不重复存证、也不重复入队。不同批次或单张再送检同一张图不会被跳过（可能命中结果缓存，省下一些时间）。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>关掉页面或服务重启会怎样？</summary>
+          <p>关掉页面不会中断：批次在服务端跑，回来打开本页（或带 <code>?job=</code> 的链接）就能接着看进度和结果。服务进程重启会让未完成批次变成「已中断」：已完成的保留，未完成的不会自动重跑，需要重新选图提交。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>支持视频、PDF、压缩包吗？</summary>
+          <p>不支持。只接受静态图片（PNG / JPG / JPEG / BMP / WEBP）；每批最多 10 张、单张 ≤ 20MB、整批合计 ≤ 24MB（10 张时平均每张约 2.4MB）。视频、GIF 动图、PDF、压缩包与音频都不支持。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>导出的 CSV 有哪些列？</summary>
+          <p>一行一张：序号、原始文件名、归档文件名、状态、分数、风险档、证据解读、实际内核、SHA-256、说明（失败原因或跳过原因）。UTF-8 带 BOM，Excel 直接打开不乱码。</p>
+        </details>
+        <details class="bt-faq__q">
+          <summary>批量接口是对外 API 吗？</summary>
+          <p>不是。批量送检是本机工作台能力：不写入 API 说明页的接口清单，不占用 API 密钥的月度额度，也不在运行状态的自检清单里。要程序化接入，请用 API 说明页里的单张接口。</p>
+        </details>
+      </div>
+    </section>
+
+    <footer class="bt-foot">所有结论均为辅助线索，最终认定需人工复核。</footer>
+  </main>
+</div>
+
+<script src="/static/revamp/revamp.js?v=20261231c"></script>
+<script defer src="/static/revamp/batch.js?v=20270102a"></script>
+</body>
+</html>
