@@ -55,8 +55,17 @@ WHITELIST = {
 
 # 不是接口、不该被接口文档覆盖的路由（显式列，不靠前缀过滤）
 EXEMPT_RULES = {"/api", "/static/<path:filename>"}
+# 2027-01：控制台管理接口（内测）**不对外文档化** —— 不进 `/developers` 的 22 条、
+# 不进 `/api/health` 的 api[]（只有一份内测密钥表，管理面只认页面口令）。
+# 这里的豁免是显式白名单（只有这两条规则串），说明理由写在这里，不放水：
+#   · `/api/console/keys`                 GET（列表+概览）/ POST（创建）
+#   · `/api/console/keys/<key_id>/revoke` POST（撤销，幂等）
+EXEMPT_CONSOLE_RULES = {
+    "/api/console/keys",
+    "/api/console/keys/<key_id>/revoke",
+}
 PAGE_ROUTES = {
-    "/", "/cover", "/developers", "/main", "/main/report", "/report", "/workbench",
+    "/", "/console", "/cover", "/developers", "/main", "/main/report", "/report", "/workbench",
 }
 
 # 允许的唯一一条站外链接（lead 裁决 C-7）：只放行这一个前缀，多一条就失败
@@ -248,10 +257,12 @@ def test_documented_paths_are_real_routes():
     unknown = sorted(p for p in documented if p not in rules)
     assert not unknown, "页面写了不存在的路由：%s" % unknown
 
-    # 未被文档覆盖的路由只允许这三类：非接口路由（页面/静态/重定向）、查询串写法那一条
+    # 未被文档覆盖的路由只允许这几类：非接口路由（页面/静态/重定向）、
+    # 控制台管理接口（显式豁免，见 EXEMPT_CONSOLE_RULES）、查询串写法那一条
     undocumented = sorted(
         r for r in rules
-        if r not in documented and r not in EXEMPT_RULES and r not in PAGE_ROUTES
+        if r not in documented and r not in EXEMPT_RULES
+        and r not in PAGE_ROUTES and r not in EXEMPT_CONSOLE_RULES
     )
     assert undocumented == ["/api/report/download"], (
         "除 GET /api/report/download?report_id=（查询串写法）外，真实路由都应被文档覆盖：%s" % undocumented
@@ -518,3 +529,49 @@ def test_scene_default_matches_js_and_faq_count():
         assert html_lib.unescape(found.group(1)).strip() == expect[key], node_id
 
     assert len(re.findall(r'class="faq__q"', src)) >= 9
+
+
+# ------------------------------------------------------------------ 20..22 控制台入口与新旧口径（2027-01）
+def test_console_entries_present():
+    """`/developers` 必须给出足够多的 `/console` 入口（nav / hero / 正文或价目 / 申请区）。"""
+    src = _page()
+    assert src.count('href="/console"') >= 3, src.count('href="/console"')
+
+    nav = src[src.index('<nav class="nav"') : src.index("</nav>")]
+    assert re.search(r'<a class="nav__cta" href="/console">', nav)
+
+    hero = src[src.index('id="top"') : src.index('id="scene"')]
+    assert 'href="/console"' in hero
+
+    apply_block = src[src.index('id="apply"') : src.index('id="faq"')]
+    assert 'href="/console"' in apply_block
+
+    # 价目区到控制台也有一条（按套餐领密钥）
+    pricing = src[src.index('id="pricing"') : src.index('id="estimator"')]
+    assert 'href="/console"' in pricing
+
+
+def test_old_claims_removed():
+    """旧矛盾句全站清零（D1 的机器化版本）：这些句子一句都不许留。"""
+    text = _visible_text(_page())
+    stale = (
+        "没有控制台", "没有多租户密钥体系", "现在还买不到", "无配额与计费", "单一口令",
+        "只有一条 HTTP Basic 口令", "口令发放", "不需要控制台与用量账单", "路由清单",
+    )
+    hits = [phrase for phrase in stale if phrase in text]
+    assert not hits, "页面还留着旧矛盾句：%s" % hits
+
+
+def test_new_claims_present():
+    """新口径必须在位（删旧句时不能把新句也删了）。"""
+    text = _visible_text(_page())
+    for needle in ("X-API-Key", "/console", "429", "403", "内测可选",
+                   "控制台自助签发", "内测密钥在控制台自助签发", "对外接口清单"):
+        assert needle in text, needle
+    # 「即将支持」仍恰好 1 次（facts--gap 底部那句），facts--gap 四关键词仍在
+    assert text.count("即将支持") == 1
+    src = _page()
+    gap = src[src.index("facts--gap") : src.index("</div>", src.index("facts--gap"))]
+    gap_text = _visible_text(gap)
+    for needle in ("多租户", "限流", "跨域", "版本前缀"):
+        assert needle in gap_text, needle

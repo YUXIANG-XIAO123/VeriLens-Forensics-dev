@@ -1,6 +1,6 @@
 # VeriLens 明鉴 · API 接入指南（内测）
 
-> 适用版本：2026-12 内测版（单一部署、单一口令、无配额与计费）。
+> 适用版本：2027-01 内测版（单一部署；内测 API 密钥与按月计量，不产生费用）。
 > 本指南与页面 `/developers` 同源同文：页面写的 22 条接口、限额与口径，这里逐条展开。
 > 页面地址：`/developers`（站点根路径即工作台，`/api` 会 302 到本页）。
 
@@ -13,11 +13,11 @@
 
 | 项 | 现状 |
 |---|---|
-| 阶段 | 内测。口令由维护者单人发放，名额有限；没有注册页、没有控制台、没有在线支付 |
-| 部署 | 单一部署、单一口令；未提供容器镜像，Windows 本地运行为主 |
+| 阶段 | 内测。页面口令由维护者发放，内测 API 密钥可在控制台 `/console` 自助签发；没有注册页、没有在线支付 |
+| 部署 | 单一部署；未提供容器镜像，Windows 本地运行为主。另有内测 API 密钥 + 按密钥的月度计量（只计量，不收费） |
 | 输入 | **单张图片**（`.png` `.jpg` `.jpeg` `.bmp` `.webp`）；无批量、无异步、无回调、无视频与音频，PDF 不能直接送检 |
 | 输出 | 0–100 可疑度与风险档、可疑区域（框／掩膜／热力图）、手法说明与判定依据、证据解读；可另存 PDF 报告 |
-| 不提供 | 多租户密钥与配额、限流与并发承诺、跨域响应头、版本前缀与 SDK／回调、数据删除接口 |
+| 不提供 | 多租户隔离与账号体系、QPS 限流与并发承诺、跨域响应头、版本前缀与 SDK／回调、数据删除接口 |
 | 口径 | 不承诺可用性、并发与响应时间；不承诺任何单一检出率 |
 
 推理耗时（实测，非承诺）：**冷启动 20–25 秒**（首次加载权重），之后单张 **3–4 秒**。
@@ -26,7 +26,9 @@
 
 ## 2. 认证
 
-- 只有一个机制：**HTTP Basic**。服务端环境变量 `VERILENS_AUTH=用户名:口令`。
+### 2.1 HTTP Basic 口令（页面与接口）
+
+- 页面与接口沿用 **HTTP Basic**。服务端环境变量 `VERILENS_AUTH=用户名:口令`。
 - 口令由维护者设置后单独告知（与发放演示口令同一渠道）。本仓库不含任何口令。
 - 未配置 `VERILENS_AUTH` 的环境**完全不鉴权**，只应在本机或可信内网使用。
 - 401 响应带 `WWW-Authenticate: Basic realm="VeriLens"`，正文一句话：「需要口令才能访问。」
@@ -36,6 +38,16 @@
 # 用户名与口令都是占位符，请换成维护者发给你的那一对
 curl "__BASE__/api/health" -u 用户名:口令
 ```
+
+### 2.2 内测 API 密钥（调用 `/api/*`、`/media/*`）
+
+- 请求头放 `X-API-Key: vlk_…`（明文只在创建成功时显示一次，服务端只存哈希）。
+- 在控制台 `/console` 自助创建与撤销：选一个套餐 → 复制明文 → 调用。内测阶段不产生费用。
+- 带了**有效**密钥调 `/api/*`、`/media/*` 时**不必再带 Basic**；两个都带时按密钥裁决并计入该密钥。
+- **管理接口 `/api/console/*` 不接受密钥**：只要请求带 `X-API-Key` 访问管理接口，一律 `403`。
+- 密钥无效或已撤销 → `401` + 中文 JSON（`{"success": false, "message": "密钥无效。"}` / `"密钥已撤销，请到控制台重新创建。"`），**不带** `WWW-Authenticate`（与口令类 401 的区别就在这里）。
+- 该密钥本月额度用尽 → `429` + 中文 `message`（含套餐名、额度、已用、账期），不扣次、不改已用数。
+- 页面路由（`/`、`/workbench`、`/developers`、`/console`）仍归口令门禁，密钥不打开页面。
 
 ---
 
@@ -47,6 +59,7 @@ curl "__BASE__/api/health" -u 用户名:口令
 
 ```bash
 # 1) 健康检查：确认服务在线并拿到接口清单
+#    也可把 -u 用户名:口令 换成 -H "X-API-Key: <密钥>"
 curl "__BASE__/api/health" -u 用户名:口令
 
 # 2) 送检一张图（multipart，字段名必须是 file）
@@ -61,6 +74,7 @@ import requests  # 仅依赖 requests
 
 BASE = "__BASE__"
 AUTH = ("用户名", "口令")          # HTTP Basic，口令由维护者发放
+# 也可不用 Basic：headers={"X-API-Key": "<密钥>"}（内测密钥在 /console 创建）
 
 with open("截图.png", "rb") as fp:
     r = requests.post(
@@ -86,6 +100,7 @@ import { readFile } from "node:fs/promises";
 
 const BASE = "__BASE__";
 const auth = "Basic " + Buffer.from("用户名:口令").toString("base64");
+// 也可把上面的 Authorization 换成 {"X-API-Key": process.env.VERILENS_API_KEY}
 
 const form = new FormData();
 form.append("file", new Blob([await readFile("截图.png")], { type: "image/png" }), "截图.png");
@@ -128,7 +143,8 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 | 单次请求体 | **24MB** | 超过返回 **413** + 中文 JSON（`单次请求不超过 24MB；图片本身不超过 20MB`） |
 | 像素上限 | **4000×4000** | 超限消息由图片尺寸检查给出 |
 | 审计条数 | `GET /api/audit?limit=` 取 **1..200**（默认 50，非法值回默认） | |
-| 并发 / 限流 | **无**（没有限流中间件，也没有配额） | 请自行串行调用，不要打并发 |
+| 并发 / 限流 | **无**（没有限流中间件） | 请自行串行调用，不要打并发 |
+| 月度额度（按密钥） | 内测邀请 500 / 按量演示护栏 1,000 / 团队版 5,000（超出放行至 10,000）/ 业务版 30,000（超出放行至 60,000） | 自然月（服务器本地时间）重置；用尽 `429`；未带密钥的调用不占额度 |
 
 ---
 
@@ -177,7 +193,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
 | 方法 | 路径 | 入参 | 返回 | 常见错误 |
 |---|---|---|---|---|
-| GET | `/api/health` | 无 | `service` / `status` / `api[]`（本服务当前的路由清单，含本接口自身） | — |
+| GET | `/api/health` | 无 | `service` / `status` / `api[]`（对外接口清单，含本接口自身，不含控制台管理接口） | — |
 | GET | `/api/status` | 无 | `version` / `checked_at` / `kernels[]` / `summary`（`overall` / `passed` / `warn` / `fail`）；另有 `checks[]` 逐项明细（`key` `label` `state` `level` `detail`），不逐条列 | — |
 | GET | `/api/audit` | `?limit=`（默认 50，夹 1..200） | `items[]` / `count`；**只是操作记录，不是账单**（无汇总、无计费字段） | — |
 | GET | `/api/cache` | 无 | `entries` / `bytes` / `latest_write`（另有 `cache_dir`，脱敏后的相对路径） | — |
@@ -203,6 +219,9 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 | 201 | 已创建（案例、报告） | `{"success": true, "data": ...}` |
 | 400 | 缺文件 / 类型或大小不合 / `case_id` 非法 / `params` 非对象 / 缺 `case_id` | `{"success": false, "message": "…"}` |
 | 401 | 未带口令或口令不符 | 正文一句话「需要口令才能访问。」+ `WWW-Authenticate` |
+| 401 | API 密钥无效（`{"success": false, "message": "密钥无效。"}`）或已撤销（`"密钥已撤销，请到控制台重新创建。"`） | 中文 JSON，**不带** `WWW-Authenticate` |
+| 403 | 用 API 密钥访问控制台管理接口 | `{"success": false, "message": "密钥不能用于管理接口；请在控制台用页面口令操作。"}` |
+| 429 | 该密钥本月分析额度已用尽 | `{"success": false, "message": "本月分析额度已用尽：{套餐} 月度额度 N 次，已用 N 次。账期 YYYY-MM，下月 1 日（服务器本地时间）自动重置。"}` |
 | 404 | 路径不存在，或案例 / 文件 / 报告 / 队列条目不存在 | `/api/*`：`{"success": false, "message": "接口不存在：/api/xxx"}` |
 | 413 | 单次请求体超过 24MB | `{"success": false, "message": "上传内容过大（单次请求不超过 24MB；图片本身不超过 20MB）"}` |
 | 500 | 服务内部异常（落盘、生成失败等） | `{"success": false, "message": "…"}` |
@@ -283,13 +302,13 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
 ## 10. 当前未提供（不要按「应该有」来设计集成）
 
-- 多租户密钥与配额（只有一对 HTTP Basic 口令；没有密钥轮换）
+- 多租户隔离、账号体系、成员权限（只有一份内测密钥表；密钥可在控制台 `/console` 自助签发与撤销）
 - 限流与并发承诺（没有限流中间件，也没有 QPS / 并发数）
 - 跨域响应头（浏览器端请同源或改用服务端调用）
 - 版本前缀与 SDK／回调（没有 `/v1`、没有 SDK、没有 Webhook）
 - 批量接口、异步任务与轮询（一次请求一张图，同步返回）
 - 数据删除 / 保留策略接口（存证只增不减；`POST /api/cache/clear` 只清结果缓存）
-- 控制台、用量账单、发票、在线支付
+- 正式账单、发票、在线支付（控制台只提供内测密钥与月度计量，不收费）
 - 整图 AI 生成鉴别不计入用户入口（以 `GET /api/kernels` 的实际返回为准）
 
 另有若干实测口径（详见页面 `#limits` 与 `README.md`）：训练分布内 94%（历史数据，当前权重下
@@ -303,8 +322,10 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 - 当前**没有**版本前缀，也没有版本协商；以本文件的日期为准。
 - 页面 `/developers` 上的价格、套餐与同行对照均为**示意**，未含税、未含折扣，最终以商务报价为准，
   不构成收益承诺。
-- 计费口径（示意）：一次成功返回结论的 `POST /api/analyze` 记 1 次；`final.status=failed` 的 503 不计；
-  缓存命中（`final.source=cached`）示意不计。对账以商务台账为准。
+- 计量口径（真实规则）：一次成功的分析（带有效密钥的 `POST /api/analyze` 返回 200）计 1 次；失败、
+  4xx 与 5xx（含 `final.status=failed` 的 503）不计；缓存命中（`final.source=cached`）不计次；
+  未带密钥的调用不计；其它接口不计。按密钥累计，自然月（服务器本地时间）重置；内测阶段只计量，
+  不扣款、不出账，对账以商务确认为准。
 
 ---
 
@@ -314,3 +335,20 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 - 送检文件与报告会在服务端落盘存证（原文件 + SHA-256 + 报告），**不是**「用完即删」；
   保留与删除策略以正式条款为准。请勿上传你不希望被留存的内容。
 - 内测阶段单一部署：可能随时停机维护，不承诺可用性、并发与响应时间。
+
+---
+
+## 13. 控制台与密钥（内测）
+
+| 项 | 说明 |
+|---|---|
+| 控制台 | `GET /console`（内测）：创建 / 撤销密钥、看本月计次与预估费用（示意）。与工作台、`/developers` 同一套口令门禁 |
+| 明文格式 | `vlk_` + 32 位小写十六进制（16 字节随机）；只显示一次，页面与列表里只剩前缀 `vlk_xxxx…`（前 8 位） |
+| 存储 | `uploads/_api_keys.json`（本机文件，单文件 JSON，双层锁 + 原子写）。只存 SHA-256 哈希 + 前缀；不存明文、不存可逆密文；明文与哈希都不进日志、不进 `/api/audit` |
+| 撤销 | 立即生效、不可恢复；撤销后下一次调用返回 `401`（`密钥已撤销，请到控制台重新创建。`）；记录与历史用量保留在列表与概览里 |
+| 限制 | 启用中最多 10 把；启用中不可同名（已撤销的名字可复用）；名称 1–32 字符；用途 ≤60 字符；内测不支持改套餐（换档 = 撤销后按新套餐重建） |
+| 版式 | 内测邀请 ¥0 / 500 次；按量付费 ¥0 月费、演示护栏 1,000 次（无含内次数，¥0.50/次 示意）；团队版 ¥1,500 / 5,000 次（超出 ¥0.35/次 示意，内测期放行至 10,000）；业务版 ¥6,000 / 30,000 次（超出 ¥0.25/次 示意，内测期放行至 60,000）。私有化不参与自助签发 |
+| 计量 | 见 §11；额度用尽 `429`，本次不计次。账期按服务器本地时间自然月，跨月自动归零、不结转 |
+| 管理接口 | `/api/console/keys`（GET/POST）、`/api/console/keys/<key_id>/revoke`（POST）。**不列入** §6 的 22 条，也不进 `/api/health` 的 `api[]`；只认页面口令，带 `X-API-Key` 一律 403；响应 `Cache-Control: no-store` |
+| `VERILENS_KEY_PEPPER` | 可选环境变量：给哈希加一段胡椒。**改动或移除它会让已签发的密钥全部失效**（不做双哈希兼容），改动前请先撤销旧密钥 |
+| 部署提示 | 不设 `VERILENS_AUTH` 时控制台与管理接口不做校验（与既有行为一致），仅限本机或可信内网 |

@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
-  <img src="https://img.shields.io/badge/tests-541%20passed-1F883D" alt="541 tests passing">
+  <img src="https://img.shields.io/badge/tests-700%20passed-1F883D" alt="700 tests passing">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -146,7 +146,7 @@ Open `http://127.0.0.1:5000`. The first analysis loads the weights: 20–25 s co
 
 Set `VERILENS_PYTHON` to pick a specific interpreter; otherwise the launch scripts use the active conda env, a repo-local `.venv`, then `python` on PATH.
 
-Both launch scripts open the cover page (`/`) first; the workbench lives at `/workbench`. To integrate instead, see `/developers` (API platform, internal preview) and [docs/API接入指南.md](docs/API接入指南.md) (Chinese).
+Both launch scripts open the cover page (`/`) first; the workbench lives at `/workbench`. To integrate instead, see `/developers` (API platform, internal preview) and [docs/API接入指南.md](docs/API接入指南.md) (Chinese). To issue an internal preview key yourself, open `/console` (API console, internal preview).
 
 ## Layout
 
@@ -154,7 +154,7 @@ Both launch scripts open the cover page (`/`) first; the workbench lives at `/wo
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                541 tests and fixtures
+tests/                700 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```
@@ -164,8 +164,9 @@ scripts/              Launch and maintenance scripts
 | Document | Content |
 |---|---|
 | [docs/development-handbook.md](docs/development-handbook.md) | Development and collaboration rules |
-| [docs/API接入指南.md](docs/API接入指南.md) | API onboarding guide (auth / limits / error codes / 22 endpoints) |
+| [docs/API接入指南.md](docs/API接入指南.md) | API onboarding guide (auth / keys and monthly quota / error codes / 22 endpoints) |
 | [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | Automated test record (430 passed, 1 skipped, 2026-12-30) |
+| [docs/测试记录_20270101.md](docs/测试记录_20270101.md) | Automated test record (700 passed, 1 skipped, 2027-01-01) |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A acceptance record |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | Deep vs traditional comparison |
 | [docs/四内核能力矩阵_20260918.md](docs/四内核能力矩阵_20260918.md) | Kernel capability matrix |

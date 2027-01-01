@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VeriLens · API 开放平台（内测）</title>
-<meta name="description" content="VeriLens 明鉴 API 开放平台（内测）：按域挂内核的单张图片篡改取证接口。HTTP Basic 口令、单张同步返回；价格与套餐为示意。">
+<meta name="description" content="VeriLens 明鉴 API 开放平台（内测）：按域挂内核的单张图片篡改取证接口。HTTP Basic 口令或内测 API 密钥（X-API-Key）、单张同步返回；价格与套餐为示意。">
 <link rel="stylesheet" href="/static/revamp/api_docs.css?v=20261231a">
 <script defer src="/static/revamp/api_docs.js?v=20261231a"></script>
 </head>
@@ -17,7 +17,8 @@
   <div class="links">
   <a href="/">首页</a>
   <a href="/workbench">工作台</a>
-  <a class="nav__cta" href="#apply">申请内测</a>
+  <a href="/console">控制台</a>
+  <a class="nav__cta" href="/console">创建密钥</a>
   </div>
   </nav>
 
@@ -30,10 +31,10 @@
   </h1>
   <p class="hero__sub">按域出结论，标出可疑区域，说明证据能不能用；检出率与失效条件，跟结论一起给。</p>
   <div class="cta">
-  <a class="btn btn--main" href="#apply">申请内测</a>
+  <a class="btn btn--main" href="/console">到控制台创建密钥</a>
   <button type="button" class="btn" id="demoOpen" aria-haspopup="dialog">看它怎么工作</button>
   </div>
-  <p class="hero__meta">内测阶段 · HTTP Basic 口令 · 单张图片同步 · 不承诺可用性</p>
+  <p class="hero__meta">内测阶段 · HTTP Basic 口令或 X-API-Key · 单张图片同步 · 不承诺可用性</p>
   </div>
 
   <aside class="flow" aria-label="处理流程示意">
@@ -217,7 +218,7 @@
   <li>只支持单张图片：无批量、无异步回调、无视频与音频，PDF 不能直接送检。</li>
   <li>Windows 本地运行为主，未提供容器镜像。</li>
   <li>推理耗时：冷启动 20–25 秒（首次加载权重），之后单张 3–4 秒。不承诺可用性、并发与响应时间。</li>
-  <li>没有多租户密钥体系、没有控制台、没有配额与限流中间件。</li>
+  <li>密钥与月度额度已有内测版（在<a href="/console">控制台</a>自助签发）；仍没有多租户隔离、没有账号体系、没有 QPS 限流中间件。</li>
   </ul>
   </section>
 
@@ -226,19 +227,20 @@
   <div class="band__head">
   <p class="band__kick">03 / 接入</p>
   <h2 class="band__title" id="accessTitle">接入方式</h2>
-  <p class="band__lead">一条 HTTP Basic 口令、三个通用约定、一份「当前版本未提供」的清单。</p>
+  <p class="band__lead">页面口令或内测 API 密钥两条路、三个通用约定、一份「当前版本未提供」的清单。</p>
   </div>
 
   <div class="facts__grid">
   <div class="facts__card">
   <h3 class="facts__k">认证</h3>
-  <p class="facts__v">内测阶段是 HTTP Basic 口令，由维护者发放（服务端 <code>VERILENS_AUTH=用户名:口令</code>）；未配置口令的环境即完全开放，仅限本机或内网。</p>
-  <p class="facts__v">401 会带 <code>WWW-Authenticate: Basic realm="VeriLens"</code>，正文一句话「需要口令才能访问。」</p>
+  <p class="facts__v">页面与接口沿用 HTTP Basic 口令（服务端 <code>VERILENS_AUTH=用户名:口令</code>，由维护者发放）；调用 <code>/api/*</code> 与 <code>/media/*</code> 也可以改用内测 API 密钥，放在请求头 <code>X-API-Key</code>，不必再输入页面口令。密钥在<a href="/console">控制台</a>自助创建，内测阶段不产生费用。</p>
+  <p class="facts__v">未配置口令的环境不做校验（仅限本机或内网），带上有效密钥的调用照常计次。口令缺失或不符的 401 带 <code>WWW-Authenticate: Basic realm="VeriLens"</code>，正文一句话「需要口令才能访问。」；密钥无效或已撤销同样是 401，正文为中文 JSON，不带该响应头。</p>
   </div>
   <div class="facts__card">
   <h3 class="facts__k">限额</h3>
   <p class="facts__v">单图 20MB、整请求 24MB（超出返回 413 + 中文 JSON）、像素上限 4000×4000、格式 <code>.png</code> <code>.jpg</code> <code>.jpeg</code> <code>.bmp</code> <code>.webp</code>。</p>
   <p class="facts__v"><code>case_id</code> 只留字母数字 <code>_</code> <code>-</code> 且 ≤64 字符、<code>filename</code> 只接受裸名、<code>audit?limit=</code> 取 1..200。</p>
+  <p class="facts__v">月度额度按密钥计：每次成功的 <code>POST /api/analyze</code>（200）计 1 次，失败与 4xx／5xx 不计；额度用尽返回 <code>429</code>。额度按自然月（服务器本地时间）重置，见<a href="/console">控制台</a>。</p>
   </div>
   <div class="facts__card">
   <h3 class="facts__k">返回约定</h3>
@@ -248,8 +250,8 @@
   <div class="facts__card facts--gap">
   <h3 class="facts__k">当前版本未提供</h3>
   <ul class="list">
-  <li>多租户密钥与配额</li>
-  <li>限流与并发承诺</li>
+  <li>多租户隔离与账号体系（只有一份内测密钥表，没有登录、没有成员）</li>
+  <li>QPS 限流与并发承诺（只有月度额度，没有速率限制）</li>
   <li>跨域响应头（浏览器端请同源或改用服务端调用）</li>
   <li>版本前缀与 SDK／回调</li>
   </ul>
@@ -266,7 +268,9 @@
   <tr><td>200</td><td>成功</td><td><code>{"success": true, "data": …}</code></td></tr>
   <tr><td>201</td><td>已创建（案例、报告）</td><td><code>{"success": true, "data": …}</code></td></tr>
   <tr><td>400</td><td>参数不合法（缺文件、类型或大小不合、<code>case_id</code> 非法、<code>params</code> 非对象）</td><td>中文 <code>message</code></td></tr>
-  <tr><td>401</td><td>未带口令或口令不符</td><td>一句话中文，另带 <code>WWW-Authenticate</code></td></tr>
+  <tr><td>401</td><td>未带口令或口令不符；或 API 密钥无效／已撤销</td><td>口令类：一句话中文 + <code>WWW-Authenticate</code>；密钥类：<code>{"success": false, "message": "…"}</code></td></tr>
+  <tr><td>403</td><td>用 API 密钥访问控制台管理接口</td><td><code>{"success": false, "message": "密钥不能用于管理接口；请在控制台用页面口令操作。"}</code></td></tr>
+  <tr><td>429</td><td>该密钥本月分析额度已用尽</td><td><code>{"success": false, "message": "本月分析额度已用尽：{套餐} 月度额度 N 次，已用 N 次。账期 YYYY-MM，下月 1 日（服务器本地时间）自动重置。"}</code></td></tr>
   <tr><td>404</td><td>路径不存在，或案例／文件／报告不存在</td><td><code>{"success": false, "message": "接口不存在：/api/xxx"}</code></td></tr>
   <tr><td>413</td><td>单次请求体超过 24MB</td><td>中文 <code>message</code></td></tr>
   <tr><td>500</td><td>服务内部异常</td><td>中文 <code>message</code></td></tr>
@@ -277,10 +281,10 @@
 
   <details class="fold" style="margin-top:14px">
   <summary>怎么拿到口令</summary>
-  <p class="calc__assume">口令由维护者设置 <code>VERILENS_AUTH=用户名:口令</code> 后单独告知，渠道和发送你的演示口令是同一个。本页本身也在口令后面，当前不支持自助注册、没有申请表单——需要的话用页面末尾「<a href="#apply">接入申请</a>」一节的模板。</p>
+  <p class="calc__assume">口令由维护者设置 <code>VERILENS_AUTH=用户名:口令</code> 后单独告知，渠道和发送你的演示口令是同一个。只是想调通接口，不必等口令：到<a href="/console">控制台</a>选一个套餐就能创建内测密钥，请求时放 <code>X-API-Key</code>。没有自助注册；正式接入、批量或私有化，用页面末尾「<a href="#apply">接入申请</a>」一节的模板。</p>
   </details>
 
-  <p class="disclaim">当前版本是内测版：单一部署、单一口令、无配额与计费。接口路径与返回字段是真实的、可直接调通；本页的价格、套餐与同行对照为示意，最终以商务报价与合同为准。</p>
+  <p class="disclaim">当前版本是内测版：单一部署；已提供内测自助签发的 API 密钥与按密钥的月度额度计量，但仍不产生费用、不扣款、不出账、不开票。接口路径与返回字段是真实的、可直接调通；本页的价格、套餐与同行对照为示意，最终以商务报价与合同为准。</p>
   </section>
 
   <!-- ══════════════ 04 快速开始 ══════════════ -->
@@ -361,8 +365,10 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </div>
   </div>
 
+  <p class="note">用内测密钥时，把示例里的 <code>-u 用户名:口令</code> 换成 <code>-H "X-API-Key: &lt;密钥&gt;"</code>（Python 用 <code>headers=</code>，Node 用 <code>headers</code>）。密钥在<a href="/console">控制台</a>创建，明文只在创建时显示一次。</p>
+
   <ol class="list list--num" style="margin-top:16px">
-  <li>复制 curl，先跑一次 <code>GET /api/health</code>：确认在线，同时拿到当前的路由清单。</li>
+  <li>复制 curl，先跑一次 <code>GET /api/health</code>：确认在线，同时拿到当前的对外接口清单。</li>
   <li>送一张你自己的图，记下返回里的 <code>final.conclusion</code> 与 <code>final.localization</code>。</li>
   <li>要留档时，把同一份 <code>data</code> 交给 <code>POST /api/report/generate</code> 生成 PDF。</li>
   </ol>
@@ -376,7 +382,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </div>
   <p class="api__lead">22 条，你大概只会用到 5 个。先看 <code>POST /api/analyze</code> 的返回，再决定要不要往下读。</p>
   <ul class="chips">
-  <li>HTTP Basic 口令</li>
+  <li>HTTP Basic 口令或 X-API-Key</li>
   <li>单图 ≤ 20MB / 请求 ≤ 24MB</li>
   <li>冷启动 20–25s，之后 3–4s</li>
   <li>返回 {success, data|message}</li>
@@ -879,7 +885,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <code class="ep__path">/api/health</code>
   <button type="button" class="btn-ghost ep__copy" data-copy="GET /api/health" aria-label="复制 GET /api/health">复制</button>
   </div>
-  <p class="ep__desc">服务状态与接口清单</p>
+  <p class="ep__desc">服务状态与对外接口清单</p>
 
   <section class="ep__sec">
   <h3 class="ep__secTitle">请求参数</h3>
@@ -895,7 +901,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <tbody>
   <tr><td>service</td><td>string</td><td>服务名</td></tr>
   <tr><td>status</td><td>string</td><td>运行状态，正常为 running</td></tr>
-  <tr><td>api</td><td>array</td><td>本服务当前的路由清单（含本接口自身），逐条为「方法 路径 (参数)」字符串</td></tr>
+  <tr><td>api</td><td>array</td><td>本服务当前对外接口清单（含本接口自身，不含控制台管理接口），逐条为「方法 路径 (参数)」字符串</td></tr>
   </tbody>
   </table>
   </div>
@@ -926,7 +932,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   ]
 }</code></pre>
   </div>
-  <p class="note"><code>api[]</code> 是本服务当前的路由清单（含本接口自身）；页面上的 22 条接口与它逐条对应，其余见 <code>GET /api/health</code> 的实际返回。</p>
+  <p class="note"><code>api[]</code> 是本服务当前对外接口清单（含本接口自身，不含控制台管理接口）；页面上的 22 条接口与它逐条对应。</p>
   </section>
 
   <h3 class="ep__secTitle" style="margin-top:6px">缓存只清结果，不动证据</h3>
@@ -1046,7 +1052,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </tr>
   <tr>
   <th scope="row">交付形态</th>
-  <td class="vs__col--self">HTTP 接口（口令制）+ 本地工作台 + PDF 报告</td>
+  <td class="vs__col--self">HTTP 接口（口令或密钥）+ API 控制台（内测）+ 本地工作台 + PDF 报告</td>
   <td>公有云 API，按量后付费 + 资源包</td>
   <td>公有云 API，按次 + 资源包</td>
   <td>SaaS API ／私有化（买断、年订阅、按量）</td>
@@ -1081,7 +1087,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <h3 class="ep__secTitle" style="margin:22px 0 8px">我们不如他们的</h3>
   <ul class="list">
   <li>他们能检人脸换脸、语音克隆、视频；我们只做单张图片。</li>
-  <li>他们有自助注册、控制台、配额、SDK、可用性承诺；我们只有一条 HTTP 口令。</li>
+  <li>他们有自助注册、账号体系、SDK 与可用性承诺；我们只有页面口令加内测自助密钥，没有账号体系、没有 SDK。</li>
   <li>他们的并发与吞吐是产品化的；我们是单实例内测。</li>
   <li>文档／票据他们已商用；我们还是实验性。</li>
   </ul>
@@ -1093,7 +1099,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <div class="band__head">
   <p class="band__kick">07 / 价目</p>
   <h2 class="band__title" id="pricingTitle">内测阶段的价格表</h2>
-  <p class="band__lead">价目先公开，是为了让你能算账，不是为了收定金。现在没有在线支付，也没有用量账单——所有付费意向走商务确认。</p>
+  <p class="band__lead">价目先公开，是为了让你能算账，不是为了收定金。现在没有在线支付，也没有账单——控制台可以按套餐创建内测密钥，只计量、不扣款；付费意向走商务确认。</p>
   </div>
 
   <ul class="price__plans price__grid" id="pricePlans">
@@ -1107,9 +1113,9 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <li><span>折合</span><span>—</span></li>
   <li><span>超出部分</span><span>不适用（超出需申请）</span></li>
   <li><span>含报告</span><span>5 份/月</span></li>
-  <li><span>备注</span><span>邀请制，口令发放；不含服务承诺</span></li>
+  <li><span>备注</span><span>内测阶段自助签发；不含服务承诺</span></li>
   </ul>
-  <div class="price__tags"><span class="tag tag--gap">邀请制</span></div>
+  <div class="price__tags"><span class="tag tag--gap">内测可选</span></div>
   </li>
 
   <li class="price__card" data-tier="metered" data-name="按量付费" data-monthly="0" data-included="0" data-overage="0.5">
@@ -1121,7 +1127,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <li><span>含分析次数</span><span>—</span></li>
   <li><span>折合</span><span>¥0.50/次</span></li>
   <li><span>含报告</span><span>¥8/份</span></li>
-  <li><span>备注</span><span>用多少算多少，无最低消费</span></li>
+  <li><span>备注</span><span>用多少算多少，无最低消费；内测期额度见控制台</span></li>
   </ul>
   <div class="price__tags"><span class="tag tag--wip">按量</span></div>
   </li>
@@ -1170,12 +1176,13 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <div class="price__tags"><span class="tag tag--gap">需立项评估</span></div>
   </li>
   </ul>
+  <p class="note">以上四档云端套餐都可以在<a href="/console">控制台</a>选来创建内测密钥；额度与超出规则和上表一致，内测阶段不产生费用。私有化不参与自助签发。</p>
 
   <h3 class="ep__secTitle" style="margin:22px 0 8px">定价规则</h3>
   <ol class="list list--num">
-  <li>计费单位是一次成功返回结论的分析；<code>final.status=failed</code> 的 503 不计次，缓存命中（<code>final.source=cached</code>）示意不计次。上述为示意口径，对账以商务台账为准，最终以合同条款为准。</li>
-  <li>套餐内次数当月有效、不结转；超出按对应「超出单价」计。</li>
-  <li>只读系统接口（<code>/api/kernels</code>、<code>/api/health</code>、<code>/api/audit</code>、<code>/api/status</code>）不计费。</li>
+  <li>计量单位是一次成功的分析：<code>POST /api/analyze</code> 返回 200 计 1 次，失败、4xx 与 5xx（含 <code>final.status=failed</code> 的 503）不计次；缓存命中（<code>final.source=cached</code>）不计次。计次按密钥累计，自然月（服务器本地时间）重置，可在<a href="/console">控制台</a>看本月用量；内测阶段只计量，不扣款、不出账，对账与正式条款以商务确认为准。</li>
+  <li>套餐内次数当月有效、不结转；超出按套餐：内测邀请与按量不允许超出（到额度即 429），团队版与业务版允许超出并按对应「超出单价」示意计费，内测期最多放行到额度的 2 倍。</li>
+  <li>只读系统接口（<code>/api/kernels</code>、<code>/api/health</code>、<code>/api/audit</code>、<code>/api/status</code>）不计费；上传、案例、报告、复核、缓存与媒体接口同样不计量。本期只计量分析次数；套餐卡的「含报告份数」为示意，不计量、不拦截。</li>
   </ol>
 
   <h3 class="ep__secTitle" style="margin:22px 0 8px">增值项</h3>
@@ -1212,7 +1219,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <p class="disclaim">所有价格为示意，未含税、未含折扣，最终以商务报价为准；测算不含误判与返工成本，不构成收益承诺。</p>
   <ol class="list list--num">
   <li>结论是技术线索，不构成法律意见，不能替代司法鉴定；报告不具司法鉴定文书效力。</li>
-  <li>当前为内测：单一部署、单一口令、无可用性与并发承诺；可能随时停机维护。</li>
+  <li>当前为内测：单一部署；密钥与月度额度是内测功能，只计量、不产生费用；不承诺可用性与并发；可能随时停机维护。</li>
   <li>送检材料会在服务端落盘存证（原文件 + SHA-256 + 报告）。请勿上传你不希望被留存的内容；保留与删除策略以正式条款为准。</li>
   <li>我们不承诺任何单一检出率；引用我们的指标时，请连同适用域与样本量一起引用。</li>
   </ol>
@@ -1275,8 +1282,8 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <section class="band" id="apply" aria-labelledby="applyTitle">
   <div class="band__head">
   <p class="band__kick">09 / 接入申请</p>
-  <h2 class="band__title" id="applyTitle">现在还买不到，只能申请</h2>
-  <p class="band__lead">没有注册页、没有控制台、没有在线支付。口令由维护者单人发放，名额有限——这就是「内测」两个字的本来意思。</p>
+  <h2 class="band__title" id="applyTitle">先在控制台领一把内测密钥</h2>
+  <p class="band__lead">没有注册页，也没有在线支付。密钥在控制台自助签发，套餐额度只用于功能验证与演示，不产生费用、不扣款、不出账。要谈正式接入、批量或私有化，再走下面的申请。</p>
   </div>
 
   <div class="apply__grid">
@@ -1288,7 +1295,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <li>主要材料是手机 App 截图，不是拍照件、不是票据扫描件。</li>
   <li>你能接受「线索」而不是「结论」：最终仍要人工复核。</li>
   <li>不需要批量、不需要回调、不需要异步。</li>
-  <li>不要求可用性与并发承诺，不需要控制台与用量账单。</li>
+  <li>不要求可用性与并发承诺；不要求在线支付、发票、正式账单与账号体系。</li>
   <li>能接受送检图片与报告在服务端落盘存证。</li>
   <li>你要的不是人脸换脸／语音克隆鉴别。</li>
   </ol>
@@ -1296,7 +1303,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
   <h3 class="ep__secTitle" style="margin-top:6px">内测权益</h3>
   <ol class="list list--num">
-  <li>每月 500 次分析、5 份报告，口令直发，不绑卡、不签合同。</li>
+  <li>每月 500 次分析（内测邀请档），控制台自助签发密钥，不绑卡、不签合同。</li>
   <li>由维护者直接对接（不是工单系统）：你的场景在不在适用域、结果怎么读、什么情况下别用，给判断而不是给链接。</li>
   <li>你提交的失配样本（比如换设备后实测失效的截图）进下一轮评测清单。跨设备 holdout 只有 19%，这个数字只能靠真实样本改。</li>
   <li>内测建议被采纳的团队，正式定价发布后的首年折扣（示意条款，以商务确认为准）。</li>
@@ -1307,12 +1314,13 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <h3 class="ep__secTitle">四步流程</h3>
   <ol class="list list--num">
   <li>对一遍上面的清单 —— 有对不上的，往下看常见问题会更省时间。</li>
-  <li>复制接入申请模板 —— 通过你拿到演示口令的同一渠道，发给维护者。模板里我们只问 8 个问题。</li>
-  <li>拿到口令，先跑通一次 —— 用 <code>curl</code> 或 Python 送一张你自己的图。第一次分析要加载权重，20–25 秒属正常。</li>
-  <li>我们给一份适配性判断 —— 是否在你的适用域内、预期可用性、以及不建议的用法。之后才谈量、价与交付方式。</li>
+  <li>到控制台创建内测密钥 —— 选一个套餐（内测邀请／按量付费／团队版／业务版）；明文只在创建成功时显示一次。</li>
+  <li>用 X-API-Key 跑通一次 —— 把密钥放请求头，用 <code>curl</code> 或 Python 送一张你自己的图；第一次要加载权重，20–25 秒属正常。</li>
+  <li>要正式接入或更高额度，再发申请模板 —— 通过你拿到演示口令的同一渠道发给维护者；之后才谈量、价与合同。</li>
   </ol>
 
   <div class="apply__btns">
+  <a class="btn-ghost" href="/console">到控制台创建密钥 →</a>
   <button type="button" class="btn-ghost" data-copy-target="#applyTemplate" aria-label="复制接入申请模板">复制接入申请模板</button>
   <button type="button" class="btn-ghost" data-copy-target="#qsPanelCurl" aria-label="复制 curl 快速开始">复制 curl 快速开始</button>
   <a class="btn-ghost" href="#api">看接口文档 →</a>
@@ -1375,7 +1383,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </details>
   <details class="faq__q">
   <summary>有控制台、用量账单、发票吗？</summary>
-  <p>都没有。现在只有一条 HTTP Basic 口令和这一页价目。<code>GET /api/audit</code> 能查到操作记录，但它不是账单（没有汇总、没有计费字段）；对账以商务台账为准，开票与合同以商务确认为准。</p>
+  <p>有 API 控制台（<a href="/console">/console</a>）：可以创建与撤销内测密钥、看本月计次与预估费用（示意）。但没有账号体系、没有正式账单、没有发票、没有在线支付；<code>GET /api/audit</code> 仍是操作记录、不是账单（没有汇总、没有计费字段）；对账与开票以商务确认为准。</p>
   </details>
   <details class="faq__q">
   <summary>有可用性承诺吗？</summary>
@@ -1387,7 +1395,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </details>
   <details class="faq__q">
   <summary>为什么价格写「示意」？</summary>
-  <p>因为我们还没有付款系统，也没有多租户体系。价目先公开是让你能算账，不是为了收定金。</p>
+  <p>因为内测阶段不收费：有密钥和额度计量，但没有付款与开票系统。价目先公开是让你能算账，不是为了收定金。</p>
   </details>
   </div>
   </section>
@@ -1396,7 +1404,8 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
 
   <div class="foot">
   <span>内测阶段</span>
-  <span>口令由维护者发放（HTTP Basic）</span>
+  <span>页面口令由维护者发放（HTTP Basic）</span>
+  <span>内测密钥在控制台自助签发</span>
   <span>价格为示意，非报价单</span>
   <span>结论为技术线索，不构成法律意见</span>
   </div>
