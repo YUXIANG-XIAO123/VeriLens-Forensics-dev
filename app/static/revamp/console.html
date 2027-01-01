@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriLens · API 控制台（内测）</title>
+<meta name="description" content="VeriLens 明鉴 API 控制台（内测）：自助签发内测 API 密钥，查看本月用量与预估费用（示意）。内测阶段只计量，不收费。">
+<link rel="stylesheet" href="/static/revamp/console.css?v=20270101a">
+<script defer src="/static/revamp/console.js?v=20270101a"></script>
+</head>
+<body>
+
+<noscript>
+<div class="noscript">
+<p>控制台需要 JavaScript；密钥管理与用量读取都在浏览器里调用本机接口完成。接口说明见 <a href="/developers">API 说明页（/developers）</a>。</p>
+</div>
+</noscript>
+
+<div class="page">
+
+  <header class="nav" aria-label="站点">
+  <img src="/static/revamp/assets/mark_mingjian.svg" alt="" width="38" height="38">
+  <b>明鉴</b><span class="nav__sub">API 控制台</span>
+  <nav class="nav__links" aria-label="主导航">
+  <a href="/">首页</a>
+  <a href="/workbench">工作台</a>
+  <a href="/developers">API 说明</a>
+  <a class="nav__cta" href="#create">创建密钥</a>
+  </nav>
+  </header>
+
+  <main id="main">
+
+  <!-- ══════════════ 首屏 ══════════════ -->
+  <section class="hero" id="top" aria-labelledby="heroTitle">
+  <p class="hero__kick">API 控制台 · 内测</p>
+  <h1 class="hero__title" id="heroTitle">
+  <span class="l1">领一把密钥，</span>
+  <span class="l2">看本月用了多少</span>
+  </h1>
+  <p class="hero__sub">密钥自助签发：创建时明文只显示一次，列表里只留前缀。带密钥调用 <code>POST /api/analyze</code> 并成功返回结论，计 1 次。</p>
+  <p class="ietp" role="note">内测阶段：以下套餐额度仅用于功能验证与演示，不产生费用、不扣款、不出账，也不是最终报价。</p>
+  <div class="cta">
+  <a class="btn btn--main" href="#create">创建密钥</a>
+  <a class="link" href="/developers">API 说明 →</a>
+  <a class="link" href="/workbench">工作台 →</a>
+  </div>
+  </section>
+
+  <!-- ══════════════ 01 本月概览 ══════════════ -->
+  <section class="sec" id="overview" aria-labelledby="overviewTitle">
+  <div class="sec__head">
+  <p class="kick">01 / 本月概览</p>
+  <h2 class="sec__title" id="overviewTitle">本月用量</h2>
+  </div>
+
+  <div class="kpis">
+  <div class="kpi">
+  <p class="kpi__k">当前账期</p>
+  <p class="kpi__v" id="ovPeriod">—</p>
+  <p class="kpi__note" id="ovPeriodNote">下月 1 日重置（服务器本地时间）</p>
+  </div>
+  <div class="kpi">
+  <p class="kpi__k">启用密钥</p>
+  <p class="kpi__v" id="ovActive">—</p>
+  <p class="kpi__note" id="ovActiveNote">—</p>
+  </div>
+  <div class="kpi">
+  <p class="kpi__k">本月已计分析</p>
+  <p class="kpi__v" id="ovUsed">—</p>
+  <p class="kpi__note">只算带密钥的成功分析</p>
+  </div>
+  <div class="kpi kpi--hl">
+  <p class="kpi__k">本月预估费用（示意）</p>
+  <p class="kpi__v" id="ovCost">—</p>
+  <p class="kpi__note">只算，不收</p>
+  </div>
+  </div>
+
+  <p class="live" id="ovLive" role="status">正在读取本月用量…</p>
+  <p class="note">预估费用 = 各密钥所属套餐的月费 + 超出次数 × 超出单价（示意价），已撤销密钥在撤销前的当月用量也计入。内测阶段不产生任何实际费用；这不是账单，也不是报价。</p>
+  </section>
+
+  <!-- ══════════════ 02 创建密钥 ══════════════ -->
+  <section class="sec" id="create" aria-labelledby="createTitle">
+  <div class="sec__head">
+  <p class="kick">02 / 创建密钥</p>
+  <h2 class="sec__title" id="createTitle">新建一把密钥</h2>
+  <p class="lead">名称和用途只是给你自己看的标记；套餐决定每月能调多少次。</p>
+  </div>
+
+  <form class="form" id="createForm" novalidate>
+  <div class="form__grid">
+  <div class="field">
+  <label class="field__label" for="keyName">密钥名称</label>
+  <input class="field__ctl" type="text" id="keyName" name="name" maxlength="32" autocomplete="off" placeholder="例：理赔凭证审核-联调" aria-describedby="nameHint errName">
+  <p class="field__hint" id="nameHint">1–32 个字符；启用中的密钥不能同名。</p>
+  <p class="field__err" id="errName" role="alert"></p>
+  </div>
+  <div class="field">
+  <label class="field__label" for="keyNote">用途（选填）</label>
+  <input class="field__ctl" type="text" id="keyNote" name="note" maxlength="60" autocomplete="off" placeholder="例：只用于测试环境，不接生产" aria-describedby="errNote">
+  <p class="field__err" id="errNote" role="alert"></p>
+  </div>
+  </div>
+
+  <div class="field">
+  <label class="field__label" for="keyPlan">套餐</label>
+  <select class="field__ctl" id="keyPlan" name="plan" aria-describedby="planHint errPlan">
+  <option value="" disabled selected>请选择套餐</option>
+  <option value="trial" data-hint="内测邀请：每月 500 次，超出不允许（到额度返回 429）。不产生费用。">内测邀请 · 500 次/月 · 超出不允许</option>
+  <option value="metered" data-hint="按量付费：无含内次数，按 ¥0.50/次 示意计价；内测演示护栏 1,000 次/月，超出不允许（429）。不产生费用。">按量付费 · 内测演示护栏 1,000 次/月 · 超出不允许</option>
+  <option value="team" data-hint="团队版：每月含 5,000 次，超出按 ¥0.35/次 示意计费；内测期最多放行到 10,000 次，再超出返回 429。不产生费用。">团队版 · 5,000 次/月 · 超出按 ¥0.35/次 示意</option>
+  <option value="business" data-hint="业务版：每月含 30,000 次，超出按 ¥0.25/次 示意计费；内测期最多放行到 60,000 次，再超出返回 429。不产生费用。">业务版 · 30,000 次/月 · 超出按 ¥0.25/次 示意</option>
+  </select>
+  <p class="field__hint" id="planHint">选一个套餐后，这里会显示它的月度额度与超出规则。</p>
+  <p class="field__err" id="errPlan" role="alert"></p>
+  </div>
+
+  <div class="form__foot">
+  <button class="btn btn--main" type="submit" id="createSubmit">创建密钥</button>
+  </div>
+  <p class="field__err" id="createAlert" role="alert"></p>
+  </form>
+
+  <div class="once" id="oncePanel" role="status" hidden>
+  <h3 class="once__title" id="onceTitle" tabindex="-1">密钥已创建，明文只显示这一次</h3>
+  <p class="once__meta" id="onceMeta"></p>
+  <div class="once__row">
+  <code class="once__secret" id="onceSecret"></code>
+  <button type="button" class="btn-ghost" id="onceCopy">复制密钥</button>
+  </div>
+  <p class="once__msg" id="onceMsg" role="alert"></p>
+  <p class="once__warn">关闭、刷新或离开本页后无法再次查看——服务端只保存哈希。请现在复制，放到你方密钥管理里。</p>
+  <div class="once__foot">
+  <button type="button" class="btn" id="onceClose">我已保存，收起</button>
+  </div>
+  </div>
+  </section>
+
+  <!-- ══════════════ 03 密钥列表 ══════════════ -->
+  <section class="sec" id="keys" aria-labelledby="keysTitle">
+  <div class="sec__head">
+  <p class="kick">03 / 密钥</p>
+  <h2 class="sec__title" id="keysTitle">我的密钥</h2>
+  <p class="lead" id="keysCount"></p>
+  </div>
+
+  <p class="live" id="keysLive" role="status">正在读取密钥列表…</p>
+  <p class="field__err" id="keysAlert" role="alert"></p>
+  <div class="keys__retry"><button type="button" class="btn-ghost" id="keysRetry" hidden>重试</button></div>
+
+  <div class="keys__empty" id="keysEmpty" hidden>
+  <p>还没有密钥。在上面创建第一把——内测阶段的额度只用于功能验证与演示。</p>
+  <a class="btn" href="#create">去创建</a>
+  </div>
+
+  <div class="tableWrap" id="keysWrap" tabindex="0" role="group" aria-label="密钥列表，可左右滚动" hidden>
+  <table class="keytbl" id="keysTable">
+  <caption class="sr-only">密钥列表：名称、密钥前缀、套餐、本月用量、状态、最近使用、操作</caption>
+  <thead>
+  <tr>
+  <th scope="col">名称</th>
+  <th scope="col">密钥</th>
+  <th scope="col">套餐</th>
+  <th scope="col">本月用量</th>
+  <th scope="col">状态</th>
+  <th scope="col">最近使用</th>
+  <th scope="col">操作</th>
+  </tr>
+  </thead>
+  <tbody id="keysBody"></tbody>
+  </table>
+  </div>
+
+  <p class="note">密钥只保存哈希，页面不再显示明文；明文只在创建成功时出现一次。内测不支持修改套餐：要换档，撤销后按新套餐重建。</p>
+  </section>
+
+  <!-- ══════════════ 04 快速接入 ══════════════ -->
+  <section class="sec" id="quickstart" aria-labelledby="quickstartTitle">
+  <div class="sec__head">
+  <p class="kick">04 / 快速接入</p>
+  <h2 class="sec__title" id="quickstartTitle">用它调用</h2>
+  <p class="lead">把密钥放在请求头 <code>X-API-Key</code> 里；不用再输入页面口令。</p>
+  </div>
+
+  <div class="qs" data-tabs>
+  <div class="qs__tabs" role="tablist" aria-label="示例语言">
+  <button type="button" class="qs__tab" role="tab" id="qsTabCurl" aria-controls="qsPanelCurl" aria-selected="true" tabindex="0" data-lang="curl">curl</button>
+  <button type="button" class="qs__tab" role="tab" id="qsTabPy" aria-controls="qsPanelPy" aria-selected="false" tabindex="-1" data-lang="python">Python</button>
+  <button type="button" class="qs__tab" role="tab" id="qsTabNode" aria-controls="qsPanelNode" aria-selected="false" tabindex="-1" data-lang="node">Node</button>
+  </div>
+
+  <div class="qs__panel code-block" id="qsPanelCurl" role="tabpanel" aria-labelledby="qsTabCurl" data-copy-code>
+  <div class="code__bar">
+  <span class="code__env">bash</span>
+  <button type="button" class="btn-ghost code__copy" aria-label="复制 curl 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code># 1) 健康检查：确认服务在线（不需要密钥，也不计次）
+curl "__BASE__/api/health"
+
+# 2) 送检一张图：密钥放在请求头 X-API-Key
+curl -X POST "__BASE__/api/analyze" \
+  -H "X-API-Key: vlk_你的密钥" \
+  -F "file=@./截图.png" -F "case_id=demo" -F "kernel=auto"</code></pre>
+  </div>
+
+  <div class="qs__panel code-block" id="qsPanelPy" role="tabpanel" aria-labelledby="qsTabPy" data-copy-code hidden>
+  <div class="code__bar">
+  <span class="code__env">python</span>
+  <button type="button" class="btn-ghost code__copy" aria-label="复制 Python 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>import os, requests
+
+BASE = "__BASE__"
+API_KEY = os.environ["VERILENS_API_KEY"]   # 不要把密钥写进代码仓库
+
+with open("截图.png", "rb") as fp:
+    r = requests.post(
+        BASE + "/api/analyze",
+        headers={"X-API-Key": API_KEY},
+        files={"file": ("截图.png", fp, "image/png")},
+        data={"case_id": "demo", "kernel": "auto"},
+        timeout=120,
+    )
+body = r.json()
+if not body["success"]:
+    raise SystemExit(body["message"])       # 401/403/429 都是中文原因
+final = body["data"]["final"]
+print(final["score"], final["risk_level"], final["conclusion"])</code></pre>
+  </div>
+
+  <div class="qs__panel code-block" id="qsPanelNode" role="tabpanel" aria-labelledby="qsTabNode" data-copy-code hidden>
+  <div class="code__bar">
+  <span class="code__env">node</span>
+  <button type="button" class="btn-ghost code__copy" aria-label="复制 Node 示例">复制</button>
+  </div>
+  <pre class="code__pre"><code>// 浏览器端直连不可用（未下发跨域头），请在 Node 18+ 或服务端调用
+import { readFile } from "node:fs/promises";
+
+const BASE = "__BASE__";
+const form = new FormData();
+form.append("file", new Blob([await readFile("截图.png")], { type: "image/png" }), "截图.png");
+form.append("case_id", "demo");
+
+const res = await fetch(BASE + "/api/analyze", {
+  method: "POST",
+  headers: { "X-API-Key": process.env.VERILENS_API_KEY },
+  body: form,
+});
+const body = await res.json();
+if (!body.success) throw new Error(body.message);
+console.log(body.data.final.score, body.data.final.risk_level, body.data.final.conclusion);</code></pre>
+  </div>
+  </div>
+
+  <p class="note">把 <code>vlk_你的密钥</code> 换成创建时复制的那一串；它只在创建时显示一次。</p>
+  <p class="note">密钥只放请求头：不要写进 URL、不要提交进代码仓库、不要贴到聊天记录。</p>
+  <p class="note">字段、判据与边界见 <a href="/developers">API 说明（/developers）</a>与仓库里的 <code>docs/API接入指南.md</code>。</p>
+  </section>
+
+  <!-- ══════════════ 05 常见问题 ══════════════ -->
+  <section class="sec" id="faq" aria-labelledby="faqTitle">
+  <div class="sec__head">
+  <p class="kick">05 / 常见问题</p>
+  <h2 class="sec__title" id="faqTitle">密钥与额度的口径</h2>
+  </div>
+
+  <div class="faq">
+  <details class="faq__q" open>
+  <summary>密钥和页面口令是什么关系？</summary>
+  <p>页面口令（HTTP Basic，服务端 <code>VERILENS_AUTH</code>）仍用来打开页面、也可以直接调接口；内测密钥只用来调用 <code>/api/*</code>，放在请求头 <code>X-API-Key</code>。带了有效密钥的接口请求不必再输入页面口令。管理密钥本身（创建、撤销）不接受密钥——带密钥调管理接口一律 403。</p>
+  </details>
+  <details class="faq__q">
+  <summary>密钥丢了还能再看吗？</summary>
+  <p>不能。服务端只存哈希，明文只在创建成功时显示一次。丢了就撤销这一把，再建一把新的。</p>
+  </details>
+  <details class="faq__q">
+  <summary>什么算一次？</summary>
+  <p>带密钥调用 <code>POST /api/analyze</code> 并成功返回结论才计：HTTP 200 计 1 次。失败、4xx、5xx（含 <code>final.status=failed</code> 的 503）都不计；上传、案例、报告、复核、缓存、审计、健康检查等其它接口也不计。缓存命中（<code>final.source=cached</code>）不计次，与 API 说明页的计费口径一致。</p>
+  </details>
+  <details class="faq__q">
+  <summary>额度用完了会怎样？</summary>
+  <p>带密钥的 <code>POST /api/analyze</code> 返回 429，正文是中文原因；已开始的调用不受影响。额度按自然月（服务器本地时间）重置，次月 1 日起自动从 0 计，不结转。</p>
+  </details>
+  <details class="faq__q">
+  <summary>超出了怎么算钱？</summary>
+  <p>不算钱。内测阶段不产生费用、不扣款、不出账、不开票。这里的「预估费用」只是按套餐示意单价算给你看的数，不是账单、不是报价。团队版与业务版允许超出（按示意单价继续记数），内测期最多放行到额度的 2 倍；内测邀请与按量不允许超出，到额度即 429。</p>
+  </details>
+  <details class="faq__q">
+  <summary>一把密钥能做什么？</summary>
+  <p>调用业务 API（<code>/api/analyze</code> 等）；不能创建、查看或撤销密钥，也不能打开控制台页面。本部署只有一份密钥表，没有多租户隔离，不区分「谁的」密钥。内测不支持改套餐：要换档，撤销后按新套餐重建。</p>
+  </details>
+  <details class="faq__q">
+  <summary>撤销后多久生效？</summary>
+  <p>立即生效：撤销后的下一次请求返回 401「密钥已撤销，请到控制台重新创建。」撤销不可恢复，记录保留在列表里。</p>
+  </details>
+  <details class="faq__q">
+  <summary>用量和密钥存在哪里？会进审计吗？</summary>
+  <p>与案例存证同层，落在本机本地文件（没有数据库）。密钥只存哈希；明文和哈希都不写日志，也不写 <code>/api/audit</code> 的 detail。</p>
+  </details>
+  <details class="faq__q">
+  <summary>为什么看不到账单、发票和账号？</summary>
+  <p>本期没有在线支付、发票、正式账单、注册登录与账号体系——这些不在内测范围。要谈正式接入、批量、私有化或商务条款，走 API 说明页的接入申请或商务渠道。</p>
+  </details>
+  </div>
+  </section>
+
+  </main>
+
+  <footer class="foot">
+  <span>内测阶段</span>
+  <span>密钥自助签发，不产生费用</span>
+  <span>预估费用为示意，非报价单</span>
+  <span>结论为技术线索，不构成法律意见</span>
+  </footer>
+
+</div>
+
+<div class="sr-only" id="actionLive" aria-live="polite"></div>
+
+</body>
+</html>

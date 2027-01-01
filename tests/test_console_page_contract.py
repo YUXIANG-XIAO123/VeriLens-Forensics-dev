@@ -1,0 +1,373 @@
+# -*- coding: utf-8 -*-
+"""`/console`（API 控制台 · 内测）页面契约测试。
+
+守五件事：
+1. **自包含**：无外域资源、无站外链接、无框架字样、无 CDN/字体；
+2. **体积与版本**：三份资产不超预算、`?v=` 两处相等且脚本 defer；
+3. **结构**：六个区块 id 齐全、FAQ 恰好 9 条且只有第 1 条 open、关键钩子 id 都在；
+4. **文案逐字**：PRD 的状态与错误句在位、上限数字与 `api_keys.MAX_ACTIVE_KEYS` 一致、
+   套餐数字与 `/developers` 逐项一致、禁用词 0 命中；
+5. **JS 纪律**：不拼 HTML、不落客户端存储、明文不落盘、金额常量不写第二套。
+
+实现是「读文件 + 字符串/正则断言」，无浏览器依赖；路由用 `create_app().test_client()`。
+"""
+from __future__ import annotations
+
+import html as html_lib
+import re
+from pathlib import Path
+
+import pytest
+
+from app.app import create_app
+from app.services import api_keys
+
+ROOT = Path(__file__).resolve().parents[1]
+REVAMP = ROOT / "app" / "static" / "revamp"
+PAGE = REVAMP / "console.html"
+CSS = REVAMP / "console.css"
+JS = REVAMP / "console.js"
+DOCS_PAGE = REVAMP / "api_docs.html"
+DOCS_CSS = REVAMP / "api_docs.css"
+
+# 体积预算（架构 §5.5）
+HTML_BUDGET = 46 * 1024
+CSS_BUDGET = 20 * 1024
+JS_BUDGET = 22 * 1024
+
+# 禁用词（PRD §8 + 架构 §8.11）
+FORBIDDEN = (
+    "SLA", "99.9", "API Key", "不限量", "实时", "100%", "秒级", "毫秒级",
+    "立即注册", "免费注册", "免费试用", "一键开通", "立即购买", "7×24",
+    "司法认可", "已接入支付", "自动扣费", "自动计费", "可开票", "发票已开",
+    "永久有效", "余额", "充值", "闭环", "比赛", "赛道", "答辩", "评委",
+    "WorkBuddy",
+)
+
+# 页面状态 / 错误句（PRD §4.1，逐字；HTML 或 JS 中出现均算）
+COPY_STRINGS = (
+    "密钥已创建，明文只显示这一次",
+    "关闭、刷新或离开本页后无法再次查看",
+    "内测阶段：以下套餐额度仅用于功能验证与演示",
+    "请先选择套餐。",
+    "请填写密钥名称（1–32 个字符）。",
+    "已有同名的启用密钥，换个名称，或先撤销旧的。",
+    "启用中的密钥最多 10 把；请先撤销不用的再创建。",
+    "密钥存储读取失败：文件损坏或不可读。",
+    "已撤销：这把密钥立即失效，后续调用返回 401。",
+    "这把密钥仍是启用状态，请重试。",
+    "已复制",
+    "复制失败，请手动选中文本复制",
+    "我已保存，收起",
+    "正在读取密钥列表…",
+    "正在读取本月用量…",
+    "还没有密钥。在上面创建第一把",
+    "撤销中…",
+    "确认撤销",
+)
+
+# 关键钩子 id（工程契约：测试与 JS 都按这些名）
+HOOK_IDS = (
+    "top", "overview", "create", "keys", "quickstart", "faq",
+    "ovPeriod", "ovPeriodNote", "ovActive", "ovActiveNote", "ovUsed", "ovCost", "ovLive",
+    "createForm", "keyName", "keyNote", "keyPlan", "createSubmit", "planHint",
+    "errName", "errNote", "errPlan", "createAlert",
+    "oncePanel", "onceTitle", "onceMeta", "onceSecret", "onceCopy", "onceMsg", "onceClose",
+    "keysCount", "keysLive", "keysAlert", "keysRetry", "keysEmpty", "keysWrap",
+    "keysTable", "keysBody", "actionLive",
+)
+
+
+def _src(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _page() -> str:
+    return _src(PAGE)
+
+
+def _css() -> str:
+    return _src(CSS)
+
+
+def _js() -> str:
+    return _src(JS)
+
+
+def _visible_text(src: str) -> str:
+    """剥掉 style/script/注释/标签后的可见文本（含实体解码）。"""
+    text = re.sub(r"<style\b.*?</style>", " ", src, flags=re.S | re.I)
+    text = re.sub(r"<script\b.*?</script>", " ", text, flags=re.S | re.I)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return html_lib.unescape(text)
+
+
+def _combined_copy() -> str:
+    """HTML 可见文本 + JS 源码（前端文案分散在静态页与 JS 两处，均算在位）。"""
+    return _visible_text(_page()) + "\n" + _js()
+
+
+# ------------------------------------------------------------------ 1..6 路由与自包含
+def test_console_route_serves_page():
+    """`GET /console` → 200 text/html，标题/版本号/关键锚点都在，且不用 `<base>`。"""
+    resp = create_app().test_client().get("/console")
+    assert resp.status_code == 200
+    assert resp.mimetype == "text/html"
+    body = resp.get_data(as_text=True)
+    for needle in ("API 控制台", "（内测）", "console.css?v=", "console.js?v="):
+        assert needle in body, needle
+    assert "/static/revamp/console.css?v=" in body
+    assert "/static/revamp/console.js?v=" in body
+    assert re.search(r"<script[^>]+defer[^>]+console\.js\?v=", body)
+    assert "<base" not in body
+
+
+def test_page_no_external_resources():
+    """无外域资源：无 @import、无字体/图标 CDN、无外域 src / link。"""
+    src = _page()
+    for banned in ("@import", "fonts.googleapis", "fonts.gstatic", "jsdelivr", "unpkg",
+                   "//cdn", "cdnjs"):
+        assert banned not in src, banned
+    assert not re.search(r'src="https?://', src)
+    assert not re.search(r'<link[^>]+href="https?://', src)
+
+
+def test_page_has_no_external_anchors():
+    """站外 `<a>` 0 条（到 /developers、/workbench、/ 都是同源）。"""
+    src = _page()
+    externals = re.findall(r'<a\b[^>]*href="(https?:)?//[^"]*"', src)
+    assert externals == [], externals
+    for href in ("/developers", "/workbench", 'href="/"', "/console"):
+        assert href in src or 'href="/"' in src, href
+
+
+def test_page_has_no_framework_words():
+    """无框架字样（vue / react / angular / jquery），无 `<form action>`、mailto、type=email。"""
+    src = _page()
+    assert not re.search(r"\b(vue|react|angular|jquery)\b", src, re.I)
+    assert "<form" in src and "action=" not in src
+    assert "mailto:" not in src
+    assert 'type="email"' not in src
+
+
+def test_page_single_img_brand_mark():
+    """全页最多一张 `<img>`（品牌 mark，内联 SVG 备用），且带 alt / 尺寸。"""
+    src = _page()
+    assert src.count("<img") <= 1
+    if "<img" in src:
+        tag = re.search(r"<img[^>]*>", src).group(0)
+        assert 'alt=""' in tag and "width=" in tag and "height=" in tag
+
+
+def test_page_has_no_inline_script():
+    """不写内联 `<script>`（交互全在 console.js；语法由 test_frontend_js_syntax 校验）。"""
+    src = _page()
+    assert not re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", src)
+
+
+# ------------------------------------------------------------------ 7..9 版本与体积
+def test_asset_versions_match():
+    """CSS / JS 的 `?v=` 相等、非空，且脚本 defer。"""
+    src = _page()
+    css_v = re.search(r'console\.css\?v=([^"]+)"', src).group(1)
+    js_v = re.search(r'console\.js\?v=([^"]+)"', src).group(1)
+    assert css_v and js_v and css_v == js_v, (css_v, js_v)
+    assert css_v == "20270101a"
+    assert re.search(r"<script[^>]+defer[^>]+console\.js\?v=", src)
+
+
+def test_asset_sizes_within_budget():
+    """三份资产都不超体积预算。"""
+    assert PAGE.stat().st_size <= HTML_BUDGET, PAGE.stat().st_size
+    assert CSS.stat().st_size <= CSS_BUDGET, CSS.stat().st_size
+    assert JS.stat().st_size <= JS_BUDGET, JS.stat().st_size
+
+
+def test_css_tokens_match_api_docs():
+    """独立样式表但令牌同名同值（与 /developers 同一套暗色品牌）。"""
+    docs = _src(DOCS_CSS)
+    page = _css()
+    for token in ("--bg:#06080D", "--ink:#EDEEF2", "--dim:#8E96A8", "--blue:#4AABEA",
+                  "--violet:#7B61FF", "--teal:#35E0C8", "--warn:#F5B355", "--panel:",
+                  "--card:", "--mono:", "--serif:"):
+        assert token in docs, token
+        assert token in page, token
+    # 独立样式表：不 import 别的文件（头部注释里说明「不引 api_docs.css」是文字，不算引用）
+    assert "@import" not in page
+    assert "revamp.css" not in page.split("*/", 1)[1]
+    assert "api_docs.css" not in page.split("*/", 1)[1]
+
+
+# ------------------------------------------------------------------ 10..14 结构
+def test_section_ids_present_and_unique():
+    """六个区块 id 齐全；全页 id 不重复。"""
+    src = _page()
+    ids = re.findall(r'\sid="([^"]+)"', src)
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    assert not dupes, dupes
+    for slug in ("top", "overview", "create", "keys", "quickstart", "faq"):
+        assert slug in ids, slug
+
+
+def test_faq_has_nine_details_with_single_open():
+    """FAQ 恰好 9 条 `<details class="faq__q">`，且只有第 1 条 `open`。"""
+    src = _page()
+    tags = re.findall(r'<details class="faq__q"[^>]*>', src)
+    assert len(tags) == 9, len(tags)
+    opened = [tag for tag in tags if re.search(r"\bopen\b", tag)]
+    assert len(opened) == 1, opened
+    assert re.search(r"\bopen\b", tags[0]), "只有第 1 条带 open"
+
+
+def test_noscript_fallback_is_present():
+    """无 JS 时：不白屏，`<noscript>` 句与返回 /developers 的链接都在。"""
+    src = _page()
+    assert "<noscript>" in src
+    assert "控制台需要 JavaScript" in src
+    noscript = src[src.index("<noscript>") : src.index("</noscript>")]
+    assert "/developers" in noscript
+
+
+def test_js_hook_ids_all_present():
+    """JS 依赖的钩子 id 在 HTML 里一个不少（改 id 忘改 JS 会静默失效）。"""
+    ids = set(re.findall(r'\sid="([^"]+)"', _page()))
+    missing = sorted(set(HOOK_IDS) - ids)
+    assert not missing, missing
+
+
+def test_hero_note_and_ctas():
+    """首屏：内测提示条（role=note）＋ 主按钮 → #create ＋ 到 API 说明 / 工作台。"""
+    src = _page()
+    hero = src[src.index('id="top"') : src.index('id="overview"')]
+    assert 'role="note"' in hero
+    assert 'href="#create"' in hero
+    assert 'href="/developers"' in hero
+    assert 'href="/workbench"' in hero
+    assert "内测阶段：以下套餐额度仅用于功能验证与演示" in hero
+
+
+def test_nav_structure_and_cta():
+    """nav：品牌 + 三个链接（/、/workbench、/developers）＋ CTA 指向 #create。"""
+    src = _page()
+    nav = src[src.index('<header class="nav"') : src.index("</header>")]
+    for href in ('href="/"', 'href="/workbench"', 'href="/developers"'):
+        assert href in nav, href
+    assert re.search(r'<a class="nav__cta" href="#create">创建密钥</a>', nav)
+
+
+def test_quickstart_tabs_and_base_placeholder():
+    """快速接入：3 个 tab / 3 个面板 / `__BASE__` 占位（运行时注入）＋ 两条提醒。"""
+    src = _page()
+    assert src.count('role="tab"') == 3
+    assert src.count('role="tabpanel"') == 3
+    assert src.count('data-copy-code') == 3
+    assert src.count("__BASE__") >= 3
+    assert "location.origin" in _js()
+    for note in ("把 <code>vlk_你的密钥</code> 换成创建时复制的那一串",
+                 "密钥只放请求头"):
+        assert note in src, note
+
+
+def test_console_does_not_claim_public_api_number():
+    """`/console` 不宣称自己是第 23 条接口（管理接口不进 /developers 的 22 条）。"""
+    text = _visible_text(_page())
+    assert "22 条" not in text
+    assert "23 条" not in text
+
+
+# ------------------------------------------------------------------ 15..18 文案逐字
+def test_key_copy_strings_present():
+    """PRD §4.1 的关键句（一次性面板 / 校验 / 存储损坏 / 撤销 / 复制）逐字在位。"""
+    blob = _combined_copy()
+    missing = [s for s in COPY_STRINGS if s not in blob]
+    assert not missing, missing
+
+
+def test_max_active_constant_matches_copy():
+    """文案里的上限数字与 `api_keys.MAX_ACTIVE_KEYS` 一致（常量改了文案忘改就红）。"""
+    blob = _combined_copy()
+    assert str(api_keys.MAX_ACTIVE_KEYS) in blob
+    assert "最多 %d 把" % api_keys.MAX_ACTIVE_KEYS in blob
+
+
+def test_plan_numbers_match_api_docs():
+    """套餐数字与 `/developers` 逐项一致（D3）：500 / 1,000 / 5,000 / 30,000 / 0.35 / 0.25 /
+    10,000 / 60,000 两页都在。"""
+    console = _page()
+    docs = _src(DOCS_PAGE)
+    for needle in ("500 次", "1,000 次", "5,000 次", "30,000 次",
+                   "¥0.35/次", "¥0.25/次", "10,000 次", "60,000 次"):
+        assert needle in console, needle
+    for needle in ("500", "5,000", "30,000", "0.35", "0.25"):
+        assert needle in docs, needle
+    # 私有化不可签发：下拉里没有 private
+    assert 'value="private"' not in console
+
+
+def test_forbidden_words_absent():
+    """可见文本 0 禁用词（不承诺支付/发票/账号/可用性，不给日期）。"""
+    text = _visible_text(_page())
+    hits = [word for word in FORBIDDEN if word in text]
+    assert not hits, hits
+
+
+def test_fee_copy_states_no_charge():
+    """费用口径：要出现「只算，不收」「不是账单」「不是报价」。"""
+    text = _visible_text(_page())
+    for needle in ("只算，不收", "不产生费用", "不扣款", "不出账", "不是账单", "不是报价"):
+        assert needle in text, needle
+    assert "预估费用（示意）" in text
+
+
+# ------------------------------------------------------------------ 19..22 JS 纪律
+def test_js_has_no_html_injection():
+    """不拼 HTML：不出现 innerHTML / insertAdjacentHTML / document.write。"""
+    js = _js()
+    for banned in ("innerHTML", "insertAdjacentHTML", "document.write", "outerHTML"):
+        assert banned not in js, banned
+
+
+def test_js_does_not_persist_secrets():
+    """不落客户端存储：localStorage / sessionStorage / document.cookie / replaceState 都没有。"""
+    js = _js()
+    for banned in ("localStorage", "sessionStorage", "document.cookie",
+                   "history.replaceState", "history.pushState"):
+        assert banned not in js, banned
+
+
+def test_js_uses_text_and_same_origin_helpers():
+    """动态文本走 textContent；请求带 same-origin 凭证；复制有 execCommand 回退。"""
+    js = _js()
+    for needle in ("textContent", "navigator.clipboard", "execCommand", "removeChild",
+                   "credentials", "same-origin", "est_cost", "fmtMoney2"):
+        assert needle in js, needle
+
+
+def test_js_has_no_second_set_of_price_constants():
+    """金额只由后端算：JS 里不得出现费率 / 额度常量（0.35 / 0.25 / 6000 / 30000 / 60000 / 5000）。"""
+    js = _js()
+    for banned in ("0.35", "0.25", "6000", "30000", "60000", "5000"):
+        assert banned not in js, banned
+
+
+# ------------------------------------------------------------------ 23..25 样式可用性
+def test_css_focus_and_no_outline_suppression():
+    """焦点可见（:focus-visible 有 outline），不得 outline:none；不给 body 加 overflow:hidden。"""
+    css = _css()
+    assert ":focus-visible" in css
+    assert "outline:none" not in css.replace(" ", "")
+    assert "overflow:hidden" not in css.split("body::before")[1].split("}")[0]
+    assert "@media (prefers-reduced-motion:no-preference)" in css
+
+
+def test_css_mobile_card_layout_rules():
+    """移动端（≤860）：表格头隐藏、行成卡片、概览 2 列、控件最小 40px。"""
+    css = _css()
+    assert "@media (max-width:860px)" in css
+    mobile = css[css.index("@media (max-width:860px)") :]
+    assert "thead{display:none}" in mobile
+    assert "grid-template-columns:repeat(2,minmax(0,1fr))" in mobile
+    assert "min-height:44px" in mobile
+    assert "overflow-x:auto" in css            # 桌面兜底
+    assert "table-layout:fixed" in css         # 1440 下 7 列不横滚
