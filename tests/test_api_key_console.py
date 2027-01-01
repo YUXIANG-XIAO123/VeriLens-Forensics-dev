@@ -1345,13 +1345,20 @@ def test_store_stays_parseable_during_concurrent_writes(client, fake):
     stop = threading.Event()
     bad: list = []
 
+    stats = {"reads": 0, "transient": 0}
+
     def reader():
         while not stop.is_set():
             try:
                 json.loads(api_keys.store_path().read_text(encoding="utf-8"))
+                stats["reads"] += 1
             except FileNotFoundError:
                 continue
-            except Exception as exc:  # noqa: BLE001
+            except PermissionError:
+                # Windows：别人正在 os.replace 时读会被瞬时挡掉（占用），不是内容坏了
+                stats["transient"] += 1
+                continue
+            except Exception as exc:  # noqa: BLE001 —— 真损坏（半截 JSON / 解析失败）才算
                 bad.append(repr(exc))
             time.sleep(0.005)
 
@@ -1373,4 +1380,5 @@ def test_store_stays_parseable_during_concurrent_writes(client, fake):
     tail.join()
 
     assert not bad, bad[:3]
+    assert stats["reads"] > 0, "读线程一次都没读到（测试没跑起来）"
     assert _used(client, data["item"]["id"]) == 100
