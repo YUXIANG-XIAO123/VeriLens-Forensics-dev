@@ -506,6 +506,133 @@ def test_domain_guess_is_passed_and_marks_selection_auto(_isolated, monkeypatch)
     assert call["kernel"] == "ui_unet"
 
 
+# ---- 自动（kernel="auto"）按图像类型改道（QA I-01，2027-01-02） ----
+
+def _guess_available(domain="ui", kernel="ui_unet", conf=0.97):
+    return {"available": True, "domain": domain, "kernel": kernel, "confidence": conf,
+            "name": "手机屏幕截图", "confidence_text": "高"}
+
+
+def _fake_auto_sensitive(image_path, kernel="auto", **kw):
+    """模拟真实行为：只有拿对内核（ui_unet）才给 70 / 高 / 可用；kernel=auto 只给 0 / 低 / 不可用。
+
+    这正是 QA I-01 的现场：`run_analysis(kernel="auto")` 的深度通道落到自然照片内核，
+    再叠加 `guess_domain="ui"` → `domain_match=mismatched` → 不可用。
+    """
+    CALLS.append({"name": Path(str(image_path)).name, "kernel": kernel, **kw})
+    if kernel == "auto":
+        return {"final": {"score": 0.0, "risk_level": "低", "risk_text": "低风险",
+                          "conclusion": "分数为 0。", "status": "ok",
+                          "final_channel": "fused", "source": "live",
+                          "reading": {"usability": "unusable"},
+                          "params_used": dict(FAKE_PARAMS), "params_nondefault": False},
+                "traditional": {}, "deep": {}, "kernel": kernel, "kernel_used": "dfst"}
+    return {"final": {"score": 70.0, "risk_level": "高", "risk_text": "高风险",
+                      "conclusion": "检测到较明显局部可疑区域，建议复核。", "status": "ok",
+                      "final_channel": "deep", "source": "live",
+                      "reading": {"usability": "usable"},
+                      "params_used": dict(FAKE_PARAMS), "params_nondefault": False},
+            "traditional": {}, "deep": {}, "kernel": kernel, "kernel_used": kernel}
+
+
+def test_auto_follows_domain_guess_kernel(_isolated, monkeypatch):
+    """自动 + 域推测可用 → 按建议内核调 run_analysis（不是 auto），selection_source=auto。"""
+    monkeypatch.setattr(domain_guess, "guess_bytes", lambda raw: _guess_available())
+    jid = _submit([_part("shot.png", _img("shot"))], kernel="auto")["data"]["job"]["job_id"]
+    batch_jobs.process_pending()
+    call = CALLS[-1]
+    assert call["kernel"] == "ui_unet"
+    assert call["selection_source"] == "auto"
+    assert call["guess_domain"] == "ui" and call["guess_confidence"] == 0.97
+    job = batch_jobs.get_job(jid)["data"]["job"]
+    item = job["items"][0]
+    assert job["kernel"] == "auto", "批次记录的仍是用户选的模式"
+    assert item["kernel_used"] == "ui_unet"
+    assert item["final_status"] == "ok"
+
+
+def test_auto_with_available_guess_gives_high_risk_usable_result(_isolated, monkeypatch):
+    """QA I-01 回归：同参下 auto 必须与单张默认路径一致 —— 70 / 高 / 可用，而不是 0 / 低 / 不可用。"""
+    monkeypatch.setattr(analysis, "run_analysis", _fake_auto_sensitive)
+    monkeypatch.setattr(domain_guess, "guess_bytes", lambda raw: _guess_available())
+    jid = _submit([_part("shot2.png", _img("shot2"))], kernel="auto")["data"]["job"]["job_id"]
+    batch_jobs.process_pending()
+    item = batch_jobs.get_job(jid)["data"]["job"]["items"][0]
+    assert (item["score"], item["risk_level"], item["usability"]) == (70.0, "高", "usable")
+    assert item["usability_text"] == "可用"
+    assert item["kernel_used"] == "ui_unet"
+    assert [it["risk_level"] for it in _queue_items()] == ["高"], "高风险的这张自动进待复核"
+
+
+def test_auto_falls_back_when_guess_unavailable(_isolated):
+    """域推测不可用 → 保持 legacy auto 回落（kernel=auto、selection_source=manual）。"""
+    jid = _submit([_part("a.png", _img("a"))], kernel="auto")["data"]["job"]["job_id"]
+    batch_jobs.process_pending()
+    call = CALLS[-1]
+    assert call["kernel"] == "auto"
+    assert call["selection_source"] == "manual"
+    assert call["guess_domain"] is None
+    assert batch_jobs.get_job(jid)["data"]["job"]["items"][0]["state"] == "done"
+
+
+@pytest.mark.parametrize("suggested", ["dfst", "open_vmunet", "ai_generated", "auto", "", None, 123,
+                                       "UI_UNET", "vmunet"])
+def test_auto_ignores_internal_or_illegal_guess_kernel(_isolated, monkeypatch, suggested):
+    """建议内核不在「公开可选」范围内 → 不改道、不把内部通道名当内核用。"""
+    monkeypatch.setattr(domain_guess, "guess_bytes",
+                        lambda raw: _guess_available(kernel=suggested))
+    jid = _submit([_part("a.png", _img("a"))], kernel="auto")["data"]["job"]["job_id"]
+    batch_jobs.process_pending()
+    call = CALLS[-1]
+    assert call["kernel"] == "auto", suggested
+    assert call["selection_source"] == "manual"
+    assert call["guess_domain"] == "ui", "做不到就跟 auto 回落，但域信息照传"
+    assert batch_jobs.get_job(jid)["data"]["job"]["items"][0]["state"] == "done"
+
+
+@pytest.mark.parametrize("guessed,expected", [
+    ("ui_unet", "ui_unet"), ("doc_unet", "doc_unet"),
+    ("traditional", "traditional"), ("daily_image", "daily_image"),
+])
+def test_auto_follows_every_public_leaf_kernel(_isolated, monkeypatch, guessed, expected):
+    """四个公开可选内核都可被自动模式采纳（= `/api/kernels` 里 selectable=True 的那四个）。"""
+    monkeypatch.setattr(domain_guess, "guess_bytes",
+                        lambda raw: _guess_available(domain="ui", kernel=guessed))
+    _submit([_part("a.png", _img("a"))], kernel="auto")
+    batch_jobs.process_pending()
+    assert CALLS[-1]["kernel"] == expected
+
+
+def test_auto_follow_whitelist_matches_public_kernels():
+    """白名单 = PUBLIC_KERNELS 去掉 auto（防两处常量漂移）。"""
+    assert batch_jobs.AUTO_FOLLOW_KERNELS == ("ui_unet", "doc_unet", "traditional", "daily_image")
+    assert "auto" not in batch_jobs.AUTO_FOLLOW_KERNELS
+
+
+def test_explicit_kernel_is_never_overridden_by_guess(_isolated, monkeypatch):
+    """显式指定内核时行为不变：按用户选的跑（哪怕与建议不同），selection_source=manual。"""
+    monkeypatch.setattr(domain_guess, "guess_bytes", lambda raw: _guess_available())
+    jid = _submit([_part("d.png", _img("d"))], kernel="doc_unet")["data"]["job"]["job_id"]
+    batch_jobs.process_pending()
+    call = CALLS[-1]
+    assert call["kernel"] == "doc_unet"
+    assert call["selection_source"] == "manual"
+    assert batch_jobs.get_job(jid)["data"]["job"]["items"][0]["state"] == "done"
+
+
+def test_explicit_auto_with_guess_marks_auto_and_keeps_job_kernel(_isolated, monkeypatch):
+    """自动改道后，批次记录里 `kernel` 仍是 `auto`（页面/CSV 的「实际内核」取 kernel_used）。"""
+    monkeypatch.setattr(domain_guess, "guess_bytes", lambda raw: _guess_available())
+    jid = _submit([_part("e.png", _img("e")), _part("f.png", _img("f"))], kernel="auto")[
+        "data"]["job"]["job_id"]
+    batch_jobs.process_pending()
+    job = batch_jobs.get_job(jid)["data"]["job"]
+    assert job["kernel"] == "auto"
+    assert [it["state"] for it in job["items"]] == ["done", "done"]
+    assert len(CALLS) == 2 and all(c["kernel"] == "ui_unet" for c in CALLS)
+    assert all(c["selection_source"] == "auto" for c in CALLS)
+
+
 def test_domain_guess_passed_but_selection_manual_when_kernel_differs(_isolated, monkeypatch):
     monkeypatch.setattr(domain_guess, "guess_bytes",
                         lambda raw: {"available": True, "domain": "ui", "kernel": "ui_unet",

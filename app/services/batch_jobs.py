@@ -23,6 +23,12 @@
        原文件一个字节都不动。
     7. 批量**不是公开 API**：不进 `/developers` 的接口清单、不进 `/api/health` 的 `api[]`、
        不计 API 密钥额度（`api_key_guard._is_business` 已把 `/api/batch` 排除）。
+    8. **`kernel="auto"`（自动）按图像类型改道**（2027-01-02，QA I-01）：与单张工作台同一口径 ——
+       推测出的图像类型给出建议内核（手机截图→ui_unet、文档→doc_unet、自然照片→daily_image、
+       拼接→traditional），worker 就用那个内核调 `run_analysis`、`selection_source="auto"`；
+       推测不可用 / 建议内核不在公开可选范围内 → 保持 legacy `auto` 回落。**显式指定内核时永不覆盖**。
+       依据：「自动」若原样落到 `run_analysis(kernel="auto")`，深度通道是自然照片内核（`dfst`），
+       再叠加 `guess_domain="ui"` 会让手机截图被判「0 分 / 低 / 不可用」，与单张不同口径。
 
 返回结构沿用 storage / review_store 约定：
     `{"success": True, "data": ...}` 或 `{"success": False, "reason": <选状态码用>, "message": "中文原因"}`
@@ -77,6 +83,11 @@ ITEM_STATE_TEXT = {
     "failed": "失败", "skipped": "已跳过", "interrupted": "已中断",
 }
 USABILITY_TEXT = {"usable": "可用", "limited": "受限", "unusable": "不可用"}
+
+# 自动模式可跟的「建议内核」白名单：公开内核里除 `auto` 之外的那 4 个（= `/api/kernels` 中
+# selectable=True 的集合：ui_unet / doc_unet / traditional / daily_image）。
+# 内部通道（dfst / open_vmunet / ai_generated 等）永不入列 —— 见 `_auto_kernel_of`。
+AUTO_FOLLOW_KERNELS = tuple(k for k in analysis.PUBLIC_KERNELS if k != "auto")
 
 # CSV 列（顺序固定，10 列）
 CSV_HEADER = ("序号", "原始文件名", "归档文件名", "状态", "分数", "风险档",
@@ -717,8 +728,34 @@ def _run_job(job_id: str, upload_dir=None) -> None:
         _post_actions(job_view, done_item, outcome, upload_dir)
 
 
+def _auto_kernel_of(guess) -> str | None:
+    """「自动（按图像类型）」要跟的建议内核 —— 只认**公开可选**的对外内核。
+
+    背景（2027-01-02，QA I-01）：单张工作台的口径是「先推测图像类型 → 把下拉预选成建议内核
+    → 用**那个内核**分析（`selection_source="auto"`）」。批量若在 `kernel="auto"` 时直接调
+    `run_analysis(kernel="auto")`，深度通道会落到默认的自然照片内核（`dfst`），手机截图被送进
+    自然照片模型、再叠加 `guess_domain="ui"` → `domain_match=mismatched` → 效果是「篡改件被判
+    0 分 / 低 / 不可用」，与单张不同口径。所以自动模式在这里按建议内核改道。
+
+    只接受 `analysis.PUBLIC_KERNELS` 里除 `auto` 以外的名字（= `/api/kernels` 里
+    `selectable=True` 的那 4 个：ui_unet / doc_unet / traditional / daily_image）：
+    内部通道（dfst / open_vmunet / ai_generated）永远不在候选里；建议缺失、非字符串、
+    不在白名单 → 返回 None（调用方保持 legacy `auto` 回落）。
+    """
+    if not isinstance(guess, dict):
+        return None
+    candidate = guess.get("kernel")
+    if not isinstance(candidate, str) or not candidate:
+        return None
+    return candidate if candidate in AUTO_FOLLOW_KERNELS else None
+
+
 def _analyze_item(item: dict, kernel: str, upload_dir=None) -> dict:
     """分析一张图。**只调既有编排层**，不自己算分、不自己定档。
+
+    `kernel` 是**批次级**的检测模式（用户选的）。当它是 `auto` 且域推测可用、建议内核是公开
+    可选内核时，按建议内核调 `run_analysis`（见 `_auto_kernel_of` 的说明）；显式指定内核时
+    一律不动。两种情形都按单张前端的同一判定式给 `selection_source`。
 
     返回 `{"state": "done"|"failed", "fields": {...}, "reason": str|None, ...}`。
     """
@@ -740,12 +777,19 @@ def _analyze_item(item: dict, kernel: str, upload_dir=None) -> dict:
         guess = None
     guess_domain = guess.get("domain") if guess else None
     guess_conf = guess.get("confidence") if guess else None
+
+    effective = kernel
     selection_source = "manual"
-    if guess and str(guess.get("kernel") or "") == kernel:
-        selection_source = "auto"
+    if kernel == "auto":
+        followed = _auto_kernel_of(guess)
+        if followed:                      # 自动 + 可用域推测 → 走「单张默认路径」建议的内核
+            effective = followed
+            selection_source = "auto"
+    elif guess and str(guess.get("kernel") or "") == kernel:
+        selection_source = "auto"         # 显式指定且恰好等于建议内核（与单张同一判定式）
 
     try:
-        result = analysis.run_analysis(str(path), kernel=kernel, guess_domain=guess_domain,
+        result = analysis.run_analysis(str(path), kernel=effective, guess_domain=guess_domain,
                                        guess_confidence=guess_conf,
                                        selection_source=selection_source, params=None)
     except Exception as exc:  # noqa: BLE001 —— 不落堆栈、不带路径

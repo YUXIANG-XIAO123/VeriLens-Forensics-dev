@@ -6,7 +6,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-7-6E40C9" alt="7 个内核">
-  <img src="https://img.shields.io/badge/tests-832%20passed-1F883D" alt="832 项测试通过">
+  <img src="https://img.shields.io/badge/tests-853%20passed-1F883D" alt="853 项测试通过">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -160,7 +160,7 @@ scripts\启动_仅本机.bat
 app/                  Flask 应用、路由与服务编排
 app/static/revamp/    工作台前端（通用 / 专业双视图）
 forensics/            取证内核、融合决策、证据解读
-tests/                832 项测试与样本清单
+tests/                853 项测试与样本清单
 docs/                 验收记录、评测、决策与协作规范
 scripts/              启动与运维脚本
 ```
@@ -173,7 +173,7 @@ scripts/              启动与运维脚本
 | [docs/API接入指南.md](docs/API接入指南.md) | API 接入指南（认证 / 密钥与月度额度 / 错误码 / 22 条接口） |
 | [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | 自动化测试记录（430 通过、1 跳过，2026-12-30） |
 | [docs/测试记录_20270101.md](docs/测试记录_20270101.md) | 自动化测试记录（707 通过、1 跳过，2027-01-01） |
-| [docs/测试记录_20270102.md](docs/测试记录_20270102.md) | 自动化测试记录（832 通过、1 跳过；批量送检，2027-01-02） |
+| [docs/测试记录_20270102.md](docs/测试记录_20270102.md) | 自动化测试记录（853 通过、1 跳过；批量送检，2027-01-02） |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A 验收记录 |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | 深度与传统通道对比 |
 | [docs/四内核能力矩阵_20260918.md](docs/四内核能力矩阵_20260918.md) | 内核能力矩阵 |
@@ -184,6 +184,7 @@ scripts/              启动与运维脚本
 - 文档域内核仍是实验性，检出率 36–61%，不作为可用能力对外
 - 深度内核在 UI 截图域响应饱和，定位主要依赖传统通道
 - 工作台另有「批量送检」页（`/batch`）：每批最多 10 张、整批 ≤ 24MB，服务端按顺序逐张分析（不并发、不加速），耗时随张数线性增加；结果与单张同口径，不提供整批合并结论。视频、GIF 动图、PDF、音频不支持；接口（`/api/*`）仍是单张同步
+- 「批量送检」选「自动」时逐张先识别图像类型、再按建议的检测模式分析（与单张工作台预选模式同口径）；结果表每行的「报告页」链接是按默认模式重算的，因此**显式指定检测模式**的批量行在报告页上可能分数不同
 - Windows 本地运行为主，未提供容器镜像
 
 ## 团队

@@ -14,6 +14,9 @@ var ACCEPT = ['.png', '.jpg', '.jpeg', '.bmp', '.webp'];
 var POLL_MS = 1500;
 var POLL_MAX_FAILS = 3;
 var NET_DOWN = '网络异常，请确认服务是否在运行';
+/* 「自动」的两个展示名：下拉项说清它做什么（逐张按图像类型选模式），进度区只留短标签 */
+var AUTO_LABEL = '自动（按图像类型逐张选，不可用时回落默认）';
+var AUTO_TAG = '自动（按图像类型）';
 
 /* ── 基础小工具（与 /console 同一套写法） ── */
 function q(sel, root) { return Array.prototype.slice.call((root || D).querySelectorAll(sel)); }
@@ -95,6 +98,7 @@ var MSG = {
   interruptedNote: '已完成的张与报告页链接仍然可用；未完成的张请重新选图再提交一批。',
   pollFail: '进度刷新失败：{reason}。正在重试…',
   pollStop: '进度刷新已停止：{reason}。下面是最后一次读到的状态；请确认服务在运行，再点「刷新状态」。',
+  pollGone: '进度刷新已停止：{reason}（可能已被淘汰）。请从下面的批次历史重新选择，或重新提交一批。',
   exportTitleOff: '批次结束后可导出',
   exportDone: '已开始下载：VeriLens批量送检_{job_id}.csv',
   exportFail: '导出失败：{reason}。请稍后重试。',
@@ -228,7 +232,7 @@ function fillKernels() {
     if (!sel) { return; }
     var keep = sel.value || 'auto';
     clear(sel);
-    var auto = el('option', '', '自动（默认）');
+    var auto = el('option', '', AUTO_LABEL);
     auto.value = 'auto';
     sel.appendChild(auto);
     for (var i = 0; i < list.length; i++) {
@@ -253,7 +257,7 @@ function kernelValue() {
 function kernelLabelOf(provider) {
   var key = String(provider || '');
   if (!key) { return MSG.dash; }
-  if (key === 'auto') { return '自动（默认）'; }
+  if (key === 'auto') { return AUTO_TAG; }
   var RV = W.RV;
   if (RV && RV.kernelLabel) {
     var s = RV.kernelLabel(key);
@@ -324,9 +328,13 @@ function stopPoll() {
 function isActive(job) {
   return !!job && (job.state === 'queued' || job.state === 'running');
 }
+/* 排下一拍：只要还有批次号、页面可见、且（还没读到 job 或 job 仍在排队/处理中）就继续。
+   ★ 2027-01-02（QA I-02）：原来写的是 if (!isActive(state.job)) return; —— 首查失败时
+   state.job 是 null，于是既不再重试、也永远走不到「连续 3 次失败 → 停表」的终态句。 */
 function schedulePoll() {
   stopPoll();
-  if (!isActive(state.job) || state.hidden) { return; }
+  if (!state.jobId || state.hidden) { return; }
+  if (state.job && !isActive(state.job)) { return; }
   state.timer = setTimeout(tick, POLL_MS);
 }
 function fetchJob() {
@@ -347,6 +355,13 @@ function onPollFail(status, message) {
     state.corrupt = true;
     setNotice(MSG.corrupt, false);
     renderPick();
+  }
+  /* 404 / 410：这条 ?job= 对应的批次已不在服务端记录里（不存在或被 20 条上限淘汰）——
+     重试没有意义，直接停表并给终态句（网络类失败仍按 3 次上限重试）。 */
+  if (status === 404 || status === 410) {
+    stopPoll();
+    txt(id('pollMsg'), fmt(MSG.pollGone, { reason: stripEnd(message) }));
+    return;
   }
   if (state.fails >= POLL_MAX_FAILS) {
     stopPoll();

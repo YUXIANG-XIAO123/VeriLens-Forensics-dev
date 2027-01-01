@@ -65,9 +65,9 @@
         <div class="bt-pick__col">
           <label class="bt-label" for="batchKernel">检测模式</label>
           <select class="bt-select" id="batchKernel">
-            <option value="auto">自动（默认）</option>
+            <option value="auto">自动（按图像类型逐张选，不可用时回落默认）</option>
           </select>
-          <p class="bt-hint" id="kernelHint">整批统一用一个检测模式；批量不支持判读参数台，一律按默认参数。不确定这批图是什么类型时先用「自动（默认）」；整批同类（手机截图 / 文档票据 / 拼接 / 自然照片）时选对应模式更合适。</p>
+          <p class="bt-hint" id="kernelHint">整批统一用一个检测模式；批量不支持判读参数台，一律按默认参数。选「自动」时，每张先识别图像类型，再按建议的检测模式分析（与工作台选图后预选检测模式同一口径）；识别不可用时回落默认通道组合。整批同类（手机截图 / 文档票据 / 拼接 / 自然照片）时可直接指定检测模式。</p>
           <button type="button" class="bt-btn bt-btn--main bt-submit" id="pickSubmit" disabled>开始送检</button>
           <p class="bt-hint">提交后在服务端排队逐张处理，关掉页面也会继续；回来看本页即可。</p>
           <p class="bt-hint">风险档为「中」及以上的结果会自动加入待复核（与单张送检同一规则）；不弹窗确认，可在工作台「待复核」查看。</p>
@@ -169,7 +169,7 @@
         </details>
         <details class="bt-faq__q">
           <summary>分数和单张送检一样吗？</summary>
-          <p>一样。每张都走与单张相同的分析编排、同一个检测模式和默认参数，分数、风险档、证据解读、实际内核与 SHA-256 都取自后端返回。批量不另算一套分，也不给整批汇总值或合并结论。</p>
+          <p>一样。每张都走与单张相同的分析编排、同一套默认参数；选「自动」时也按图像类型逐张选检测模式（与工作台选图后预选模式同一口径）。分数、风险档、证据解读、实际内核与 SHA-256 都取自后端返回。批量不另算一套分，也不给整批汇总值或合并结论。</p>
         </details>
         <details class="bt-faq__q">
           <summary>哪些结果会进待复核？</summary>

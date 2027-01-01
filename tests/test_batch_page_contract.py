@@ -62,7 +62,10 @@ COPY_STRINGS = (
     "点击选择图片，或把多张图片拖到这里",
     "PNG / JPG / JPEG / BMP / WEBP · 每批最多 10 张 · 单张 ≤ 20MB · 整批合计 ≤ 24MB",
     "还没有选择图片（最多 10 张，整批合计不超过 24MB）。",
+    "自动（按图像类型逐张选，不可用时回落默认）",
     "整批统一用一个检测模式；批量不支持判读参数台，一律按默认参数。",
+    "选「自动」时，每张先识别图像类型，再按建议的检测模式分析（与工作台选图后预选检测模式同一口径）；识别不可用时回落默认通道组合。",
+    "每张都走与单张相同的分析编排、同一套默认参数；选「自动」时也按图像类型逐张选检测模式（与工作台选图后预选模式同一口径）。",
     "提交后在服务端排队逐张处理，关掉页面也会继续；回来看本页即可。",
     "风险档为「中」及以上的结果会自动加入待复核（与单张送检同一规则）；不弹窗确认，可在工作台「待复核」查看。",
     # 页面状态 / 错误句（§5.1）
@@ -87,6 +90,7 @@ COPY_STRINGS = (
     "已完成的张与报告页链接仍然可用；未完成的张请重新选图再提交一批。",
     "进度刷新失败：{reason}。正在重试…",
     "进度刷新已停止：{reason}。下面是最后一次读到的状态；请确认服务在运行，再点「刷新状态」。",
+    "进度刷新已停止：{reason}（可能已被淘汰）。请从下面的批次历史重新选择，或重新提交一批。",
     "提交后这里会逐行出现每张的结果。",
     "可疑度、风险档、证据解读、实际内核与 SHA-256 都取自这一张的后端分析结果，与单张送检同一套口径；证据解读为「可用」也只表示可供辅助筛查，不是认定结论。",
     "已开始下载：VeriLens批量送检_{job_id}.csv",
@@ -424,6 +428,49 @@ def test_js_renders_every_item_column_from_backend_fields():
     for field in ("item.score", "item.risk_level", "item.usability_text", "item.kernel_used",
                   "item.sha256", "item.reason", "item.state", "item.index"):
         assert field in js, field
+
+
+def test_auto_option_copy_explains_domain_follow():
+    """QA I-01 文案：默认项不再说「不确定时先用自动（默认）」，而是说清「逐张按图像类型选、不可用回落」。
+
+    - HTML 的 `<option value="auto">` 文字 = JS `AUTO_LABEL`（两处同文，避免加载后闪一下）；
+    - `#kernelHint` 必须写明「先识别图像类型 → 按建议的检测模式分析」与「不可用时回落」；
+    - 不许再出现旧的误导句。
+    """
+    src = _page()
+    label = re.search(r'<option value="auto">([^<]+)</option>', src).group(1)
+    assert label == "自动（按图像类型逐张选，不可用时回落默认）", label
+    assert "var AUTO_LABEL = '%s';" % label in _js()
+    hint = re.search(r'id="kernelHint">([^<]+)</p>', src).group(1)
+    assert "先识别图像类型" in hint
+    assert "按建议的检测模式分析" in hint
+    assert "识别不可用时回落" in hint
+    assert "不确定这批图是什么类型时先用" not in src
+    assert "自动（默认）" not in src
+    # 进度区的短标签：既是 auto 的显示名，也不能退回旧文案
+    assert "var AUTO_TAG = '自动（按图像类型）';" in _js()
+    assert "if (key === 'auto') { return AUTO_TAG; }" in _js()
+
+
+def test_js_stops_polling_on_missing_job_with_terminal_sentence():
+    """QA I-02：`?job=<不存在/已被淘汰>` 时必须有终态句，不能停在「正在重试…」。
+
+    两处都要在：① `schedulePoll` 不再因「还没渲染过 job」而早退（否则首查失败就连重试都不发）；
+    ② `onPollFail` 对 404/410 直接停表并写 `pollGone` 终态句；网络类失败仍走 3 次上限。
+    """
+    js = _js()
+    assert "进度刷新已停止：{reason}（可能已被淘汰）。" in js
+    assert "pollGone" in js
+    assert "status === 404 || status === 410" in js
+    # schedulePoll：有 jobId 就排下一拍；只有「已读到 job 且已终态」才不排
+    assert "if (!state.jobId || state.hidden) { return; }" in js
+    assert "if (state.job && !isActive(state.job)) { return; }" in js
+    assert "if (!isActive(state.job) || state.hidden) { return; }" not in js
+    # 404 分支必须在自己返回前停表（不能落到后面的 schedulePoll）
+    block = js[js.index("function onPollFail"): js.index("function pollOnce")]
+    gone = block[block.index("status === 404 || status === 410"): block.index("state.fails >= POLL_MAX_FAILS")]
+    assert "stopPoll();" in gone and "return;" in gone
+    assert "schedulePoll()" not in gone
 
 
 # ------------------------------------------------------------------ 7 CSS 规矩
