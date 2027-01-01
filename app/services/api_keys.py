@@ -2,7 +2,9 @@
 
 职责（不含 Flask，可直调）：
     · 密钥存储：`uploads/_api_keys.json`（单文件 JSON，占位同 `_review_queue.json`）；
-    · 生成 / 校验 / 撤销：明文只出现一次，存储只留 `prefix`（前 8 位）+ `key_hash`；
+    · 生成 / 校验 / 撤销 / 删除：明文只出现一次，存储只留 `prefix`（前 8 位）+ `key_hash`；
+      删除只针对**已撤销**记录（启用中的先撤销再删）；删除会把该条记录整条移出存储，
+      其当月用量随之不再计入概览合计；
     · 套餐表 `PLANS`（唯一数据源）：展示额度 `quota`、放行上限 `hard_cap`、示意单价；
     · 月度计量：账期键 `YYYY-MM`（服务器本地时间），**读时惰性归零**、写时归一；
     · 预估费用（示意）：`Decimal` 计算、四舍五入到分（半进位）。
@@ -13,6 +15,8 @@
     3. 存储损坏 / 不可读 → **整份拒绝**（`corrupt` / `unreadable`），原文件一个字节都不动。
     4. 写失败绝不静默成功：`_save` 抛异常，调用方转成 500 / 503。
     5. 并发：进程内 `RLock` → 跨进程文件锁（`file_lock`），每次调用在锁内重新读盘。
+    6. 删除（`delete_key`）只吃**已撤销**记录（启用中 → `not_revoked`），且只在锁内写回
+       剩余记录；记录一旦删除，其当月用量不再计入概览合计。
 
 返回结构沿用项目约定：`{"success": bool, "data"?: ..., "reason"?: ..., "message"?: "中文原因"}`。
 `reason` 只给路由选状态码用，**不上线**（响应体只留 `success` / `message` / `data`）。
@@ -89,6 +93,9 @@ MSG_INVALID_PLAN = "套餐不在内测自助签发范围内；可选：trial / m
 MSG_DUPLICATE = "已有同名的启用密钥。"
 MSG_TOO_MANY = "启用中的密钥最多 10 把，请先撤销不用的。"
 MSG_NOT_FOUND = "密钥不存在。"
+# 删除（2027-01 增量）：只有已撤销的密钥可删；删掉后 id 查不到（含重复删除）
+MSG_NOT_REVOKED = "只有已撤销的密钥才能删除；请先撤销再删除。"
+MSG_DELETE_NOT_FOUND = "密钥不存在（可能已被删除）。"
 
 # 进程内互斥（先线程锁、后文件锁；公开函数之间不嵌套）
 _STORE_LOCK = threading.RLock()
@@ -374,7 +381,8 @@ def list_keys(upload_dir=None) -> dict:
     """列出全部密钥（新建在前）+ 概览合计。
 
     `summary.total_used` / `total_est_cost` 含**已撤销密钥**在撤销前的当月用量
-    （用量是已发生的事实，不能因为撤销就消失）。
+    （用量是已发生的事实，不能因为撤销就消失）。记录被 `delete_key()` 删除后，
+    这一条连同它的当月用量都不再出现在列表与合计里（删除即移除原文记录）。
     """
     with _store_guard(upload_dir):
         status, data = _load(upload_dir)
@@ -489,6 +497,45 @@ def revoke_key(key_id, upload_dir=None) -> dict:
                 return _write_error(exc)
             return {"success": True, "data": {"item": snapshot(rec, now)}}
         return {"success": False, "reason": "not_found", "message": MSG_NOT_FOUND}
+
+
+def delete_key(key_id, upload_dir=None) -> dict:
+    """删除一条**已撤销**的密钥记录（不可恢复）。
+
+    口径：
+        · 只有 `state == "revoked"` 的记录可删；启用中 → `not_revoked`（路由映射 409），
+          并给出「先撤销再删除」的说明；
+        · 删除即把整条记录从存储里移除 —— 该记录的当月用量与预估费用随之不再计入
+          `list_keys()` 的概览合计（`active_keys` / `revoked_keys` / `total_keys` /
+          `total_used` / `total_est_cost` 同步变化）；
+        · 不存在或**已被删除** → `not_found`（路由映射 404）；因此重复删除第二次返回 404
+          （删除不是幂等成功：记录真的没了，调用方需要知道）；`key_id` 非字符串 / 乱码 /
+          路径穿越尝试同样走 404，不抛异常；
+        · 存储损坏 / 不可读 → `store_unavailable`（503），原文件一个字节不动；
+        · 写盘失败 → `write_failed`（500），绝不静默成功（此时记录仍在，可重试）；
+        · 并发：与创建 / 撤销 / 计次同一把锁（`_store_guard`：进程内 RLock → 跨进程文件锁），
+          锁内重新读盘、只写回剩余记录（`_save` 原子替换），不会写坏 JSON 或覆盖并发改动。
+    """
+    target_id = key_id if isinstance(key_id, str) else ""
+    target_id = target_id.strip()
+
+    with _store_guard(upload_dir):
+        status, data = _load(upload_dir)
+        if status in ("corrupt", "unreadable"):
+            return _load_error(status)
+        keys = list(data["keys"])
+        for index, rec in enumerate(keys):
+            if rec.get("id") != target_id:
+                continue
+            if rec.get("state") != "revoked":
+                return {"success": False, "reason": "not_revoked", "message": MSG_NOT_REVOKED}
+            remaining = keys[:index] + keys[index + 1:]
+            try:
+                _save(remaining, upload_dir)
+            except Exception as exc:  # noqa: BLE001 —— 写失败必须报错，不许假成功
+                return _write_error(exc)
+            return {"success": True, "data": {"deleted": target_id}}
+        return {"success": False, "reason": "not_found", "message": MSG_DELETE_NOT_FOUND}
 
 
 def authenticate(secret, upload_dir=None) -> dict:

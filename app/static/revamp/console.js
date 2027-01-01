@@ -43,11 +43,12 @@ var MSG = {
   nameEmpty: '请填写密钥名称（1–32 个字符）。',
   dupName: '已有同名的启用密钥，换个名称，或先撤销旧的。',
   tooMany: '启用中的密钥最多 10 把；请先撤销不用的再创建。',
-  corrupt: '密钥存储读取失败：文件损坏或不可读。原文件没有被改动，请联系维护者检查；在此之前无法创建或撤销密钥。',
+  corrupt: '密钥存储读取失败：文件损坏或不可读。原文件没有被改动，请联系维护者检查；在此之前无法创建、撤销或删除密钥。',
   stored: '已收起明文：明文不会再显示，服务端只保存哈希。',
   copied: '已复制',
   copyFail: '复制失败，请手动选中文本复制',
   revoked: '已撤销：这把密钥立即失效，后续调用返回 401。',
+  deleted: '已删除：这条记录与它的当月用量已移除，不可恢复。',
   never: '从未使用'
 };
 
@@ -142,14 +143,28 @@ function apiPost(url, data) {
   }
   return fetch(url, init).then(toResult);
 }
+function apiDelete(url) {
+  return fetch(url, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json' }
+  }).then(toResult);
+}
 function msgOf(res, fallback) {
   var m = res && res.body && res.body.message;
   if (m) { return String(m); }
   return fallback || '服务暂时不可用';
 }
 
-/* ── 状态 ── */
-var state = { keys: [], period: '', summary: null, pendingId: null, busyId: null, corrupt: false, loaded: false };
+/* ── 状态 ──
+   pendingId / busyId 是撤销的二态确认与在途 id；delPendingId / delBusyId 是删除的 ——
+   两组分开，避免「正在撤销 A」时把 B 行的删除确认态冲掉。 */
+var state = {
+  keys: [], period: '', summary: null,
+  pendingId: null, busyId: null,
+  delPendingId: null, delBusyId: null,
+  corrupt: false, loaded: false
+};
 var secretOnce = null;
 var planHintDefault = '';
 
@@ -314,15 +329,40 @@ function initCreate() {
   on(id('onceClose'), 'click', function () { safe('closeOnce', closeOnce); });
 }
 
-/* ── 5. 列表与撤销（二态确认） ── */
+/* ── 5. 列表、撤销与删除（二态确认） ── */
 function cell(cls, label) {
   var td = el('td', cls);
   td.setAttribute('data-label', label);
   return td;
 }
+function deleteButtons(item, wrap) {
+  var busy = state.delBusyId === item.id;
+  if (state.delPendingId === item.id) {
+    var ok = el('button', 'btn-ghost is-danger', busy ? '删除中…' : '确认删除');
+    ok.type = 'button';
+    ok.setAttribute('data-act', 'del-confirm');
+    ok.setAttribute('data-id', item.id);
+    ok.disabled = busy;
+    var cancel = el('button', 'btn-ghost', '取消');
+    cancel.type = 'button';
+    cancel.setAttribute('data-act', 'del-cancel');
+    cancel.setAttribute('data-id', item.id);
+    cancel.disabled = busy;
+    wrap.appendChild(ok);
+    wrap.appendChild(cancel);
+    return wrap;
+  }
+  var ask = el('button', 'btn-ghost', '删除');
+  ask.type = 'button';
+  ask.setAttribute('data-act', 'del-ask');
+  ask.setAttribute('data-id', item.id);
+  ask.setAttribute('aria-label', '删除已撤销的密钥记录 ' + (item.name || ''));
+  wrap.appendChild(ask);
+  return wrap;
+}
 function actionButtons(item) {
   var wrap = el('div', 'rowacts');
-  if (item.state !== 'active') { wrap.appendChild(el('span', 'usage', '—')); return wrap; }
+  if (item.state !== 'active') { return deleteButtons(item, wrap); }
   var busy = state.busyId === item.id;
   if (state.pendingId === item.id) {
     var ok = el('button', 'btn-ghost is-danger', busy ? '撤销中…' : '确认撤销');
@@ -470,6 +510,36 @@ function doRevoke(keyId) {
     renderList();
   });
 }
+function doDelete(keyId) {
+  if (state.delBusyId) { return; }
+  state.delBusyId = keyId;
+  state.delPendingId = keyId;
+  renderList();
+  apiDelete(API + '/' + encodeURIComponent(keyId)).then(function (res) {
+    state.delBusyId = null;
+    state.delPendingId = null;
+    if (res.status === 200 && res.body && res.body.success) {
+      /* 先就地剔除该行（概览与合计随后由 refreshAll 用后端快照覆盖） */
+      var kept = [];
+      for (var i = 0; i < state.keys.length; i++) {
+        if (state.keys[i].id !== keyId) { kept.push(state.keys[i]); }
+      }
+      state.keys = kept;
+      txt(id('actionLive'), MSG.deleted);
+      renderList();
+      refreshAll();
+      return;
+    }
+    txt(id('actionLive'), '删除失败：' + msgOf(res, '服务暂时不可用') +
+      '。这条记录仍在列表里，请重试。');
+    renderList();
+  }, function () {
+    state.delBusyId = null;
+    state.delPendingId = null;
+    txt(id('actionLive'), '删除失败：服务暂时不可用。这条记录仍在列表里，请重试。');
+    renderList();
+  });
+}
 function initList() {
   on(id('keysBody'), 'click', function (ev) {
     var btn = closest(ev.target, 'button');
@@ -478,6 +548,7 @@ function initList() {
     if (!keyId) { return; }
     if (act === 'ask') {
       state.pendingId = keyId;
+      state.delPendingId = null;
       renderList();
       focusAct(keyId, 'confirm');
     } else if (act === 'cancel') {
@@ -486,14 +557,33 @@ function initList() {
       focusAct(keyId, 'ask');
     } else if (act === 'confirm') {
       doRevoke(keyId);
+    } else if (act === 'del-ask') {
+      state.delPendingId = keyId;
+      state.pendingId = null;
+      renderList();
+      focusAct(keyId, 'del-confirm');
+    } else if (act === 'del-cancel') {
+      state.delPendingId = null;
+      renderList();
+      focusAct(keyId, 'del-ask');
+    } else if (act === 'del-confirm') {
+      doDelete(keyId);
     }
   });
   on(D, 'keydown', function (ev) {
-    if ((ev.key === 'Escape' || ev.keyCode === 27) && state.pendingId) {
+    if (ev.key !== 'Escape' && ev.keyCode !== 27) { return; }
+    if (state.pendingId) {
       var back = state.pendingId;
       state.pendingId = null;
       renderList();
       focusAct(back, 'ask');
+      return;
+    }
+    if (state.delPendingId) {
+      var backDel = state.delPendingId;
+      state.delPendingId = null;
+      renderList();
+      focusAct(backDel, 'del-ask');
     }
   });
   on(id('keysRetry'), 'click', function () { refreshAll(); });

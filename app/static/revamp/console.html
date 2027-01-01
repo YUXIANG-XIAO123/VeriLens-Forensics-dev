@@ -78,7 +78,7 @@
   </div>
 
   <p class="live" id="ovLive" role="status">正在读取本月用量…</p>
-  <p class="note">预估费用 = 各密钥所属套餐的月费 + 超出次数 × 超出单价（示意价），已撤销密钥在撤销前的当月用量也计入。内测阶段不产生任何实际费用；这不是账单，也不是报价。</p>
+  <p class="note">预估费用 = 各密钥所属套餐的月费 + 超出次数 × 超出单价（示意价），已撤销密钥在撤销前的当月用量也计入；已删除的记录连同它的当月用量一并移除、不再计入。内测阶段不产生任何实际费用；这不是账单，也不是报价。</p>
   </section>
 
   <!-- ══════════════ 02 创建密钥 ══════════════ -->
@@ -173,7 +173,7 @@
   </table>
   </div>
 
-  <p class="note">密钥只保存哈希，页面不再显示明文；明文只在创建成功时出现一次。内测不支持修改套餐：要换档，撤销后按新套餐重建。</p>
+  <p class="note">密钥只保存哈希，页面不再显示明文；明文只在创建成功时出现一次。已撤销的记录可以删除：删除后这条记录与它的当月用量一并移除、不可恢复；启用中的密钥需先撤销才能删除。内测不支持修改套餐：要换档，撤销后按新套餐重建。</p>
   </section>
 
   <!-- ══════════════ 04 快速接入 ══════════════ -->
@@ -269,7 +269,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   <div class="faq">
   <details class="faq__q" open>
   <summary>密钥和页面口令是什么关系？</summary>
-  <p>页面口令（HTTP Basic，服务端 <code>VERILENS_AUTH</code>）仍用来打开页面、也可以直接调接口；内测密钥只用来调用 <code>/api/*</code>，放在请求头 <code>X-API-Key</code>。带了有效密钥的接口请求不必再输入页面口令。管理密钥本身（创建、撤销）不接受密钥——带密钥调管理接口一律 403。</p>
+  <p>页面口令（HTTP Basic，服务端 <code>VERILENS_AUTH</code>）仍用来打开页面、也可以直接调接口；内测密钥只用来调用 <code>/api/*</code>，放在请求头 <code>X-API-Key</code>。带了有效密钥的接口请求不必再输入页面口令。管理密钥本身（创建、撤销、删除）不接受密钥——带密钥调管理接口一律 403。</p>
   </details>
   <details class="faq__q">
   <summary>密钥丢了还能再看吗？</summary>
@@ -289,15 +289,15 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </details>
   <details class="faq__q">
   <summary>一把密钥能做什么？</summary>
-  <p>调用业务 API（<code>/api/analyze</code> 等）；不能创建、查看或撤销密钥，也不能打开控制台页面。本部署只有一份密钥表，没有多租户隔离，不区分「谁的」密钥。内测不支持改套餐：要换档，撤销后按新套餐重建。</p>
+  <p>调用业务 API（<code>/api/analyze</code> 等）；不能创建、查看、撤销或删除密钥，也不能打开控制台页面。本部署只有一份密钥表，没有多租户隔离，不区分「谁的」密钥。内测不支持改套餐：要换档，撤销后按新套餐重建。</p>
   </details>
   <details class="faq__q">
   <summary>撤销后多久生效？</summary>
-  <p>立即生效：撤销后的下一次请求返回 401「密钥已撤销，请到控制台重新创建。」撤销不可恢复，记录保留在列表里。</p>
+  <p>立即生效：撤销后的下一次请求返回 401「密钥已撤销，请到控制台重新创建。」撤销不可恢复；记录先保留在列表里，可以再删除——删除后这条记录与它的当月用量一并移除、不可恢复。启用中的密钥要先撤销才能删除。</p>
   </details>
   <details class="faq__q">
   <summary>用量和密钥存在哪里？会进审计吗？</summary>
-  <p>与案例存证同层，落在本机本地文件（没有数据库）。密钥只存哈希；明文和哈希都不写日志，也不写 <code>/api/audit</code> 的 detail。</p>
+  <p>与案例存证同层，落在本机本地文件（没有数据库）。密钥只存哈希；明文和哈希都不写日志，也不写 <code>/api/audit</code> 的 detail。删掉的密钥记录会从文件里整条移除。</p>
   </details>
   <details class="faq__q">
   <summary>为什么看不到账单、发票和账号？</summary>

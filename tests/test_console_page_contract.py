@@ -30,10 +30,12 @@ JS = REVAMP / "console.js"
 DOCS_PAGE = REVAMP / "api_docs.html"
 DOCS_CSS = REVAMP / "api_docs.css"
 
-# 体积预算（架构 §5.5）
+# 体积预算（架构 §5.5；JS 由 22KB 调到 26KB：2027-01 增量新增「删除已撤销记录」
+# 的二态确认 + DELETE 请求 + 成功/失败回写，代码净增约 3KB，不是压缩放水 ——
+# 仍是 ES5 手写、无框架、无外链库）
 HTML_BUDGET = 46 * 1024
 CSS_BUDGET = 20 * 1024
-JS_BUDGET = 22 * 1024
+JS_BUDGET = 26 * 1024
 
 # 禁用词（PRD §8 + 架构 §8.11）
 FORBIDDEN = (
@@ -426,3 +428,72 @@ def test_thead_cells_carry_column_classes():
     # JS 渲染的 tbody 单元格同名同类（两边都齐，列宽与卡片 data-label 才对得上）
     for name in ("c1", "c2", "c3", "c4", "c5", "c6", "c7"):
         assert "cell('%s'" % name in _js(), name
+
+
+# ------------------------------------------------------------------ 29..32 删除已撤销记录（2027-01 增量）
+def _js_slice(start_marker: str, end_marker: str) -> str:
+    """取 JS 源码里 `[start_marker, end_marker)` 这一段（函数体级断言用）。"""
+    js = _js()
+    start = js.index(start_marker)
+    end = js.index(end_marker, start)
+    return js[start:end]
+
+
+def test_delete_action_copy_is_present():
+    """删除按钮 / 二态确认 / 结果提示的文案逐字在位（JS 或 HTML 均算）。"""
+    blob = _combined_copy()
+    for needle in ("删除", "确认删除", "删除中…", "删除失败：", "已删除：",
+                   "已撤销的记录可以删除", "删除后这条记录与它的当月用量一并移除、不可恢复",
+                   "启用中的密钥需先撤销才能删除"):
+        assert needle in blob, needle
+    # 既有「只存哈希 / 明文只显示一次」的说明不能被改没
+    for keep in ("密钥只保存哈希", "关闭、刷新或离开本页后无法再次查看"):
+        assert keep in blob, keep
+
+
+def test_delete_only_built_for_revoked_rows():
+    """已撤销行才有删除入口；启用中的行只渲染「撤销」，分支里不出现任何删除按钮。"""
+    delete_block = _js_slice("function deleteButtons(", "function actionButtons(")
+    action_block = _js_slice("function actionButtons(", "function rowOf(")
+
+    # 删除按钮集中在 deleteButtons 里构造：三态文案 + danger 样式 + 独立 data-act
+    for needle in ("'删除'", "'确认删除'", "'删除中…'", "'btn-ghost is-danger'",
+                   "'del-ask'", "'del-confirm'", "'del-cancel'", "'取消'"):
+        assert needle in delete_block, needle
+    # 启用中的行分支：只有撤销（ask / confirm / cancel），没有任何删除入口
+    assert "item.state !== 'active'" in action_block and "deleteButtons" in action_block
+    assert "'del-ask'" not in action_block and "'del-confirm'" not in action_block
+    assert "'撤销'" in action_block and "'确认撤销'" in action_block
+    assert action_block.count("is-danger") == 1, "启用中行只有确认撤销这一颗 danger 按钮"
+
+
+def test_delete_uses_http_delete_and_refreshes_lists():
+    """删除走 `DELETE /api/console/keys/<id>`；成功后重新拉列表与概览，失败给中文原因。"""
+    js = _js()
+    assert "method: 'DELETE'" in js
+    assert "apiDelete(API + '/' + encodeURIComponent(keyId))" in js
+
+    do_delete = _js_slice("function doDelete(", "function initList(")
+    assert "refreshAll()" in do_delete              # 行消失 + 概览计数/用量/费用刷新
+    assert do_delete.count("renderList()") >= 2     # 在途中/失败后都回写列表
+    assert "msgOf(res" in do_delete                 # 失败用后端的中文 message
+    assert "删除失败：" in do_delete
+
+    # 删除确认态的 data-act 必须在点击分发里接上，Esc 也能取消
+    init_list = _js_slice("function initList(", "/* ── 6.")
+    for act in ("del-ask", "del-cancel", "del-confirm"):
+        assert act in init_list, act
+    assert "state.delPendingId = null" in init_list
+    assert "Escape" in init_list
+
+
+def test_delete_css_uses_existing_classes_and_mobile_rules():
+    """不新增样式块：删除按钮复用 .btn-ghost / .is-danger 与移动端满宽规则。"""
+    css = _css()
+    assert ".btn-ghost.is-danger" in css
+    mobile = css[css.index("@media (max-width:860px)") :]
+    assert ".keytbl .c7 .btn-ghost" in mobile and "width:100%" in mobile
+    # 列宽与表头列类不受影响：c7 仍固定 px 且 thead 带 c1..c7
+    assert re.search(r"\.keytbl \.c7\{width:(\d+)px\}", css)
+    head = _page()[_page().index("<thead>") : _page().index("</thead>")]
+    assert 'class="c7"' in head

@@ -3,7 +3,7 @@
 启动：python -m app.app  →  http://127.0.0.1:5000   （在仓库根目录执行；app 包内是相对导入）
 页面：GET /              检测入口页（拖入图片即时预览 → 检测 → 跳转报告）
       GET /report        鉴定报告页（含送检原图、证据图、结论、下载 PDF）
-      GET /console       API 控制台（内测）：创建/撤销 API 密钥、看本月用量
+      GET /console       API 控制台（内测）：创建/撤销/删除 API 密钥、看本月用量
       GET /batch         批量送检页（2027-01）：一次选 1–10 张，服务端排队逐张分析
 接口：POST /api/upload    multipart 字段 file，返回 SHA256 存证信息
       POST /api/analyze   上传（或指定已存证文件）→ 双通道分析 → 融合结论
@@ -19,6 +19,7 @@
       GET  /api/console/keys        控制台：密钥列表 + 本月概览（需页面口令，不接受 API 密钥）
       POST /api/console/keys        控制台：创建密钥（明文只在本响应里出现一次）
       POST /api/console/keys/<key_id>/revoke   控制台：撤销密钥（幂等）
+      DELETE /api/console/keys/<key_id>        控制台：删除已撤销的密钥记录（先撤销再删）
       POST /api/batch/jobs          批量送检：提交一批（multipart: files×1–10, kernel?）→ 202
       GET  /api/batch/jobs          批量送检：最近 10 条批次摘要
       GET  /api/batch/jobs/<job_id> 批量送检：单个批次详情（含每张结果）

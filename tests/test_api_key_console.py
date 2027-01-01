@@ -1455,3 +1455,268 @@ def test_store_stays_parseable_during_concurrent_writes(client, fake):
     assert not bad, bad[:3]
     assert stats["reads"] > 0, "读线程一次都没读到（测试没跑起来）"
     assert _used(client, data["item"]["id"]) == 100
+
+
+# =================================================================== E 删除已撤销记录（2027-01 增量）
+def _revoke(client, key_id):
+    resp = client.post("/api/console/keys/%s/revoke" % key_id)
+    assert resp.status_code == 200, resp.get_json()
+    return resp
+
+
+def _delete(client, key_id, headers=None):
+    return client.delete("/api/console/keys/%s" % key_id, headers=headers or {})
+
+
+def test_delete_messages_are_verbatim():
+    """两条删除口径的中文 message 逐字锁定（前端与文档都按这两句抄）。"""
+    assert api_keys.MSG_NOT_REVOKED == "只有已撤销的密钥才能删除；请先撤销再删除。"
+    assert api_keys.MSG_DELETE_NOT_FOUND == "密钥不存在（可能已被删除）。"
+
+
+def test_delete_active_key_is_409_and_keeps_record(client):
+    """启用中的密钥不能直接删：409 + 中文说明，记录、状态与可用性都不变。"""
+    created = _create(client, name="stay-active")
+    key_id, secret = created["item"]["id"], created["key"]
+    resp = _delete(client, key_id)
+    assert resp.status_code == 409
+    assert resp.get_json() == {"success": False, "message": api_keys.MSG_NOT_REVOKED}
+    assert "code" not in resp.get_json()
+
+    data = _list(client)
+    assert [item["id"] for item in data["keys"]] == [key_id]
+    assert data["keys"][0]["state"] == "active"
+    assert data["summary"]["active_keys"] == 1 and data["summary"]["total_keys"] == 1
+    assert api_keys.authenticate(secret)["status"] == "ok"
+
+
+def test_delete_unknown_key_is_404(client):
+    resp = _delete(client, "k_deadbeef")
+    assert resp.status_code == 404
+    assert resp.get_json() == {"success": False, "message": api_keys.MSG_DELETE_NOT_FOUND}
+
+
+def test_delete_without_store_is_404(client):
+    """空存储（文件都不存在）删任何 id → 404，不落盘、不报 503。"""
+    resp = _delete(client, "k_00000000")
+    assert resp.status_code == 404
+    assert resp.get_json()["message"] == api_keys.MSG_DELETE_NOT_FOUND
+    assert not api_keys.store_path().exists()
+
+
+def test_delete_revoked_key_removes_record_and_usage(client):
+    """撤销后删除 → 200 + `data.deleted`；记录消失、概览计数与用量/费用同步减少。"""
+    keep = _create(client, name="keep", plan="trial")
+    gone = _create(client, name="gone", plan="team")
+    gone_id, gone_secret = gone["item"]["id"], gone["key"]
+    _set_used(gone_id, 7)
+    _set_used(keep["item"]["id"], 3)
+
+    before = _list(client)
+    assert before["summary"] == {
+        "active_keys": 2, "revoked_keys": 0, "total_keys": 2,
+        "total_used": 10, "total_est_cost": 1500.0,
+    }
+
+    _revoke(client, gone_id)
+    revoked = _list(client)
+    assert revoked["summary"]["revoked_keys"] == 1 and revoked["summary"]["total_used"] == 10
+
+    resp = _delete(client, gone_id)
+    assert resp.status_code == 200
+    assert resp.get_json() == {"success": True, "data": {"deleted": gone_id}}
+
+    after = _list(client)
+    assert [item["id"] for item in after["keys"]] == [keep["item"]["id"]]
+    assert after["summary"] == {
+        "active_keys": 1, "revoked_keys": 0, "total_keys": 1,
+        "total_used": 3, "total_est_cost": 0.0,
+    }
+    # 记录真的从存储文件里移除；被删的密钥不再能通过校验（不是「已撤销」，是查无此哈希）
+    stored = json.loads(_store_text())["keys"]
+    assert [rec["id"] for rec in stored] == [keep["item"]["id"]]
+    assert all(set(rec) == set(api_keys.RECORD_FIELDS) for rec in stored)
+    assert api_keys.authenticate(gone_secret)["status"] == "invalid"
+    assert api_keys.authenticate(keep["key"])["status"] == "ok"
+
+
+def test_delete_twice_is_404_second_time(client):
+    """删除不是幂等成功：第二次删同一个 id → 404，并说明可能已被删除。"""
+    key_id = _create(client, name="twice")["item"]["id"]
+    _revoke(client, key_id)
+    first = _delete(client, key_id)
+    assert first.status_code == 200 and first.get_json()["data"]["deleted"] == key_id
+    second = _delete(client, key_id)
+    assert second.status_code == 404
+    assert second.get_json() == {"success": False, "message": api_keys.MSG_DELETE_NOT_FOUND}
+    assert "可能已被删除" in second.get_json()["message"]
+
+
+def test_delete_only_affects_target_record(client):
+    """删一条不影响同名的另一条 / 其它记录：只移走目标那一行。"""
+    a = _create(client, name="same", plan="trial")["item"]["id"]
+    b = _create(client, name="other", plan="trial")["item"]["id"]
+    _revoke(client, a)
+    _revoke(client, b)
+    assert _delete(client, a).status_code == 200
+    left = _list(client)
+    assert [item["id"] for item in left["keys"]] == [b]
+    assert left["summary"]["revoked_keys"] == 1 and left["summary"]["total_keys"] == 1
+
+
+@pytest.mark.parametrize("bad_id", ["k_nope", "%3Cscript%3E", "k_' OR 1=1", "%2e%2e", "k_00000000"])
+def test_delete_bad_ids_are_404(client, bad_id):
+    resp = _delete(client, bad_id)
+    assert resp.status_code == 404
+    assert resp.get_json()["message"] == api_keys.MSG_DELETE_NOT_FOUND
+
+
+def test_delete_encoded_path_traversal_is_404(client):
+    """带编码斜杠的 id 被路由规范化掉 → 仍是 404（不是 500、不越权删除）。"""
+    resp = _delete(client, "..%2F..%2Fetc")
+    assert resp.status_code == 404
+    assert resp.get_json()["message"].startswith("接口不存在：")
+
+
+def test_delete_on_unknown_path_is_405_or_404_not_500(client):
+    """没有 id 段的 `DELETE /api/console/keys` 不改动任何记录（405，Flask 默认）。"""
+    key_id = _create(client, name="no-seg")["item"]["id"]
+    _revoke(client, key_id)
+    resp = client.delete("/api/console/keys")
+    assert resp.status_code == 405
+    assert [item["id"] for item in _list(client)["keys"]] == [key_id]
+
+
+def test_delete_corrupt_store_is_503_and_file_untouched(client):
+    """存储损坏：删除 → 503（既有文案），原文件字节一个都不变。"""
+    key_id = _create(client, name="corrupt-del")["item"]["id"]
+    _revoke(client, key_id)
+    path = api_keys.store_path()
+    raw = "{ 坏掉的 json".encode("utf-8")
+    path.write_bytes(raw)
+
+    resp = _delete(client, key_id)
+    assert resp.status_code == 503
+    assert resp.get_json() == {"success": False, "message": api_keys.MSG_STORE_UNAVAILABLE}
+    assert api_keys.delete_key(key_id)["reason"] == "store_unavailable"
+    assert path.read_bytes() == raw
+
+
+def test_delete_write_failure_is_500_and_keeps_record(client, monkeypatch):
+    """写盘失败：500（不静默成功），记录仍在、仍是已撤销。"""
+    key_id = _create(client, name="wfail")["item"]["id"]
+    _revoke(client, key_id)
+    real_save = api_keys._save
+
+    def boom(keys, upload_dir=None):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(api_keys, "_save", boom)
+    resp = _delete(client, key_id)
+    assert resp.status_code == 500
+    assert resp.get_json() == {"success": False, "message": api_keys.MSG_WRITE_FAILED}
+    assert api_keys.delete_key(key_id)["reason"] == "write_failed"
+
+    monkeypatch.setattr(api_keys, "_save", real_save)
+    data = _list(client)
+    assert [item["id"] for item in data["keys"]] == [key_id]
+    assert data["keys"][0]["state"] == "revoked"
+
+
+def test_delete_endpoint_is_no_store(client):
+    """删除接口的每种状态码响应都带 `Cache-Control: no-store`。"""
+    active = _create(client, name="ns-active")["item"]["id"]
+    revoked = _create(client, name="ns-revoked")["item"]["id"]
+    _revoke(client, revoked)
+    for resp in (_delete(client, active), _delete(client, "k_nope"), _delete(client, revoked)):
+        assert resp.headers.get("Cache-Control") == "no-store", resp.status_code
+
+
+def test_delete_with_api_key_is_403_even_nogate(client):
+    """无门口令环境里带 `X-API-Key` 删 → 403（guard 的 /api/console 规则先于一切）。"""
+    created = _create(client, name="key-del")
+    key_id, secret = created["item"]["id"], created["key"]
+    _revoke(client, key_id)
+    resp = _delete(client, key_id, headers=_headers(secret))
+    assert resp.status_code == 403
+    assert resp.get_json() == {"success": False, "message": MANAGE_MSG}
+    assert [item["id"] for item in _list(client)["keys"]] == [key_id]
+
+
+def test_gate_basic_and_key_rules_on_delete(monkeypatch):
+    """口令门禁开启时：无凭证 401、正确 Basic 可删、带密钥（即使带 Basic）一律 403。"""
+    client = _gate_client(monkeypatch)
+    created = _create(client, name="gate-del", headers=_basic())
+    key_id, secret = created["item"]["id"], created["key"]
+    assert client.post("/api/console/keys/%s/revoke" % key_id, headers=_basic()).status_code == 200
+
+    assert client.delete("/api/console/keys/%s" % key_id).status_code == 401
+    with_key = client.delete("/api/console/keys/%s" % key_id, headers=_headers(secret, _basic()))
+    assert with_key.status_code == 403 and with_key.get_json()["message"] == MANAGE_MSG
+
+    ok = client.delete("/api/console/keys/%s" % key_id, headers=_basic())
+    assert ok.status_code == 200 and ok.get_json()["data"]["deleted"] == key_id
+    again = client.delete("/api/console/keys/%s" % key_id, headers=_basic())
+    assert again.status_code == 404
+    assert again.get_json()["message"] == api_keys.MSG_DELETE_NOT_FOUND
+
+
+def test_delete_after_revoke_via_store_api_only(client):
+    """撤销 + 删除走同一个存储：被删的 id 在 `revoke_key` 里也已经找不到。"""
+    key_id = _create(client, name="svc-flow")["item"]["id"]
+    assert api_keys.delete_key(key_id)["reason"] == "not_revoked"
+    assert api_keys.revoke_key(key_id)["success"] is True
+    deleted = api_keys.delete_key(key_id)
+    assert deleted == {"success": True, "data": {"deleted": key_id}}
+    assert api_keys.revoke_key(key_id)["reason"] == "not_found"
+    assert api_keys.delete_key(key_id)["reason"] == "not_found"
+
+
+def test_delete_revoked_key_frees_slot_and_name_is_reusable(client):
+    """删掉已撤销的记录后：启用数上限照旧只看启用中，同名可再建（记录已彻底消失）。"""
+    key_id = _create(client, name="reuse-after-del", plan="trial")["item"]["id"]
+    _revoke(client, key_id)
+    assert _delete(client, key_id).status_code == 200
+    again = _create(client, name="reuse-after-del", plan="trial")
+    assert again["item"]["name"] == "reuse-after-del"
+    assert len(_list(client)["keys"]) == 1
+
+
+def test_concurrent_delete_and_revoke_keeps_store_valid(client):
+    """并发：删除已撤销的 + 撤销启用的同时进行 → 不坏 JSON、结果自洽、无 500。"""
+    keys = [_create(client, name="cd-%d" % i)["item"]["id"] for i in range(5)]
+    for key_id in keys[:3]:
+        _revoke(client, key_id)
+
+    errors: list = []
+    barrier = threading.Barrier(7)
+
+    def deleter(key_id):
+        barrier.wait()
+        resp = _delete(client, key_id)
+        if resp.status_code not in (200, 404):
+            errors.append((key_id, resp.status_code, resp.get_json()))
+
+    def revoker(key_id):
+        barrier.wait()
+        res = api_keys.revoke_key(key_id)
+        if not res.get("success"):
+            errors.append((key_id, res))
+
+    threads = [threading.Thread(target=deleter, args=(keys[i],)) for i in range(3)]
+    threads += [threading.Thread(target=deleter, args=(keys[0],))]      # 同 id 并发删
+    threads += [threading.Thread(target=revoker, args=(keys[3],)),
+                threading.Thread(target=revoker, args=(keys[4],)),
+                threading.Thread(target=revoker, args=(keys[4],))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors, errors
+    stored = json.loads(_store_text())["keys"]
+    stored_ids = {rec["id"] for rec in stored}
+    assert stored_ids == {keys[3], keys[4]}, stored_ids
+    assert all(rec["state"] == "revoked" for rec in stored)
+    assert all(set(rec) == set(api_keys.RECORD_FIELDS) for rec in stored)
+    assert all(rec["key_hash"] for rec in stored)

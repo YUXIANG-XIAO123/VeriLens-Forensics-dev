@@ -57,12 +57,14 @@ WHITELIST = {
 EXEMPT_RULES = {"/api", "/static/<path:filename>"}
 # 2027-01：控制台管理接口（内测）**不对外文档化** —— 不进 `/developers` 的 22 条、
 # 不进 `/api/health` 的 api[]（只有一份内测密钥表，管理面只认页面口令）。
-# 这里的豁免是显式白名单（只有这两条规则串），说明理由写在这里，不放水：
+# 这里的豁免是显式白名单（只有这三条规则串），说明理由写在这里，不放水：
 #   · `/api/console/keys`                 GET（列表+概览）/ POST（创建）
 #   · `/api/console/keys/<key_id>/revoke` POST（撤销，幂等）
+#   · `/api/console/keys/<key_id>`        DELETE（删除已撤销记录，2027-01 增量）
 EXEMPT_CONSOLE_RULES = {
     "/api/console/keys",
     "/api/console/keys/<key_id>/revoke",
+    "/api/console/keys/<key_id>",
 }
 
 # 2027-01（第二轮）：批量送检 —— 工作台「界面接口」，**不是对外公开 API**：
