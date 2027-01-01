@@ -509,8 +509,9 @@ def get_job(job_id, upload_dir=None) -> dict:
 
 # ------------------------------------------------------------------ 内核标签 / CSV
 def kernel_label(provider) -> str:
-    """内核实测标签：优先 `/api/kernels` 的 `label`（有 `note` 时括注），否则回落兜底表。
+    """内核实测标签：只取 `/api/kernels` 的 `label`（不拼 `note`），否则回落兜底表。
 
+    只取 label，不拼 note，避免权重路径/内部通道名进入用户可见列；
     与 `revamp.js` 的 `RV.kernelLabel` 同一套取法，CSV 的「实际内核」列与页面显示一致。
     """
     key = str(provider or "").strip()
@@ -520,9 +521,8 @@ def kernel_label(provider) -> str:
         for item in analysis.kernels_status():
             if str(item.get("provider")) == key:
                 label = str(item.get("label") or "")
-                note = str(item.get("note") or "")
                 if label:
-                    return "%s（%s）" % (label, note) if note else label
+                    return label
     except Exception as exc:  # noqa: BLE001 —— 注册表读不到就回落兜底表，不让导出失败
         log.warning("[batch] 读取内核标签失败：%s", exc)
     return _FALLBACK_LABELS.get(key, key)

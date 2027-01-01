@@ -1080,6 +1080,23 @@ def test_kernel_label_prefers_kernels_api_and_falls_back():
     assert batch_jobs.kernel_label("") == ""
 
 
+def test_kernel_label_ignores_note_when_weights_missing(monkeypatch):
+    """CI 无权重时 note 会带权重路径与环境变量名，用户可见列只取 label。"""
+    note = "权重未就绪：weights/ui_unet.pt 不存在（设置 UI_UNET_WEIGHT_PATH 或放入 weights/ui_unet.pt）"
+    monkeypatch.setattr(analysis, "kernels_status", lambda: [
+        {"provider": "ui_unet", "label": "手机截图", "note": note},
+    ])
+    label = batch_jobs.kernel_label("ui_unet")
+    assert label == "手机截图"
+    assert "ui_unet" not in label and "weights/" not in label and "UI_UNET_WEIGHT_PATH" not in label
+
+    # label 为空时回落兜底表，也不把 note 拼进去
+    monkeypatch.setattr(analysis, "kernels_status", lambda: [
+        {"provider": "ui_unet", "label": "", "note": note},
+    ])
+    assert batch_jobs.kernel_label("ui_unet") == "手机截图（深度模型）"
+
+
 # ============================================================ J HTTP 层
 
 
