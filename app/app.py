@@ -4,6 +4,7 @@
 页面：GET /              检测入口页（拖入图片即时预览 → 检测 → 跳转报告）
       GET /report        鉴定报告页（含送检原图、证据图、结论、下载 PDF）
       GET /console       API 控制台（内测）：创建/撤销 API 密钥、看本月用量
+      GET /batch         批量送检页（2027-01）：一次选 1–10 张，服务端排队逐张分析
 接口：POST /api/upload    multipart 字段 file，返回 SHA256 存证信息
       POST /api/analyze   上传（或指定已存证文件）→ 双通道分析 → 融合结论
       GET  /api/kernels   可用内核清单
@@ -18,6 +19,11 @@
       GET  /api/console/keys        控制台：密钥列表 + 本月概览（需页面口令，不接受 API 密钥）
       POST /api/console/keys        控制台：创建密钥（明文只在本响应里出现一次）
       POST /api/console/keys/<key_id>/revoke   控制台：撤销密钥（幂等）
+      POST /api/batch/jobs          批量送检：提交一批（multipart: files×1–10, kernel?）→ 202
+      GET  /api/batch/jobs          批量送检：最近 10 条批次摘要
+      GET  /api/batch/jobs/<job_id> 批量送检：单个批次详情（含每张结果）
+      GET  /api/batch/jobs/<job_id>/export.csv  批量送检：导出 CSV
+      （批量是本机工作台能力，**不是公开 API**：不进 `/api/health` 的 api[]、不计密钥额度）
       GET  /media/uploads/<case>/<file>      送检原图
       GET  /media/artifacts/<kind>/<file>    分析产物图（masks / heatmaps）
 健康：GET /api/health    服务状态（JSON）
@@ -32,6 +38,7 @@ from flask import Flask, jsonify, redirect, render_template, request, send_from_
 
 from .routes.analyze import analyze_bp
 from .routes.audit import audit_bp
+from .routes.batch import batch_bp
 from .routes.console_api import console_bp
 from .routes.media import media_bp
 from .routes.report import report_bp
@@ -123,6 +130,8 @@ def create_app() -> Flask:
     app.register_blueprint(status_bp)
     app.register_blueprint(audit_bp)
     app.register_blueprint(console_bp)
+    # 2027-01（第二轮）：批量送检（/batch 页面 + /api/batch/* 四个视图 / 三条路由规则）
+    app.register_blueprint(batch_bp)
 
     @app.route("/")
     def index():
@@ -143,6 +152,11 @@ def create_app() -> Flask:
     @app.route("/console")
     def api_console():
         return send_from_directory(_REVAMP_DIR, "console.html")
+
+    # 2027-01（第二轮）：批量送检页 —— 同法直出静态页（无 <base>，资源写站点绝对路径）
+    @app.route("/batch")
+    def batch_page():
+        return send_from_directory(_REVAMP_DIR, "batch.html")
 
     # 2026-11-26：直接访问 /api 时给说明页，不要抛 Flask 的裸 404
     @app.route("/api")

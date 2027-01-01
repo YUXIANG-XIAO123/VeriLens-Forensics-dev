@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""`/developers`「API 开放平台（内测）」页的契约测试（19 条）。
+"""`/developers`「API 开放平台（内测）」页的契约测试（含 2027-01 批量送检豁免的防放水用例）。
 
 守三件事（都曾经在真实项目里出过问题）：
 1. **页面说的接口 = 自检清单说的接口 = 服务端真实注册的路由** —— 三者互为子集，防漏写也防编造；
@@ -64,8 +64,19 @@ EXEMPT_CONSOLE_RULES = {
     "/api/console/keys",
     "/api/console/keys/<key_id>/revoke",
 }
+
+# 2027-01（第二轮）：批量送检 —— 工作台「界面接口」，**不是对外公开 API**：
+#   · 不进 `/developers` 的 22 条 data-path、不进 `/api/health` 的 api[]、不参与 api_keys.charge 计次；
+#   · 只服务 `/batch` 页面；`api_key_guard._is_business` 已把 `/api/batch` 排除出业务 API
+#     （带 `X-API-Key` 也走页面口令门禁，密钥对它无效）；
+#   · 恰好 3 条路由规则（POST 与 GET 同规则算一条），与 EXEMPT_CONSOLE_RULES 同一体例。
+EXEMPT_BATCH_RULES = {
+    "/api/batch/jobs",
+    "/api/batch/jobs/<job_id>",
+    "/api/batch/jobs/<job_id>/export.csv",
+}
 PAGE_ROUTES = {
-    "/", "/console", "/cover", "/developers", "/main", "/main/report", "/report", "/workbench",
+    "/", "/batch", "/console", "/cover", "/developers", "/main", "/main/report", "/report", "/workbench",
 }
 
 # 允许的唯一一条站外链接（lead 裁决 C-7）：只放行这一个前缀，多一条就失败
@@ -258,15 +269,34 @@ def test_documented_paths_are_real_routes():
     assert not unknown, "页面写了不存在的路由：%s" % unknown
 
     # 未被文档覆盖的路由只允许这几类：非接口路由（页面/静态/重定向）、
-    # 控制台管理接口（显式豁免，见 EXEMPT_CONSOLE_RULES）、查询串写法那一条
+    # 控制台管理接口与批量送检接口（显式豁免，见 EXEMPT_CONSOLE_RULES / EXEMPT_BATCH_RULES）、
+    # 查询串写法那一条
     undocumented = sorted(
         r for r in rules
         if r not in documented and r not in EXEMPT_RULES
         and r not in PAGE_ROUTES and r not in EXEMPT_CONSOLE_RULES
+        and r not in EXEMPT_BATCH_RULES
     )
     assert undocumented == ["/api/report/download"], (
         "除 GET /api/report/download?report_id=（查询串写法）外，真实路由都应被文档覆盖：%s" % undocumented
     )
+
+
+def test_batch_rules_are_exactly_three_and_real_routes():
+    """防放水（2027-01 第二轮）：批量豁免**恰好 3 条**、都是真实路由，且不在页面清单里。
+
+    豁免 ≠ 文档化：批量送检是本机工作台能力，不是对外 API。这里同时确认
+    `EXEMPT_BATCH_RULES` 没被顺手塞进别的路由（多一条就红）、`/batch` 页面路由
+    已被 `PAGE_ROUTES` 认领、页面里也没有任何 `/api/batch` 的 data-path。
+    """
+    app = create_app()
+    rules = {r.rule for r in app.url_map.iter_rules()}
+    assert len(EXEMPT_BATCH_RULES) == 3, EXEMPT_BATCH_RULES
+    assert EXEMPT_BATCH_RULES <= rules, sorted(EXEMPT_BATCH_RULES - rules)
+    assert "/batch" in PAGE_ROUTES
+    assert not any(p.startswith("/api/batch") for _, p in _page_endpoints(_page()))
+    # 22 条 / 外链 1 条 / TOC 10 项 / health 清单 由既有用例继续守，此处只确认「豁免 ≠ 文档化」
+    assert len(WHITELIST) == 22
 
 
 # ------------------------------------------------------------------ 7..10 结构、渐进增强、复制、占位符

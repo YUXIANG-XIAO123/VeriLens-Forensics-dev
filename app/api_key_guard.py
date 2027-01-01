@@ -23,6 +23,8 @@ from flask import Response, g, jsonify, request
 from .services import api_keys
 
 CONSOLE_PREFIX = "/api/console"
+# 2027-01（第二轮）：批量送检**不是公开 API** —— 见下方 `_is_business` 的说明。
+BATCH_PREFIX = "/api/batch"
 
 # 中文 message（与接口契约逐字一致）
 MANAGE_MSG = "密钥不能用于管理接口；请在控制台用页面口令操作。"
@@ -49,14 +51,25 @@ def _is_console(path: str) -> bool:
     return path == CONSOLE_PREFIX or path.startswith(CONSOLE_PREFIX + "/")
 
 
+def _is_batch(path: str) -> bool:
+    """批量送检接口（`/batch` 页面的本机接口）：**不是业务 API**，密钥碰不到它。"""
+    return path == BATCH_PREFIX or path.startswith(BATCH_PREFIX + "/")
+
+
 def _is_business(path: str) -> bool:
-    """业务 API = `/api/*`（**不含** `/api/console/*`）∪ `/media/*`。
+    """业务 API = `/api/*`（**不含** `/api/console/*` 与 `/api/batch/*`）∪ `/media/*`。
 
     `/api` 精确路径（302 到 `/developers`）不算；`/static/*`、`/`、`/workbench`、
-    `/report`、`/developers`、`/console` 也都不算。
+    `/report`、`/developers`、`/console`、`/batch` 也都不算。
+
+    为什么把 `/api/batch` 也排除（2027-01 裁定）：批量是**本机工作台能力**，不是对外
+    接口 —— 不进 `/developers` 的接口清单、不进 `/api/health` 的 `api[]`、不计 API 密钥
+    额度。排除出「按密钥裁决」的唯一白名单后，带 `X-API-Key` 的批量请求回到 ③ 口令门禁：
+    未设口令 → 放行；设了口令 → 仍要 Basic。**永不认证密钥、永不 `g.api_key`、永不 `charge`**
+    —— 不是靠约定，而是那条计次路径对它不可达。
     """
     if path.startswith("/api/"):
-        return not _is_console(path)
+        return not (_is_console(path) or _is_batch(path))
     return path.startswith("/media/")
 
 
