@@ -75,7 +75,7 @@ HOOK_IDS = (
     "createForm", "keyName", "keyNote", "keyPlan", "createSubmit", "planHint",
     "errName", "errNote", "errPlan", "createAlert",
     "oncePanel", "onceTitle", "onceMeta", "onceSecret", "onceCopy", "onceMsg", "onceClose",
-    "keysCount", "keysLive", "keysAlert", "keysRetry", "keysEmpty", "keysWrap",
+    "keysCount", "keysLive", "keysAlert", "actionMsg", "keysRetry", "keysEmpty", "keysWrap",
     "keysTable", "keysBody", "actionLive",
 )
 
@@ -476,7 +476,8 @@ def test_delete_uses_http_delete_and_refreshes_lists():
     do_delete = _js_slice("function doDelete(", "function initList(")
     assert "refreshAll()" in do_delete              # 行消失 + 概览计数/用量/费用刷新
     assert do_delete.count("renderList()") >= 2     # 在途中/失败后都回写列表
-    assert "msgOf(res" in do_delete                 # 失败用后端的中文 message
+    assert "failText('删除失败：'" in do_delete      # 失败用后端的中文 message（单句号）
+    assert "showActionError(" in do_delete          # 失败提示可见 + 播报
     assert "删除失败：" in do_delete
 
     # 删除确认态的 data-act 必须在点击分发里接上，Esc 也能取消
@@ -497,3 +498,88 @@ def test_delete_css_uses_existing_classes_and_mobile_rules():
     assert re.search(r"\.keytbl \.c7\{width:(\d+)px\}", css)
     head = _page()[_page().index("<thead>") : _page().index("</thead>")]
     assert 'class="c7"' in head
+
+
+# ------------------------------------------------------------------ 33..34 QA 复检：失败提示可见 + 单句号
+def test_action_error_is_visible_not_only_sr_only():
+    """QA 复检：撤销/删除失败不能只写进 sr-only 的 #actionLive —— 列表上方要有可见错误行。
+
+    可见错误行 #actionMsg 复用 `.field__err`（`:empty` 时隐藏，无新增 CSS 块），
+    位于「我的密钥」区块、表格之前：1440 与 390 都看得见且不会破版/横滚。
+    """
+    src = _page()
+    assert '<p class="field__err" id="actionMsg" role="alert"></p>' in src
+    keys_sec = src[src.index('id="keys"') : src.index('id="quickstart"')]
+    assert 'id="keysAlert"' in keys_sec and 'id="actionMsg"' in keys_sec
+    assert keys_sec.index('id="keysAlert"') < keys_sec.index('id="actionMsg"')
+    assert keys_sec.index('id="actionMsg"') < keys_sec.index('class="tableWrap"')
+    assert ".field__err:empty{display:none}" in _css()
+
+    # JS：失败两路同时写（可见行 + aria-live 播报）；成功后清掉可见行
+    helpers = _js_slice("function showActionError(", "/* ── 状态 ──")
+    assert "id('actionMsg'), text" in helpers
+    assert "id('actionLive'), text" in helpers
+    assert "function clearActionError(" in helpers and "id('actionMsg'), ''" in helpers
+
+    revoke_block = _js_slice("function doRevoke(", "function doDelete(")
+    delete_block = _js_slice("function doDelete(", "function initList(")
+    for block in (revoke_block, delete_block):
+        assert block.count("showActionError(") >= 2, "响应失败与网络失败两路都要给可见提示"
+        assert "clearActionError();" in block, "成功后要清掉上一次的可见错误"
+    assert "id('actionLive'), '撤销失败" not in _js()
+    assert "id('actionLive'), '删除失败" not in _js()
+    assert "clearActionError();" in _js_slice("function refreshAll(", "/* ── 入口 ──")
+    assert "clearActionError();" in _js_slice("function setCorrupt(", "function loadFailed(")
+
+
+def test_failure_sentence_never_doubles_full_stop():
+    """QA 复检：后端 message 自带「。」时，失败句不许拼成「。。」（Node 真跑 failText）。"""
+    import os
+    import shutil
+    import subprocess
+
+    js = _js()
+    assert "function stripEnd(" in js and "function failText(" in js
+    assert "msgOf(res, '服务暂时不可用') + '。" not in js
+    assert "failText('创建失败：'" in js
+    assert "failText('撤销失败：'" in js
+    assert "failText('删除失败：'" in js
+
+    node = None
+    for name in ("node", "node.exe"):
+        node = shutil.which(name)
+        if node:
+            break
+    if not node:
+        for cand in (r"F:/node/node.exe", r"C:/Program Files/nodejs/node.exe",
+                     "/usr/bin/node", "/usr/local/bin/node"):
+            if os.path.isfile(cand):
+                node = cand
+                break
+    if not node:
+        pytest.skip("本机没有 Node，跳过可执行断言（结构断言已过）")
+
+    block = _js_slice("function msgOf(", "/* ── 状态 ──")
+    script = block + r"""
+var cases = [
+  [failText('删除失败：', {body: {message: '密钥不存在（可能已被删除）。'}}, '这条记录仍在列表里，请重试。'),
+   '删除失败：密钥不存在（可能已被删除）。这条记录仍在列表里，请重试。'],
+  [failText('撤销失败：', {body: {message: '密钥存储不可用：文件损坏或不可读，原文件未被改动。'}}, '这把密钥仍是启用状态，请重试。'),
+   '撤销失败：密钥存储不可用：文件损坏或不可读，原文件未被改动。这把密钥仍是启用状态，请重试。'],
+  [failText('创建失败：', {body: {message: '已有同名的启用密钥。'}}, '密钥没有生成，请重试。'),
+   '创建失败：已有同名的启用密钥。密钥没有生成，请重试。'],
+  [failText('删除失败：', {body: {}}, '这条记录仍在列表里，请重试。'),
+   '删除失败：服务暂时不可用。这条记录仍在列表里，请重试。'],
+  [failText('删除失败：', {body: {message: '只有标点。。。'}}, '这条记录仍在列表里，请重试。'),
+   '删除失败：只有标点。这条记录仍在列表里，请重试。']
+];
+for (var i = 0; i < cases.length; i++) {
+  var got = cases[i][0], want = cases[i][1];
+  if (got !== want) { console.error('CASE ' + i + ' got: ' + got); process.exit(2); }
+  if (got.indexOf('。。') >= 0) { console.error('DOUBLE FULL STOP: ' + got); process.exit(3); }
+}
+console.log('OK');
+"""
+    proc = subprocess.run([node], input=script, text=True, capture_output=True, timeout=60)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "OK" in proc.stdout

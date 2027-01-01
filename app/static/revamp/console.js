@@ -155,6 +155,24 @@ function msgOf(res, fallback) {
   if (m) { return String(m); }
   return fallback || '服务暂时不可用';
 }
+/* 后端 message 自带句号（如「密钥不存在（可能已被删除）。」），模板里再补一个句号
+   就会变成「。。」。统一先剥掉尾部的句读/空白，再由模板补上唯一的「。」。 */
+function stripEnd(s) {
+  return String(s === null || s === undefined ? '' : s).replace(/[。.！!；;，,、\s]+$/, '');
+}
+function failText(prefix, res, tail) {
+  var reason = stripEnd(msgOf(res, '服务暂时不可用')) || '服务暂时不可用';
+  return prefix + reason + '。' + tail;
+}
+/* 失败提示两路同时给：可见的 #actionMsg（视力用户）+ #actionLive（aria-live 播报）。
+   成功后由 clearActionError()（及 refreshAll）清掉可见的那行，播报不丢。 */
+function showActionError(text) {
+  txt(id('actionMsg'), text);
+  txt(id('actionLive'), text);
+}
+function clearActionError() {
+  txt(id('actionMsg'), '');
+}
 
 /* ── 状态 ──
    pendingId / busyId 是撤销的二态确认与在途 id；delPendingId / delBusyId 是删除的 ——
@@ -257,7 +275,7 @@ function resetForm() {
   txt(id('planHint'), planHintDefault);
 }
 function createFailText(res) {
-  return '创建失败：' + msgOf(res, '服务暂时不可用') + '。密钥没有生成，请重试。';
+  return failText('创建失败：', res, '密钥没有生成，请重试。');
 }
 function handleCreateFail(res) {
   var message = String((res && res.body && res.body.message) || '');
@@ -496,17 +514,18 @@ function doRevoke(keyId) {
     state.busyId = null;
     state.pendingId = null;
     if (res.status === 200 && res.body && res.body.success) {
+      clearActionError();
       txt(id('actionLive'), MSG.revoked);
       renderList();
       refreshAll();
       return;
     }
-    txt(id('actionLive'), '撤销失败：' + msgOf(res, '服务暂时不可用') + '。这把密钥仍是启用状态，请重试。');
+    showActionError(failText('撤销失败：', res, '这把密钥仍是启用状态，请重试。'));
     renderList();
   }, function () {
     state.busyId = null;
     state.pendingId = null;
-    txt(id('actionLive'), '撤销失败：服务暂时不可用。这把密钥仍是启用状态，请重试。');
+    showActionError('撤销失败：服务暂时不可用。这把密钥仍是启用状态，请重试。');
     renderList();
   });
 }
@@ -525,18 +544,18 @@ function doDelete(keyId) {
         if (state.keys[i].id !== keyId) { kept.push(state.keys[i]); }
       }
       state.keys = kept;
+      clearActionError();
       txt(id('actionLive'), MSG.deleted);
       renderList();
       refreshAll();
       return;
     }
-    txt(id('actionLive'), '删除失败：' + msgOf(res, '服务暂时不可用') +
-      '。这条记录仍在列表里，请重试。');
+    showActionError(failText('删除失败：', res, '这条记录仍在列表里，请重试。'));
     renderList();
   }, function () {
     state.delBusyId = null;
     state.delPendingId = null;
-    txt(id('actionLive'), '删除失败：服务暂时不可用。这条记录仍在列表里，请重试。');
+    showActionError('删除失败：服务暂时不可用。这条记录仍在列表里，请重试。');
     renderList();
   });
 }
@@ -549,6 +568,7 @@ function initList() {
     if (act === 'ask') {
       state.pendingId = keyId;
       state.delPendingId = null;
+      clearActionError();
       renderList();
       focusAct(keyId, 'confirm');
     } else if (act === 'cancel') {
@@ -560,6 +580,7 @@ function initList() {
     } else if (act === 'del-ask') {
       state.delPendingId = keyId;
       state.pendingId = null;
+      clearActionError();
       renderList();
       focusAct(keyId, 'del-confirm');
     } else if (act === 'del-cancel') {
@@ -639,6 +660,7 @@ function enableCreate() {
 function setCorrupt() {
   state.corrupt = true;
   txt(id('keysAlert'), MSG.corrupt);
+  clearActionError();
   txt(id('keysLive'), '');
   txt(id('keysCount'), '');
   var wrap = id('keysWrap');
@@ -654,8 +676,9 @@ function setCorrupt() {
   if (retry) { retry.hidden = false; }
 }
 function loadFailed(reason) {
-  txt(id('ovLive'), '用量读取失败：' + reason + '。请刷新重试。');
-  txt(id('keysLive'), '密钥列表读取失败：' + reason + '。请刷新重试；存储文件不会被改动。');
+  var why = stripEnd(reason) || '服务暂时不可用';
+  txt(id('ovLive'), '用量读取失败：' + why + '。请刷新重试。');
+  txt(id('keysLive'), '密钥列表读取失败：' + why + '。请刷新重试；存储文件不会被改动。');
   var retry = id('keysRetry');
   if (retry) { retry.hidden = false; }
 }
@@ -665,6 +688,7 @@ function refreshAll() {
   txt(id('ovLive'), '正在读取本月用量…');
   txt(id('keysLive'), '正在读取密钥列表…');
   txt(id('keysAlert'), '');
+  clearActionError();
   var retry = id('keysRetry');
   if (retry) { retry.hidden = true; }
 
