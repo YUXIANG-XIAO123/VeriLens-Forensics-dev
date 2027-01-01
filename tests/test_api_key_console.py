@@ -1011,6 +1011,79 @@ def test_usage_never_written_into_audit(client, fake):
     assert "vlk_" not in audit
 
 
+# ---------------------------------------------------------------- A2：计次失败不静默（QA I-02）
+def test_charge_exception_keeps_200_and_warns(client, fake, monkeypatch, caplog):
+    """A2：计次抛异常 → 响应仍是 200 / success=true，但**必须** log.warning 留痕。
+
+    这条锁的是 QA 变异 M6b（把 analyze 里的 try/except 去掉 → 整个请求 500）：
+    变异后本用例必红（未捕获异常直接把请求打挂）。
+    """
+    fake()
+    data = _create(client, name="a2-raise")
+    key_id = data["item"]["id"]
+    secret = data["key"]
+
+    def boom(*args, **kwargs):
+        raise OSError("disk full (simulated)")
+
+    monkeypatch.setattr(api_keys, "charge", boom)
+    with caplog.at_level("WARNING"):
+        resp = _analyze(client, key=secret)
+
+    assert resp.status_code == 200
+    assert resp.get_json()["success"] is True
+    assert "final" in resp.get_json()["data"]
+    assert _used(client, key_id) == 0                      # 没落盘就是没落盘
+    assert "计次失败" in caplog.text
+    assert "disk full (simulated)" in caplog.text
+    assert key_id in caplog.text
+
+
+def test_charge_write_failure_keeps_200_and_warns(client, fake, monkeypatch, caplog):
+    """A2 的另一半：charge 内部写盘失败（返回 success=False、不抛异常）同样要留痕。
+
+    只 catch 异常是不够的 —— `_save` 失败时 charge 走的是「返回 error dict」这条路，
+    若 analyze 不看返回值，「计次没落盘」就静默过去了。
+    """
+    fake()
+    data = _create(client, name="a2-write")
+    key_id = data["item"]["id"]
+    secret = data["key"]
+    real_save = api_keys._save
+
+    def boom(keys, upload_dir=None):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(api_keys, "_save", boom)
+    with caplog.at_level("WARNING"):
+        resp = _analyze(client, key=secret)
+
+    assert resp.status_code == 200
+    assert resp.get_json()["success"] is True
+    assert _used(client, key_id) == 0
+    assert "计次失败" in caplog.text
+    assert "write_failed" in caplog.text
+
+    # 写盘恢复后再来一次：从 0 计到 1（没有半写状态）
+    monkeypatch.setattr(api_keys, "_save", real_save)
+    assert _analyze(client, key=secret).status_code == 200
+    assert _used(client, key_id) == 1
+
+
+def test_cached_hit_never_logs_charge_failure(client, fake, caplog):
+    """缓存命中不写盘 → 不该出现「计次失败」的假告警。"""
+    box = fake(deep_cls=_CachedAfterFirstDeep)
+    data = _create(client, name="a2-cached")
+    secret = data["key"]
+    assert _analyze(client, key=secret).status_code == 200
+    with caplog.at_level("WARNING"):
+        second = _analyze(client, key=secret)
+    assert second.status_code == 200
+    assert second.get_json()["data"]["final"]["source"] == "cached"
+    assert "计次失败" not in caplog.text
+    assert box["deep"].calls == 2
+
+
 # =================================================================== G 额度与 429
 def _quota_body(key_id, resp, plan_name, quota, used, period="2027-01"):
     assert resp.status_code == 429, resp.get_json()

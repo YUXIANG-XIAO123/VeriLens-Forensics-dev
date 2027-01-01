@@ -371,3 +371,58 @@ def test_css_mobile_card_layout_rules():
     assert "min-height:44px" in mobile
     assert "overflow-x:auto" in css            # 桌面兜底
     assert "table-layout:fixed" in css         # 1440 下 7 列不横滚
+
+
+# ------------------------------------------------------------------ 26..28 QA 回归（I-01 / I-03）
+def test_css_usage_bar_visible_in_card_layout():
+    """QA I-01 回归：卡片态 `.c4` 必须 stretch 且 `.bar` 宽 100%。
+
+    原缺陷：卡片态 `.keytbl td{align-items:flex-start}` 让空的 `.bar`（没有固有宽度）
+    在 flex 列里收缩成 **0px**，进度条整条看不见（768 / 390 / 360 都中）。
+    """
+    css = _css()
+    mobile = css[css.index("@media (max-width:860px)") :]
+    assert re.search(r"\.keytbl \.c4\{[^}]*align-items:stretch", mobile), \
+        "卡片态 .c4 必须 align-items:stretch"
+    assert re.search(r"\.keytbl \.c4 \.bar\{[^}]*width:100%", mobile), \
+        "卡片态 .bar 必须显式 width:100%"
+    # 表头里其他列仍保持左对齐起头（不要把 stretch 撒到 .c3 / .c6）
+    assert re.search(r"\.keytbl \.c6\{[^}]*align-items:flex-end", mobile)
+
+
+def test_css_usage_column_wide_enough_for_five_digits():
+    """QA I-03 回归：桌面「本月用量」列固定 ≥200px（5 位数 + （超出 N） 不折行）。"""
+    css = _css()
+    found = re.search(r"\.keytbl \.c4\{width:(\d+)px\}", css)
+    assert found, "缺少 .keytbl .c4 的固定列宽（不然 1440 下会被压到 160px 折行）"
+    assert int(found.group(1)) >= 200, found.group(1)
+
+
+def test_css_fixed_columns_still_fit_content_width():
+    """列宽改成固定 px 后，剩余给 c1（名称）的空间仍足够（1440 下 ≥ 240px）且总宽 < 容器。
+
+    容器：页面 max-width 1200 − 两侧 padding 40×2 = 1120；表格边框 2px。
+    """
+    css = _css()
+    widths = {name: int(px) for name, px in
+              re.findall(r"\.keytbl \.(c[2-7])\{width:(\d+)px\}", css)}
+    assert set(widths) == {"c2", "c3", "c4", "c5", "c6", "c7"}, widths
+    total_fixed = sum(widths.values())
+    assert total_fixed <= 860, total_fixed                 # 留给 c1 至少 ~260px
+    assert re.search(r"\.keytbl \.c1\{width:auto\}", css)
+    assert ".keytbl{width:100%;border-collapse:collapse;table-layout:fixed;min-width:900px}" in css
+
+
+def test_thead_cells_carry_column_classes():
+    """列宽真的会生效：table-layout:fixed 按**首行**取列宽，所以 thead 的 th 必须带 c1..c7。
+
+    只给 tbody 的 td 加类名时，浏览器会把 7 列等分成 160px（QA I-03 的实测原因）：
+    CSS 规则在、类名在、但规则命中的是 td —— 固定布局根本不吃这一行。
+    """
+    src = _page()
+    head = src[src.index("<thead>") : src.index("</thead>")]
+    classes = re.findall(r'<th scope="col" class="(c[1-7])">', head)
+    assert classes == ["c1", "c2", "c3", "c4", "c5", "c6", "c7"], classes
+    # JS 渲染的 tbody 单元格同名同类（两边都齐，列宽与卡片 data-label 才对得上）
+    for name in ("c1", "c2", "c3", "c4", "c5", "c6", "c7"):
+        assert "cell('%s'" % name in _js(), name

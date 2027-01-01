@@ -267,9 +267,19 @@ def api_analyze():
     _snap = getattr(g, "api_key", None)
     if isinstance(_snap, dict):
         try:
-            api_keys.charge(_snap["id"], cached=(final.get("source") == "cached"))
-        except Exception as exc:  # noqa: BLE001
+            _charged = api_keys.charge(_snap["id"], cached=(final.get("source") == "cached"))
+        except Exception as exc:  # noqa: BLE001 —— 计次异常绝不能盖掉已完成的结论
             log.warning("[api-key] 计次失败 key=%s: %s", _snap.get("id"), exc)
+        else:
+            # 写盘失败时 charge 不抛异常、而是返回 success=False —— 这一路也要留痕，
+            # 否则「计次没落盘」会静默过去（架构裁定 A2：不改响应，但必须 log.warning）。
+            if isinstance(_charged, dict) and not _charged.get("success"):
+                log.warning(
+                    "[api-key] 计次失败 key=%s: %s（%s）",
+                    _snap.get("id"),
+                    _charged.get("message") or "计量未落盘",
+                    _charged.get("reason") or "unknown",
+                )
     return jsonify({"success": True, "data": payload}), 200
 
 
