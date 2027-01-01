@@ -215,7 +215,7 @@
 
   <h3 class="ep__secTitle" style="margin:22px 0 8px">限制</h3>
   <ul class="list">
-  <li>只支持单张图片：无批量、无异步回调、无视频与音频，PDF 不能直接送检。</li>
+  <li>接口只接受单张图片：不提供批量接口、异步回调、视频与音频，PDF 不能直接送检。工作台的批量送检页可把多张图排队逐张送检——那是本机界面功能，不是 API 能力。</li>
   <li>Windows 本地运行为主，未提供容器镜像。</li>
   <li>推理耗时：冷启动 20–25 秒（首次加载权重），之后单张 3–4 秒。不承诺可用性、并发与响应时间。</li>
   <li>密钥与月度额度已有内测版（在<a href="/console">控制台</a>自助签发）；仍没有多租户隔离、没有账号体系、没有 QPS 限流中间件。</li>
@@ -1371,7 +1371,7 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </details>
   <details class="faq__q">
   <summary>能批量、异步、回调吗？</summary>
-  <p>不能。一次请求一张图，同步返回，没有回调也没有轮询。量大请先评估。</p>
+  <p>不能。接口一次请求一张图，同步返回，没有回调、没有轮询、也没有批量接口。工作台另有批量送检页：把多张图排队逐张送检，它是本机界面功能，不是 API，不参与密钥计次；量大仍请先评估。</p>
   </details>
   <details class="faq__q">
   <summary>支持 PDF、视频、音频吗？</summary>

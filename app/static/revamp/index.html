@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20261231c">
+<link rel="stylesheet" href="revamp.css?v=20270101a">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -36,6 +36,7 @@
     <button type="button" class="rv-health" id="healthDot" hidden aria-label="运行状态提示：查看运行状态">
       <span class="rv-health__dot" aria-hidden="true"></span><span id="healthText">运行环境需注意</span>
     </button>
+    <a class="rv-topbar__link" href="/batch">批量送检</a>
     <a class="ak-button ak-button--action" id="toReport" href="/report" aria-disabled="true"
        tabindex="-1" title="送检并完成分析后可查看" style="text-decoration:none">查看报告页</a>
   </header>
@@ -91,7 +92,7 @@
         <div class="rv-panel__head">
           <span class="rv-eyebrow">01 / Original</span>
           <h2>送检图片</h2>
-          <p>支持 PNG / JPG / JPEG / BMP / WEBP，单文件 ≤ 20MB</p>
+          <p>支持 PNG / JPG / JPEG / BMP / WEBP，单文件 ≤ 20MB · <a href="/batch">一次送多张？批量送检</a></p>
         </div>
         <label class="rv-drop" id="drop" for="fileInput" tabindex="0">
           <span class="rv-drop__hint">

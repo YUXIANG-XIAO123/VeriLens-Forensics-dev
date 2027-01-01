@@ -2919,3 +2919,18 @@ body.rv-noscroll { overflow: hidden; }
   .rv-verdict-card .ak-gauge__value { font-size: 2.35rem; }
   .rv-verdict-card__row { gap: 16px; }
 }
+
+/* ---------- 12. 批量送检入口（2027-01 第二轮）：工作台顶栏的纯文字链接 ----------
+   只在顶栏加一个可见入口，不改四分区导航（rv-nav 仍是 上传图片→待复核→版本对比→历史档案）。
+   窄屏不给 display:none（入口会在小屏消失），只缩字号、压缩内边距。 */
+.rv-topbar__link {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 6px;
+  color: var(--ak-text-secondary, #9AA3B5); text-decoration: none;
+  font-size: .8125rem; letter-spacing: .04em; white-space: nowrap;
+  border-bottom: 1px solid transparent;
+}
+.rv-topbar__link:hover, .rv-topbar__link:focus-visible { color: var(--ak-text-primary, #EDEEF2); border-bottom-color: currentColor; }
+.rv-topbar__link:focus-visible { outline: 2px solid var(--ak-signal-action, #4AABEA); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .rv-topbar__link { font-size: .75rem; padding: 0 2px; min-height: 32px; }
+}

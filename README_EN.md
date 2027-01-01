@@ -176,7 +176,7 @@ scripts/              Launch and maintenance scripts
 
 - The document-domain kernel is experimental (36–61% detection); not offered as a capability
 - The deep kernel saturates on UI screenshots; localization relies mainly on the traditional channel
-- Single images only; no batch processing or video
+- The workbench has a separate Batch page (`/batch`): up to 10 images per batch, ≤ 24MB per request, processed one at a time on the server (no parallel speed-up); per-image results match the single-image path, and no combined batch verdict is produced. Video, animated GIF, PDF and audio are not supported; the API (`/api/*`) remains single-image, synchronous
 - Runs on Windows locally; no container image yet
 
 ## Team
