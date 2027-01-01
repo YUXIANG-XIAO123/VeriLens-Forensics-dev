@@ -3,6 +3,7 @@
 启动：python -m app.app  →  http://127.0.0.1:5000   （在仓库根目录执行；app 包内是相对导入）
 页面：GET /              检测入口页（拖入图片即时预览 → 检测 → 跳转报告）
       GET /report        鉴定报告页（含送检原图、证据图、结论、下载 PDF）
+      GET /console       API 控制台（内测）：创建/撤销 API 密钥、看本月用量
 接口：POST /api/upload    multipart 字段 file，返回 SHA256 存证信息
       POST /api/analyze   上传（或指定已存证文件）→ 双通道分析 → 融合结论
       GET  /api/kernels   可用内核清单
@@ -14,6 +15,9 @@
       POST /api/review/queue/sync   待复核队列（按最新结论同步；降档时移除 / 标失效）
       DELETE /api/review/queue/<id> 待复核队列（移除一条）
       GET  /api/audit?limit=N       操作审计日志（最近 N 条，默认 50，上限 200）
+      GET  /api/console/keys        控制台：密钥列表 + 本月概览（需页面口令，不接受 API 密钥）
+      POST /api/console/keys        控制台：创建密钥（明文只在本响应里出现一次）
+      POST /api/console/keys/<key_id>/revoke   控制台：撤销密钥（幂等）
       GET  /media/uploads/<case>/<file>      送检原图
       GET  /media/artifacts/<kind>/<file>    分析产物图（masks / heatmaps）
 健康：GET /api/health    服务状态（JSON）
@@ -28,6 +32,7 @@ from flask import Flask, jsonify, redirect, render_template, request, send_from_
 
 from .routes.analyze import analyze_bp
 from .routes.audit import audit_bp
+from .routes.console_api import console_bp
 from .routes.media import media_bp
 from .routes.report import report_bp
 from .routes.review import review_bp
@@ -44,29 +49,28 @@ MAX_CONTENT_LENGTH_BYTES = 24 * 1024 * 1024
 TOO_LARGE_MESSAGE = "上传内容过大（单次请求不超过 24MB；图片本身不超过 20MB）"
 
 
-def _install_basic_auth(app: Flask) -> None:
-    """口令门禁：设置 VERILENS_AUTH=用户名:口令 后生效，未设置时完全不介入。
+def _install_access_guard(app: Flask) -> None:
+    """访问门禁（2026-11-25 口令 + 2027-01 内测 API 密钥）。
 
-    2026-11-25：公网演示用。只挡页面与接口，不改变任何业务逻辑；
-    本地开发与测试默认不设该变量，行为与之前一致。
+    `VERILENS_AUTH=用户名:口令` 设了就要 Basic；未设置时原本「完全不介入」。
+    2027-01 起把 hook 改成**永远安装**：即使没设口令，带 `X-API-Key` 的请求也必须
+    按密钥自身状态裁决（无效 / 已撤销 → 401；额度用尽 → 429；管理接口 → 403）。
+    没带密钥的请求行为与之前完全一致（未设口令 → 放行；设了 → Basic 校验）。
+
+    策略本体在 `app/api_key_guard.py`，这里只解析环境变量并挂 hook。
     """
     spec = os.environ.get("VERILENS_AUTH", "").strip()
-    if not spec or ":" not in spec:
-        return
-    user, pwd = spec.split(":", 1)
+    user = pwd = None
+    if spec and ":" in spec:
+        user, pwd = spec.split(":", 1)
 
-    @app.before_request
-    def _basic_auth_guard():
-        from flask import Response, request
+    from .api_key_guard import install
 
-        auth = request.authorization
-        if auth and auth.username == user and auth.password == pwd:
-            return None
-        return Response(
-            "需要口令才能访问。",
-            401,
-            {"WWW-Authenticate": 'Basic realm="VeriLens", charset="UTF-8"'},
-        )
+    install(app, user, pwd)
+
+
+# 旧名保留：外部脚本/文档按 `_install_basic_auth` 引用时不会炸（行为已由新门禁取代）。
+_install_basic_auth = _install_access_guard
 
 
 def frontend_is_revamp() -> bool:
@@ -118,6 +122,7 @@ def create_app() -> Flask:
     app.register_blueprint(review_bp)
     app.register_blueprint(status_bp)
     app.register_blueprint(audit_bp)
+    app.register_blueprint(console_bp)
 
     @app.route("/")
     def index():
@@ -133,6 +138,11 @@ def create_app() -> Flask:
     @app.route("/developers")
     def developers():
         return send_from_directory(_REVAMP_DIR, "api_docs.html")
+
+    # 2027-01：API 控制台（内测）—— 与 /developers 同法直出静态页，走同一套访问门禁
+    @app.route("/console")
+    def api_console():
+        return send_from_directory(_REVAMP_DIR, "console.html")
 
     # 2026-11-26：直接访问 /api 时给说明页，不要抛 Flask 的裸 404
     @app.route("/api")
@@ -200,7 +210,7 @@ def create_app() -> Flask:
                 "DELETE /api/review/queue/<item_id>",
                 "GET  /api/audit?limit=N (操作审计日志：最近 N 条，默认 50，上限 200)",
                 "GET  /api/status (运行环境自检：版本 / 内核就绪 / 目录与依赖检查)",
-                "GET  /api/health (本接口：服务状态与接口清单)",
+                "GET  /api/health (本接口：服务状态与对外接口清单，不含控制台管理接口)",
                 "GET  /media/uploads/<case_id>/<filename>",
                 "GET  /media/artifacts/<kind>/<filename>",
                 "GET  /report (报告页面)",

@@ -16,16 +16,19 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from ..services import analysis, storage
+from ..services import api_keys
 from ..services import audit_log
 from ..services import domain_guess
 from ..services.status_text import build_notices
 
 analyze_bp = Blueprint("analyze", __name__)
+log = logging.getLogger(__name__)
 
 
 def _kernel_of(data: dict) -> str:
@@ -257,6 +260,16 @@ def api_analyze():
                 "kernel_used": result.get("kernel_used") or "",
                 "params_nondefault": bool(final.get("params_nondefault"))},
     )
+    # 2027-01：按密钥计次（唯一计量点）。A 口径 —— 缓存命中不计次（charge 里直接返回）。
+    #   · 只有带**有效密钥**的请求才会被门禁写上 `g.api_key`，未带密钥时这里是 None；
+    #   · 400/401/403/404/413/429/500/503 都在前面早退或由门禁拦截，不会走到这里；
+    #   · 计量写盘失败**不改响应**（客户已经拿到结论），只留一条 warning（不静默）。
+    _snap = getattr(g, "api_key", None)
+    if isinstance(_snap, dict):
+        try:
+            api_keys.charge(_snap["id"], cached=(final.get("source") == "cached"))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("[api-key] 计次失败 key=%s: %s", _snap.get("id"), exc)
     return jsonify({"success": True, "data": payload}), 200
 
 

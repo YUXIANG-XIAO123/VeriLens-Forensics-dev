@@ -39,7 +39,6 @@ import functools
 import hashlib
 import inspect
 import json
-import os
 import threading
 import time
 from datetime import datetime
@@ -48,6 +47,13 @@ from pathlib import Path
 # 注意：不按名导入 DEFAULT_UPLOAD_DIR —— 否则会把值绑定到本模块命名空间，
 # 导致测试里 monkeypatch.setattr(storage, "DEFAULT_UPLOAD_DIR", ...) 失效。
 from .storage import _resolve_upload_dir, sanitize_case_id
+
+# 2027-01：跨进程文件锁抽到共享的 `file_lock` 模块（`_api_keys.json` 也要用同一份）。
+# 这里保留 `_file_lock` / `_IO_RETRIES` / `_IO_RETRY_DELAY` 三个既有名字（测试与内部按名引用），
+# 行为与原实现逐字一致 —— 只是实现了搬到了 `.file_lock`。
+from .file_lock import IO_RETRIES as _IO_RETRIES
+from .file_lock import IO_RETRY_DELAY as _IO_RETRY_DELAY
+from .file_lock import file_lock as _file_lock
 
 # 收录口径：只有这三档才进待复核队列
 REVIEW_LEVELS = ("中", "高", "严重")
@@ -58,90 +64,12 @@ MAX_ITEMS = 500  # 上限，防止无限增长
 # 进程内互斥（可重入：sync_item → add_item / retire_item 会嵌套进同一把锁）
 _LOCK = threading.RLock()
 
-# 跨进程占用（Windows os.replace / read 被挡）时的短暂退避重试
-_IO_RETRIES = 3
-_IO_RETRY_DELAY = 0.02  # 秒；第 n 次失败后退避 n × 20ms
-
 
 
 def _lock_path(upload_dir=None) -> Path:
     """跨进程锁文件：与队列同目录的 `<队列名>.lock`（uploads/ 已在 .gitignore 内）。"""
     qp = _queue_path(upload_dir)
     return qp.with_name(qp.name + ".lock")
-
-
-if os.name == "nt":  # pragma: no cover - 平台分支，另一支在 Linux CI 上跑
-    import msvcrt
-
-    def _lock_handle(fh):
-        """锁住第 0 字节（msvcrt 语义：从当前文件位置起锁 n 字节）。"""
-        fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
-
-    def _unlock_handle(fh):
-        fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
-
-else:
-    import fcntl
-
-    def _lock_handle(fh):
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-
-    def _unlock_handle(fh):
-        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-
-
-@contextlib.contextmanager
-def _file_lock(lock_path: Path):
-    """跨进程互斥（阻塞拿锁）。两种失败要区别对待：
-
-    · 锁文件建不出来 / 打不开（目录只读等）→ **降级**放行：读还得读得出来，
-      写会在 `_write_queue` 那步如实失败（不静默成功）；
-    · 文件锁拿不到（别的进程一直占着；Windows 上 msvcrt 自己会等约 10s 再报错）→
-      **不降级**，异常抛给调用方 —— 宁可这次失败，也不能在没锁的情况下读旧值覆盖别人。
-
-    ★ 打开锁文件本身要重试：Windows 上两个进程同时 `open(同一个新文件, "a+b")`
-      会瞬时 `PermissionError`（实测 200 次里会撞到 1 次）。如果这时直接降级，
-      恰好是「两个进程都在第一批写」的窗口 —— 那正是丢更新的现场（实测丢过 1 条）。
-    """
-    fh = None
-    for attempt in range(_IO_RETRIES):
-        try:
-            lock_path.parent.mkdir(parents=True, exist_ok=True)
-            # "a+b"：不截断既有锁文件；Windows 的 msvcrt.locking 要求文件至少 1 字节可锁
-            fh = open(lock_path, "a+b")
-            break
-        except Exception:  # noqa: BLE001 —— 可能是并发的瞬时占用，退避再试
-            fh = None
-            if attempt == _IO_RETRIES - 1:
-                break
-            time.sleep(_IO_RETRY_DELAY * (attempt + 1))
-    if fh is None:  # 真的建不出来：降级为只有进程内锁（见 docstring）
-        yield
-        return
-
-    try:
-        try:
-            fh.seek(0, os.SEEK_END)
-            if fh.tell() == 0:
-                fh.write(b"\0")     # 给 Windows 留一个可锁的字节
-                fh.flush()
-        except Exception:  # noqa: BLE001 —— 哨兵字节写失败不影响拿锁（POSIX 不需要它）
-            pass
-        _lock_handle(fh)
-        try:
-            yield
-        finally:
-            try:
-                _unlock_handle(fh)
-            except Exception:  # noqa: BLE001 —— 释放失败不应盖掉业务异常
-                pass
-    finally:
-        try:
-            fh.close()
-        except Exception:  # noqa: BLE001
-            pass
 
 
 _SIGNATURES: dict = {}
