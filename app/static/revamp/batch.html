@@ -6,8 +6,8 @@
 <title>VeriLens · 明鉴 — 批量送检</title>
 <meta name="description" content="VeriLens 明鉴批量送检：一次选 1–10 张图片，服务端按提交顺序逐张分析，结果与单张送检同一口径，可导出 CSV。">
 <link rel="stylesheet" href="/static/vendor/ak-ui.min.css">
-<link rel="stylesheet" href="/static/revamp/revamp.css?v=20270101a">
-<link rel="stylesheet" href="/static/revamp/batch.css?v=20270102a">
+<link rel="stylesheet" href="/static/revamp/revamp.css?v=20270102c">
+<link rel="stylesheet" href="/static/revamp/batch.css?v=20270102b">
 </head>
 <body>
 
@@ -19,28 +19,23 @@
 
   <header class="rv-topbar">
     <div class="rv-brand">
-      <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="" width="34" height="34">
+      <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="" width="46" height="46">
       <span class="rv-brand__mark">明鉴</span>
       <span class="rv-brand__sub">批量送检</span>
     </div>
-    <nav class="bt-nav" aria-label="站点导航">
-      <a href="/workbench">工作台</a>
-      <a href="/batch" aria-current="page">批量送检</a>
-      <a href="/developers">API 说明</a>
-    </nav>
+    <span class="rv-topbar__spacer"></span>
+    <a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>
   </header>
 
   <main class="bt-main" id="main">
 
     <!-- ══════════ 1 首屏 ══════════ -->
     <section class="bt-hero" id="top" aria-labelledby="heroTitle">
-      <p class="bt-kick">批量送检 · 工作台能力</p>
+      <p class="bt-kick">批量送检 · 逐张出结果</p>
       <h1 class="bt-h1" id="heroTitle">一次选多张，逐张给出同样的结论</h1>
-      <p class="bt-sub">每批最多 10 张。服务端按提交顺序一张一张分析——不并发、不加速。每张的结果与单张送检同一口径：可疑度、风险档、证据解读、实际内核与 SHA-256。</p>
-      <p class="bt-note" role="note">批量只是把单张分析逐张跑一遍：耗时随张数线性增加（热态每张约 3–4 秒，10 张约 30–45 秒；服务刚启动时第一张另有 20–25 秒权重加载）。批量不改变检出率、适用域与边界，也不给整批一个合并结论。</p>
+      <p class="bt-sub">每批最多 10 张，逐张分析，结果与单张送检一致。</p>
       <div class="bt-cta">
         <a class="bt-btn bt-btn--main" href="#pick">选择图片</a>
-        <a class="bt-link" href="/workbench">工作台 →</a>
       </div>
     </section>
 
@@ -67,10 +62,10 @@
           <select class="bt-select" id="batchKernel">
             <option value="auto">自动（按图像类型逐张选，不可用时回落默认）</option>
           </select>
-          <p class="bt-hint" id="kernelHint">整批统一用一个检测模式；批量不支持判读参数台，一律按默认参数。选「自动」时，每张先识别图像类型，再按建议的检测模式分析（与工作台选图后预选检测模式同一口径）；识别不可用时回落默认通道组合。整批同类（手机截图 / 文档票据 / 拼接 / 自然照片）时可直接指定检测模式。</p>
+          <p class="bt-hint" id="kernelHint">整批使用同一检测模式；选「自动」时按图像类型逐张选择。</p>
           <button type="button" class="bt-btn bt-btn--main bt-submit" id="pickSubmit" disabled>开始送检</button>
-          <p class="bt-hint">提交后在服务端排队逐张处理，关掉页面也会继续；回来看本页即可。</p>
-          <p class="bt-hint">风险档为「中」及以上的结果会自动加入待复核（与单张送检同一规则）；不弹窗确认，可在工作台「待复核」查看。</p>
+          <p class="bt-hint">关掉页面不会中断，回来打开本页即可继续。</p>
+          <p class="bt-hint">中风险及以上自动加入待复核。</p>
         </div>
       </div>
 
@@ -133,7 +128,6 @@
         </table>
       </div>
 
-      <p class="bt-note" id="resultNote">可疑度、风险档、证据解读、实际内核与 SHA-256 都取自这一张的后端分析结果，与单张送检同一套口径；证据解读为「可用」也只表示可供辅助筛查，不是认定结论。</p>
     </section>
 
     <!-- ══════════ 5 导出与批次历史 ══════════ -->
@@ -147,7 +141,6 @@
         <button type="button" class="bt-btn" id="exportCsv" disabled title="批次结束后可导出">导出本批 CSV</button>
         <span class="bt-live" id="historyLive" aria-live="polite"></span>
       </div>
-      <p class="bt-note" id="exportNote">CSV 为 UTF-8（带 BOM），Excel 可直接打开不乱码；一行一张，含失败与跳过的行。列：序号、原始文件名、归档文件名、状态、分数、风险档、证据解读、实际内核、SHA-256、说明。</p>
 
       <h3 class="bt-h3">批次历史（最近 10 条）</h3>
       <ul class="bt-history" id="historyList">
@@ -158,12 +151,12 @@
     <!-- ══════════ 6 常见问题 ══════════ -->
     <section class="bt-sec" id="faq" aria-labelledby="faqTitle">
       <div class="bt-sec__head">
-        <p class="bt-kick">05 / 口径</p>
-        <h2 class="bt-h2" id="faqTitle">批量的口径</h2>
+        <p class="bt-kick">05 / 常见问题</p>
+        <h2 class="bt-h2" id="faqTitle">常见问题</h2>
       </div>
 
       <div class="bt-faq">
-        <details class="bt-faq__q" open>
+        <details class="bt-faq__q">
           <summary>批量能省时间吗？</summary>
           <p>不会。服务端一次只分析一张，10 张就是单张耗时的 10 倍左右：热态每张约 3–4 秒，10 张约 30–45 秒；服务刚启动时第一张还要加 20–25 秒。批量不并发、不加速，只是省去一张张上传。</p>
         </details>
@@ -203,6 +196,6 @@
 </div>
 
 <script src="/static/revamp/revamp.js?v=20261231c"></script>
-<script defer src="/static/revamp/batch.js?v=20270102a"></script>
+<script defer src="/static/revamp/batch.js?v=20270102b"></script>
 </body>
 </html>

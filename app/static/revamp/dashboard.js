@@ -26,8 +26,9 @@ var MSG_RANGE_MID = ' 至 ';
 var MSG_RANGE_TAIL_HEAD = '（';
 var MSG_RANGE_TAIL = ' 天，含今天）';
 var MSG_RANGE_EMPTY = '区间：—';
-var MSG_TOTAL_HEAD = '区间内共 ';
-var MSG_TOTAL_TAIL = ' 条 analyze 事件。';
+var MSG_TOTAL_HEAD = '近 ';
+var MSG_TOTAL_MID = ' 天共 ';
+var MSG_TOTAL_TAIL = ' 次分析。';
 var MSG_UNRATED_HEAD = '另有 ';
 var MSG_UNRATED_TAIL = ' 条未落档（不在五档内），不计入本图。';
 
@@ -76,9 +77,9 @@ var CARD_RUNTIME_DETAIL = '完整运行环境自检（目录、权重、PyTorch 
 
 var ZERO_KPIS = '还没有可汇总的数据：分析、复核、报告或密钥用量产生后会在这里出现。';
 var ZERO_RISK = '还没有已记录风险档的分析：先在工作台分析一张图片，这里才会出现分布。';
-var ZERO_TREND = '近 14 天没有 analyze 事件记录（审计日志可能尚未生成，或事件已随轮转移出）。';
-var ZERO_KERNELS = '还没有带内核记录的分析：分析过图片后这里会按实际使用的内核计数。';
-var ZERO_RECENT = '还没有操作记录：上传、分析、复核或生成报告后，这里会列出最近 8 条。';
+var ZERO_TREND = '近 14 天暂无分析记录。';
+var ZERO_KERNELS = '暂无内核使用记录。';
+var ZERO_RECENT = '还没有操作记录。';
 var ZERO_REVIEW = '待复核队列为空。';
 var ZERO_REPORTS = '还没有生成过报告。';
 var ZERO_API = '还没有 API 密钥记录。';
@@ -312,7 +313,8 @@ function renderTrend(trend) {
   }
   setText(range, MSG_RANGE_HEAD + String(trend.start || '') + MSG_RANGE_MID
     + String(trend.end || '') + MSG_RANGE_TAIL_HEAD + fmtInt(trend.window_days) + MSG_RANGE_TAIL);
-  setText(totalNode, MSG_TOTAL_HEAD + fmtInt(trend.total) + MSG_TOTAL_TAIL);
+  setText(totalNode, MSG_TOTAL_HEAD + fmtInt(trend.window_days) + MSG_TOTAL_MID
+    + fmtInt(trend.total) + MSG_TOTAL_TAIL);
   if ((Number(trend.total) || 0) <= 0) {
     setText(empty, ZERO_TREND);
     if (empty) { empty.hidden = false; }

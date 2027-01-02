@@ -100,11 +100,25 @@ body {
 .rv-brand { display: flex; align-items: center; gap: var(--ak-space-3); }
 .rv-brand__logo { height: 46px; width: 46px; display: block; flex: 0 0 auto; }
 .rv-brand__logo + .rv-brand__mark { margin-left: calc(var(--ak-space-1) * -0.5); }
-.rv-brand__mark { font-family: var(--ak-font-serif); font-size: 2rem; font-weight: 900; line-height: 1; letter-spacing: .04em; }
+.rv-brand__mark { font-family: var(--ak-font-serif); font-size: 32px; font-weight: 900; line-height: 1; letter-spacing: .04em; }
 .rv-brand__mark sup { color: var(--ak-signal-action); font-size: .8rem; letter-spacing: var(--ak-type-wide); }
-.rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: .75rem; letter-spacing: var(--ak-type-wide); }
+.rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: 12px; letter-spacing: var(--ak-type-wide); white-space: nowrap; }
 .rv-topbar__spacer { flex: 1 1 auto; }
 .rv-topbar .ak-button { width: auto; height: 40px; padding: 0 var(--ak-space-5); font-size: .8125rem; }
+/* 2027-01-02 全局界面统一：功能页顶栏只留「← 返回」回封面，规格五页一致（46px 标 / 2rem 明鉴 / 40px 胶囊） */
+.rv-topbar__back {
+  margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--ak-text-primary) 18%, transparent);
+  border-radius: 999px; color: var(--ak-text-primary);
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 13px; letter-spacing: .04em; text-decoration: none;
+  white-space: nowrap; background: transparent;
+}
+.rv-topbar__back:hover, .rv-topbar__back:focus-visible {
+  border-color: color-mix(in srgb, var(--ak-text-primary) 46%, transparent);
+  background: color-mix(in srgb, var(--ak-text-primary) 6%, transparent);
+}
 
 /* ---------------------------------------------------------------- 分区导航 */
 .rv-nav { display: flex; flex-wrap: wrap; gap: var(--ak-space-2); margin: var(--ak-space-5) 0 var(--ak-space-4); }

@@ -10,12 +10,12 @@ var API = '/verify/api/verify';
 var MAX_BYTES = 24 * 1024 * 1024;
 var EXT_RE = /\bVL-\d{8}-\d{6}-(?:[0-9a-f]{8}|noimg)\b/i;
 var ID_RE = /^VL-\d{8}-\d{6}-(?:[0-9a-f]{8}|noimg)$/;
-var FILE_DEFAULT = '未选择文件（只核对编号，不比对文件）';
+var FILE_DEFAULT = '未选择文件';
 
 /* ── 文案（与页面契约逐字一致） ── */
 var MSG = {
   emptyId: '请填写报告编号。',
-  badId: '没有识别到报告编号。编号应形如 VL-20270102-153012-3efd03b4（或后缀为 noimg）；可直接粘贴含编号的文字。',
+  badId: '没有识别到报告编号，应形如 VL-20270102-153012-3efd03b4。',
   badType: '只能上传 PDF 文件（.pdf）。',
   tooBig: '这份 PDF 超过 24MB 上限，未上传。请压缩或换一份再试。',
   zeroFile: '你上传的文件是空的（0 字节）。',
@@ -28,17 +28,15 @@ var MSG = {
   picked: '已选：{name}（{size}）',
   found: '已找到该报告',
   infoConc: '文件一致性：未上传比对',
-  infoNote: '只核对了编号在本系统存在，并读出生成时保存的存证记录。要确认你手里这份 PDF 有没有被改过，请选择文件再核验一次。',
+  infoNote: '只核对了编号，未比对文件。',
   okTitle: '文件一致',
-  okConc: '你上传的 PDF 与存证记录里的这份报告逐字节相同（SHA-256 一致）。',
-  okNote: '这只能说明你手里的文件与生成时存证的那一份相同、此后没有被改过；它不说明报告结论本身为真。',
+  okNote: '文件与存证记录一致，自生成以来未被改动。',
   badTitle: '文件不一致',
-  badConc: '你上传的 PDF 与存证记录里的这份报告 SHA-256 不同。',
-  badNote: '常见原因：这份 PDF 被重新生成、打印另存、压缩或编辑过；或者你传的不是这一份文件——先核对报告编号是否一致。',
+  badNote: '这份 PDF 与存证记录不一致：可能被重新生成、另存、压缩或编辑过，也可能传错了文件。',
   noneTitle: '未找到该编号的报告',
   noneConc: '系统中没有编号为 {id} 的报告存证记录，也没有对应的报告文件。',
-  noneNote: '请核对编号是否完整、有没有抄错（编号形如 VL-20270102-153012-3efd03b4，后 8 位也可能是 noimg）。也可能是这份报告不在这台服务器上：换过部署环境，或报告目录被清理过。',
-  bLegacy: '旧报告无存证记录：这份报告生成于存证记录上线之前，没有保存生成时的 SHA-256。下面的哈希是根据服务器现存文件现算的，比对基准也是这个现算值——只能说明你手里的文件与服务器现存文件是否相同，不能说明文件自生成起没有被改过。',
+  noneNote: '请核对编号是否完整；也可能这份报告不在这台机器上。',
+  bLegacy: '旧报告无存证记录：以下为服务器现存文件的现算哈希，比对基准同为现算值。',
   bMissing: '存证记录还在，但服务器上找不到这份报告的 PDF 文件（可能已被删除或移走）。比对以存证记录里的 SHA-256 为准。',
   bAltered: '注意：服务器上存着的那份报告文件与存证记录不一致（文件可能被替换或损坏）。比对以存证记录里的 SHA-256 为准。',
   noImg: '无（该报告不含送检图指纹）',
@@ -218,9 +216,9 @@ function verdictOf(data) {
     return { cls: 'info', title: MSG.found, conc: MSG.infoConc, note: MSG.infoNote };
   }
   if (data.upload.matched === true) {
-    return { cls: 'ok', title: MSG.okTitle, conc: MSG.okConc, note: MSG.okNote };
+    return { cls: 'ok', title: MSG.okTitle, conc: MSG.okNote, note: '' };
   }
-  return { cls: 'bad', title: MSG.badTitle, conc: MSG.badConc, note: MSG.badNote };
+  return { cls: 'bad', title: MSG.badTitle, conc: MSG.badNote, note: '' };
 }
 function bannerOf(data) {
   if (!data || data.found !== true) { return ''; }
@@ -325,8 +323,8 @@ function renderResult(data) {
   var v = verdictOf(data);
   var vbox = el('div', 'vf-verdict vf-verdict--' + v.cls);
   vbox.appendChild(el('h3', 'vf-verdict__title', v.title));
-  vbox.appendChild(el('p', 'vf-verdict__conc', v.conc));
-  vbox.appendChild(el('p', 'vf-verdict__note', v.note));
+  if (v.conc) { vbox.appendChild(el('p', 'vf-verdict__conc', v.conc)); }
+  if (v.note) { vbox.appendChild(el('p', 'vf-verdict__note', v.note)); }
   box.appendChild(vbox);
 
   var banner = bannerOf(data);

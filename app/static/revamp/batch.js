@@ -94,7 +94,7 @@ var MSG = {
   doneFail: '，{failed} 张失败',
   doneSkip: '，{skipped} 张跳过',
   interrupted: '已中断 · 服务在批次处理中重启，未完成的张不会自动重跑',
-  estimate: '按每张约 3–4 秒粗估，剩余 {k} 张还需约 {a}–{b} 秒（仅供参考）。',
+  estimate: '剩余 {k} 张，约需 {a}–{b} 秒。',
   interruptedNote: '已完成的张与报告页链接仍然可用；未完成的张请重新选图再提交一批。',
   pollFail: '进度刷新失败：{reason}。正在重试…',
   pollStop: '进度刷新已停止：{reason}。下面是最后一次读到的状态；请确认服务在运行，再点「刷新状态」。',

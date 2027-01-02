@@ -20,20 +20,24 @@ body.is-locked{overflow:hidden}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 section[id],article[id],details[id]{scroll-margin-top:calc(var(--toc-h) + 16px)}
 .page{position:relative;width:100%;margin:0 auto;
-padding:30px clamp(16px,2.4vw,34px) 50px;min-height:100vh;
+padding:0 clamp(16px,2.4vw,34px) 50px;min-height:100vh;
 display:flex;flex-direction:column}
-.main{display:flex;flex-direction:column;width:100%;min-width:0}
-.nav{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;width:100%}
-.nav img{width:38px;height:38px;flex:0 0 auto}
-.nav b{font-family:var(--serif);font-size:21px;letter-spacing:.16em;font-weight:600;white-space:nowrap}
-.nav .sub{font-family:var(--mono);font-size:9.5px;letter-spacing:.26em;color:var(--dim);
-padding-left:12px;margin-left:2px;border-left:1px solid rgba(255,255,255,.14);white-space:nowrap}
-.nav .links{margin-left:auto;display:flex;align-items:center;gap:20px;flex:0 0 auto}
-.nav .links a{color:var(--dim-2);text-decoration:none;font-size:12.5px;letter-spacing:.04em;white-space:nowrap}
-.nav .links a:hover{color:var(--ink)}
-.nav .links .nav__cta{color:var(--teal);border:1px solid rgba(53,224,200,.45);
-background:rgba(53,224,200,.08);padding:6px 15px;border-radius:999px}
-.nav .links .nav__cta:hover{color:var(--ink);border-color:rgba(53,224,200,.7)}
+.main{display:flex;flex-direction:column;width:100%;min-width:0;padding-top:30px}
+/* ── 统一顶栏（2027-01-02 全站一致：品牌 + 唯一的「← 返回」；与工作台/看板/核验/批量四页顶栏等值，本表独立自带一份） ── */
+.rv-topbar{display:flex;align-items:center;gap:16px;padding:12px 0;
+border-bottom:1px solid rgba(248,248,245,.16);background:transparent;position:relative;z-index:30}
+.rv-brand{display:flex;align-items:center;gap:12px}
+.rv-brand__logo{width:46px;height:46px;display:block;flex:0 0 auto}
+.rv-brand__mark{font-family:var(--serif);font-size:32px;font-weight:900;line-height:1;letter-spacing:.04em}
+.rv-brand__sub{font-family:var(--mono);font-size:12px;letter-spacing:.2em;color:var(--dim);white-space:nowrap}
+.rv-topbar__spacer{flex:1 1 auto}
+.rv-topbar__back{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;
+height:40px;padding:0 18px;border:1px solid rgba(255,255,255,.18);border-radius:999px;
+color:var(--ink);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+font-size:13px;letter-spacing:.04em;text-decoration:none;
+white-space:nowrap;background:transparent}
+.rv-topbar__back:hover,.rv-topbar__back:focus-visible{border-color:rgba(255,255,255,.46);
+background:rgba(255,255,255,.06)}
 .hero,.api,.band,.foot,.toc{width:100%;max-width:1240px;margin-left:auto;margin-right:auto}
 .hero{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);
 gap:clamp(24px,3.2vw,56px);align-items:center;
@@ -395,10 +399,9 @@ padding:30px 0 26px;align-items:start}
 .toc__link{scroll-snap-align:start;padding:11px 10px}
 }
 @media (max-width:720px){
-.page{padding:22px 16px 34px}
-.nav .sub{font-size:8.5px;letter-spacing:.14em;padding-left:9px}
-.nav .links{gap:13px}
-.nav .links a{font-size:12px}
+.page{padding:0 16px 34px}
+.rv-brand{gap:12px;min-width:0}
+.rv-brand__sub{display:none}
 .hero{padding:24px 0 22px;gap:22px}
 .hero h1{font-size:clamp(28px,8vw,38px)}
 .hero__l{gap:14px}
@@ -428,8 +431,6 @@ background:rgba(123,97,255,.5);border-radius:999px}
 .demo__nav .demo__btn{flex:1}
 }
 @media (max-width:400px){
-.nav b{font-size:18px;letter-spacing:.1em}
-.nav .sub{display:none}
 .grp__count{display:none}
 .ep__path{font-size:14px}
 }

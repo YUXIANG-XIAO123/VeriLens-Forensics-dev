@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VeriLens · API 控制台（内测）</title>
 <meta name="description" content="VeriLens 明鉴 API 控制台（内测）：自助签发内测 API 密钥，查看本月用量与预估费用（示意）。内测阶段只计量，不收费。">
-<link rel="stylesheet" href="/static/revamp/console.css?v=20270101a">
-<script defer src="/static/revamp/console.js?v=20270101a"></script>
+<link rel="stylesheet" href="/static/revamp/console.css?v=20270102a">
+<script defer src="/static/revamp/console.js?v=20270102a"></script>
 </head>
 <body>
 
@@ -18,15 +18,14 @@
 
 <div class="page">
 
-  <header class="nav" aria-label="站点">
-  <img src="/static/revamp/assets/mark_mingjian.svg" alt="" width="38" height="38">
-  <b>明鉴</b><span class="nav__sub">API 控制台</span>
-  <nav class="nav__links" aria-label="主导航">
-  <a href="/">首页</a>
-  <a href="/workbench">工作台</a>
-  <a href="/developers">API 说明</a>
-  <a class="nav__cta" href="#create">创建密钥</a>
-  </nav>
+  <header class="rv-topbar">
+  <div class="rv-brand">
+  <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="" width="46" height="46">
+  <span class="rv-brand__mark">明鉴</span>
+  <span class="rv-brand__sub">API 控制台</span>
+  </div>
+  <span class="rv-topbar__spacer"></span>
+  <a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>
   </header>
 
   <main id="main">
@@ -38,12 +37,10 @@
   <span class="l1">领一把密钥，</span>
   <span class="l2">看本月用了多少</span>
   </h1>
-  <p class="hero__sub">密钥自助签发：创建时明文只显示一次，列表里只留前缀。带密钥调用 <code>POST /api/analyze</code> 并成功返回结论，计 1 次。</p>
-  <p class="ietp" role="note">内测阶段：以下套餐额度仅用于功能验证与演示，不产生费用、不扣款、不出账，也不是最终报价。</p>
+  <p class="hero__sub">创建密钥，按月查看用量与额度。</p>
+  <p class="hero__meta">内测阶段 · 不产生费用，不扣款，非最终报价</p>
   <div class="cta">
   <a class="btn btn--main" href="#create">创建密钥</a>
-  <a class="link" href="/developers">API 说明 →</a>
-  <a class="link" href="/workbench">工作台 →</a>
   </div>
   </section>
 
@@ -78,7 +75,6 @@
   </div>
 
   <p class="live" id="ovLive" role="status">正在读取本月用量…</p>
-  <p class="note">预估费用 = 各密钥所属套餐的月费 + 超出次数 × 超出单价（示意价），已撤销密钥在撤销前的当月用量也计入；已删除的记录连同它的当月用量一并移除、不再计入。内测阶段不产生任何实际费用；这不是账单，也不是报价。</p>
   </section>
 
   <!-- ══════════════ 02 创建密钥 ══════════════ -->
@@ -86,7 +82,6 @@
   <div class="sec__head">
   <p class="kick">02 / 创建密钥</p>
   <h2 class="sec__title" id="createTitle">新建一把密钥</h2>
-  <p class="lead">名称和用途只是给你自己看的标记；套餐决定每月能调多少次。</p>
   </div>
 
   <form class="form" id="createForm" novalidate>
@@ -108,10 +103,10 @@
   <label class="field__label" for="keyPlan">套餐</label>
   <select class="field__ctl" id="keyPlan" name="plan" aria-describedby="planHint errPlan">
   <option value="" disabled selected>请选择套餐</option>
-  <option value="trial" data-hint="内测邀请：每月 500 次，超出不允许（到额度返回 429）。不产生费用。">内测邀请 · 500 次/月 · 超出不允许</option>
-  <option value="metered" data-hint="按量付费：无含内次数，按 ¥0.50/次 示意计价；内测演示护栏 1,000 次/月，超出不允许（429）。不产生费用。">按量付费 · 内测演示护栏 1,000 次/月 · 超出不允许</option>
-  <option value="team" data-hint="团队版：每月含 5,000 次，超出按 ¥0.35/次 示意计费；内测期最多放行到 10,000 次，再超出返回 429。不产生费用。">团队版 · 5,000 次/月 · 超出按 ¥0.35/次 示意</option>
-  <option value="business" data-hint="业务版：每月含 30,000 次，超出按 ¥0.25/次 示意计费；内测期最多放行到 60,000 次，再超出返回 429。不产生费用。">业务版 · 30,000 次/月 · 超出按 ¥0.25/次 示意</option>
+  <option value="trial" data-hint="内测邀请：每月 500 次，超出不允许（到额度返回 429）。">内测邀请 · 500 次/月 · 超出不允许</option>
+  <option value="metered" data-hint="按量付费：无含内次数，按 ¥0.50/次 示意计价；内测演示护栏 1,000 次/月，超出不允许（429）。">按量付费 · 内测演示护栏 1,000 次/月 · 超出不允许</option>
+  <option value="team" data-hint="团队版：每月含 5,000 次，超出按 ¥0.35/次 示意计费；内测期最多放行到 10,000 次，再超出返回 429。">团队版 · 5,000 次/月 · 超出按 ¥0.35/次 示意</option>
+  <option value="business" data-hint="业务版：每月含 30,000 次，超出按 ¥0.25/次 示意计费；内测期最多放行到 60,000 次，再超出返回 429。">业务版 · 30,000 次/月 · 超出按 ¥0.25/次 示意</option>
   </select>
   <p class="field__hint" id="planHint">选一个套餐后，这里会显示它的月度额度与超出规则。</p>
   <p class="field__err" id="errPlan" role="alert"></p>
@@ -152,7 +147,7 @@
   <div class="keys__retry"><button type="button" class="btn-ghost" id="keysRetry" hidden>重试</button></div>
 
   <div class="keys__empty" id="keysEmpty" hidden>
-  <p>还没有密钥。在上面创建第一把——内测阶段的额度只用于功能验证与演示。</p>
+  <p>还没有密钥。在上面创建第一把。</p>
   <a class="btn" href="#create">去创建</a>
   </div>
 
@@ -174,7 +169,7 @@
   </table>
   </div>
 
-  <p class="note">密钥只保存哈希，页面不再显示明文；明文只在创建成功时出现一次。已撤销的记录可以删除：删除后这条记录与它的当月用量一并移除、不可恢复；启用中的密钥需先撤销才能删除。内测不支持修改套餐：要换档，撤销后按新套餐重建。</p>
+  <p class="note">密钥只保存哈希，明文只在创建时显示一次；启用中的密钥需先撤销才能删除。</p>
   </section>
 
   <!-- ══════════════ 04 快速接入 ══════════════ -->
@@ -182,7 +177,7 @@
   <div class="sec__head">
   <p class="kick">04 / 快速接入</p>
   <h2 class="sec__title" id="quickstartTitle">用它调用</h2>
-  <p class="lead">把密钥放在请求头 <code>X-API-Key</code> 里；不用再输入页面口令。</p>
+  <p class="lead">把密钥放在请求头 <code>X-API-Key</code> 里。</p>
   </div>
 
   <div class="qs" data-tabs>
@@ -255,20 +250,18 @@ console.log(body.data.final.score, body.data.final.risk_level, body.data.final.c
   </div>
   </div>
 
-  <p class="note">把 <code>vlk_你的密钥</code> 换成创建时复制的那一串；它只在创建时显示一次。</p>
-  <p class="note">密钥只放请求头：不要写进 URL、不要提交进代码仓库、不要贴到聊天记录。</p>
-  <p class="note">字段、判据与边界见 <a href="/developers">API 说明（/developers）</a>与仓库里的 <code>docs/API接入指南.md</code>。</p>
+  <p class="note">把 <code>vlk_你的密钥</code> 换成创建时复制的那一串，仅放在请求头；不要写进代码仓库或聊天记录。字段与边界见 <a href="/developers">API 说明</a>。</p>
   </section>
 
   <!-- ══════════════ 05 常见问题 ══════════════ -->
   <section class="sec" id="faq" aria-labelledby="faqTitle">
   <div class="sec__head">
   <p class="kick">05 / 常见问题</p>
-  <h2 class="sec__title" id="faqTitle">密钥与额度的口径</h2>
+  <h2 class="sec__title" id="faqTitle">常见问题</h2>
   </div>
 
   <div class="faq">
-  <details class="faq__q" open>
+  <details class="faq__q">
   <summary>密钥和页面口令是什么关系？</summary>
   <p>页面口令（HTTP Basic，服务端 <code>VERILENS_AUTH</code>）仍用来打开页面、也可以直接调接口；内测密钥只用来调用 <code>/api/*</code>，放在请求头 <code>X-API-Key</code>。带了有效密钥的接口请求不必再输入页面口令。管理密钥本身（创建、撤销、删除）不接受密钥——带密钥调管理接口一律 403。</p>
   </details>

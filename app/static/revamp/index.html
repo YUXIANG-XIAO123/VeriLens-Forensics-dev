@@ -15,7 +15,7 @@
   深链：?case_id=<案例>&filename=<已存证文件> 可直接分析该案例内文件（走 /api/analyze 的 JSON 模式）
 -->
 <link rel="stylesheet" href="../vendor/ak-ui.min.css">
-<link rel="stylesheet" href="revamp.css?v=20270101a">
+<link rel="stylesheet" href="revamp.css?v=20270102c">
 </head>
 <body data-ui-mode="general">
 <div class="rv-wrap">
@@ -37,6 +37,8 @@
       <span class="rv-health__dot" aria-hidden="true"></span><span id="healthText">运行环境需注意</span>
     </button>
     <a class="rv-topbar__link" href="/batch">批量送检</a>
+    <a class="rv-topbar__link" href="/dashboard">看板</a>
+    <a class="rv-topbar__link" href="/verify">核验</a>
     <a class="ak-button ak-button--action" id="toReport" href="/report" aria-disabled="true"
        tabindex="-1" title="送检并完成分析后可查看" style="text-decoration:none">查看报告页</a>
   </header>

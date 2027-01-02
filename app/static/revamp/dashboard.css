@@ -13,21 +13,16 @@
 .db-main{width:min(1200px,100%);margin:0 auto;padding:0 0 48px}
 :focus-visible{outline:2px solid var(--db-teal);outline-offset:2px}
 
-/* ── 顶栏（复用 .rv-topbar / .rv-brand，只补导航） ── */
-.db-nav{margin-left:auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.db-nav a{color:var(--db-dim);text-decoration:none;font-size:13px;letter-spacing:.04em;
-display:inline-flex;align-items:center;min-height:36px;white-space:nowrap;padding:0 2px}
-.db-nav a:hover{color:var(--db-ink)}
+/* ── 顶栏（复用 .rv-topbar / .rv-brand，本页不再自带导航条：顶栏只有「← 返回」由 revamp.css 提供） ── */
 
 /* ── 通用文字 ── */
 .db-kick{margin:0 0 8px;font-family:var(--db-mono);font-size:11px;letter-spacing:.2em;color:var(--db-dim)}
 .db-h1{margin:0 0 12px;font-size:clamp(28px,3.4vw,42px);line-height:1.2;font-weight:600;letter-spacing:.01em}
 .db-h2{margin:0 0 4px;font-size:clamp(20px,2.2vw,26px);font-weight:600;line-height:1.3}
 .db-sub{margin:0 0 14px;max-width:76ch;color:#C3C9D6;font-size:15px;line-height:1.75}
-.db-sub,.db-note,.db-hint,.db-list li,.db-card__d,.db-ev{overflow-wrap:anywhere}
+.db-sub,.db-hint,.db-card__d,.db-ev{overflow-wrap:anywhere}
 .db-sec{margin-top:26px;padding-top:22px;border-top:1px solid var(--db-line);scroll-margin-top:12px}
 .db-hint{margin:8px 0 0;color:var(--db-dim);font-size:12.5px;line-height:1.75}
-.db-note{margin:12px 0 0;color:#C3C9D6;font-size:13px;line-height:1.8}
 .db-empty{margin:10px 0 0;color:var(--db-dim);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 .db-alert{margin:12px 0 0;font-size:13px;line-height:1.7;color:var(--db-err);overflow-wrap:anywhere}
 .db-live{margin:8px 0 0;color:#B6D9F2;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
@@ -35,12 +30,7 @@ display:inline-flex;align-items:center;min-height:36px;white-space:nowrap;paddin
 
 /* ── 首屏 ── */
 .db-hero{padding:clamp(18px,3vh,32px) 0 4px}
-.db-hero .db-note[role="note"]{margin:0 0 18px;padding:13px 16px;border:1px solid rgba(245,179,85,.5);
-border-radius:12px;background:rgba(245,179,85,.10);color:#FBD9A6;font-size:13.5px;line-height:1.75}
 .db-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.db-link{color:var(--db-dim);text-decoration:none;font-size:13.5px;display:inline-flex;
-align-items:center;min-height:36px}
-.db-link:hover{color:var(--db-ink)}
 .db-stamp{margin-left:auto;font-family:var(--db-mono);font-size:12px;color:var(--db-dim);line-height:1.6;
 overflow-wrap:anywhere}
 
@@ -116,8 +106,6 @@ padding:9px 12px;border:1px solid var(--db-line);border-radius:12px;background:v
 overflow-wrap:anywhere}
 
 /* ── 口径与边界 + 页脚 ── */
-.db-list{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
-.db-list li{font-size:13px;color:#C3C9D6;line-height:1.8}
 .db-foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--db-line);
 font-size:12.5px;color:var(--db-dim);line-height:1.7;overflow-wrap:anywhere}
 .db-noscript{margin:0;padding:12px 16px;background:rgba(245,179,85,.10);color:#FBD9A6;
@@ -132,13 +120,11 @@ font-size:13px;line-height:1.7;border-bottom:1px solid var(--db-line)}
 /* ── ≤860：单列 + 控件加高到 44px，最近操作卡片化 ── */
 @media (max-width:860px){
   .db-main{width:100%}
-  .db-nav{gap:12px}
   .db-h1{font-size:clamp(24px,7vw,32px)}
   .db-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .db-cards{grid-template-columns:1fr}
-  .db-sub,.db-note,.db-hint,.db-card__d,.db-ev,.db-card__err{overflow-wrap:anywhere}
+  .db-sub,.db-hint,.db-card__d,.db-ev,.db-card__err{overflow-wrap:anywhere}
   .db-btn{min-height:44px}
-  .db-nav a{min-height:44px}
   .db-card__link{min-height:44px}
   .db-stamp{margin-left:0}
   .db-cols{gap:4px;height:150px}
@@ -146,4 +132,25 @@ font-size:13px;line-height:1.7;border-bottom:1px solid var(--db-line)}
   .db-ev{grid-template-columns:1fr}
   .db-ev__ts{white-space:normal}
   .db-row{grid-template-columns:minmax(0,100px) minmax(0,1fr) auto}
+}
+
+/* ── ≤720：顶栏规格五页一致（revamp.css 的手机端把品牌缩到 26px/1rem，功能页只要品牌 + 返回，
+   保留 46px 标与 2rem 明鉴，与 /console /developers 对齐，不换行不溢出） ── */
+@media (max-width:720px){
+  .rv-topbar{flex-wrap:nowrap;gap:12px;padding:12px 0;row-gap:0}
+  .rv-brand{gap:12px;min-width:0}
+  .rv-brand__logo{width:46px;height:46px}
+  .rv-brand__mark{font-size:32px;line-height:1}
+  .rv-brand__sub{display:none}
+  .rv-topbar__back{flex:0 0 auto}
+}
+
+/* ── 桌面（≥621px）：revamp.css 的「首屏收口」把顶栏品牌压到 40px / 1.75rem、padding 10px 16px；
+   功能页顶栏只有品牌 + 返回，按统一规格回到 46px / 2rem / 12px（与 /console /developers 同一份规格） ── */
+@media (min-width:621px){
+  .rv-topbar{padding:12px 0;gap:16px}
+  .rv-brand{gap:12px}
+  .rv-brand__logo{width:46px;height:46px}
+  .rv-brand__mark{font-size:32px}
+  .rv-brand__sub{font-size:.75rem}
 }

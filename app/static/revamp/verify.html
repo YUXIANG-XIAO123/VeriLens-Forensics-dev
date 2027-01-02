@@ -6,8 +6,8 @@
 <title>VeriLens · 明鉴 — 报告核验</title>
 <meta name="description" content="VeriLens 明鉴报告核验：输入报告编号，查看本系统保存的存证记录；上传手里的报告 PDF，比对 SHA-256 是否一致。只做文件一致性校验，不判断图像内容与结论真假。">
 <link rel="stylesheet" href="/static/vendor/ak-ui.min.css">
-<link rel="stylesheet" href="/static/revamp/revamp.css?v=20270101a">
-<link rel="stylesheet" href="/static/revamp/verify.css?v=20270102b">
+<link rel="stylesheet" href="/static/revamp/revamp.css?v=20270102c">
+<link rel="stylesheet" href="/static/revamp/verify.css?v=20270102c">
 </head>
 <body>
 
@@ -19,16 +19,12 @@
 
   <header class="rv-topbar">
     <div class="rv-brand">
-      <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="" width="34" height="34">
+      <img class="rv-brand__logo" src="/static/revamp/assets/mark_d1.svg" alt="" width="46" height="46">
       <span class="rv-brand__mark">明鉴</span>
       <span class="rv-brand__sub">报告核验</span>
     </div>
-    <nav class="vf-nav" aria-label="站点导航">
-      <a href="/workbench">工作台</a>
-      <a href="/batch">批量送检</a>
-      <a href="/verify" aria-current="page">存证核验</a>
-      <a href="/developers">API 说明</a>
-    </nav>
+    <span class="rv-topbar__spacer"></span>
+    <a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>
   </header>
 
   <main class="vf-main" id="main">
@@ -37,11 +33,9 @@
     <section class="vf-hero" id="top" aria-labelledby="heroTitle">
       <p class="vf-kick">存证核验 · 报告自证</p>
       <h1 class="vf-h1" id="heroTitle">这份报告是不是系统出的，有没有被改过</h1>
-      <p class="vf-sub">输入报告编号，看本系统保存的存证记录；手里有 PDF 的话一并上传，系统会现算它的 SHA-256 与存证记录比对，给出「一致」或「不一致」。</p>
-      <p class="vf-note" role="note">能证明的：这份报告由本系统生成、编号对应得上、文件自本次计算那一刻起与存证记录一致。不能证明的：送检图片在送检前是否真实、报告结论本身对不对——核验只关文件，不判内容。</p>
+      <p class="vf-sub">输入报告编号，核验报告是否由本系统出具、文件有没有被改动。</p>
       <div class="vf-cta">
         <a class="vf-btn vf-btn--main" href="#lookup">输入报告编号</a>
-        <a class="vf-link" href="/workbench">工作台 →</a>
       </div>
     </section>
 
@@ -55,24 +49,22 @@
       <div class="vf-form">
         <label class="vf-label" for="verifyId">报告编号</label>
         <input class="vf-input" type="text" id="verifyId" name="report_id" placeholder="VL-20270102-153012-3efd03b4" autocomplete="off" spellcheck="false" aria-describedby="idHint">
-        <p class="vf-hint" id="idHint">形如 VL-20270102-153012-3efd03b4：VL- 前缀 + 8 位日期 + 6 位时间 + 8 位十六进制（送检原图指纹的前 8 位）；报告不含送检图指纹时，后 8 位是 noimg。可以直接粘贴整段含编号的文字，会自动提取第一处匹配。</p>
+        <p class="vf-hint" id="idHint">可直接粘贴含编号的整段文字。</p>
         <p class="vf-err" id="idErr" role="alert"></p>
 
         <label class="vf-label" for="verifyFile">报告 PDF（选填）</label>
         <label class="vf-drop" for="verifyFile">
           <span class="vf-drop__main">点击选择你手里的报告 PDF</span>
-          <span class="vf-drop__sub">只比对文件：读进服务器内存算一次 SHA-256，不落盘、不归档。单个文件 ≤ 24MB。</span>
+          <span class="vf-drop__sub">单个 PDF ≤ 24MB。</span>
           <input class="vf-file" type="file" id="verifyFile" accept=".pdf,application/pdf">
         </label>
-        <p class="vf-name" id="fileName">未选择文件（只核对编号，不比对文件）</p>
+        <p class="vf-name" id="fileName">未选择文件</p>
         <button type="button" class="vf-btn vf-btn--ghost" id="fileClear" hidden>不比对文件</button>
         <p class="vf-err" id="fileErr" role="alert"></p>
 
         <button type="button" class="vf-btn vf-btn--main vf-submit" id="verifySubmit">核验</button>
-        <p class="vf-hint">不上传 PDF 也能查：只核对编号是否存在，并列出存证信息。</p>
         <p class="vf-alert" id="verifyAlert" role="alert"></p>
         <p class="vf-live" id="verifyLive" role="status" aria-live="polite"></p>
-        <p class="vf-note">报告编号是可以分享的：拿到编号的人只能看到本页列出的摘要（生成时间、送检文件名、原图 SHA-256、可疑度、风险档、证据解读、实际内核与报告文件的 SHA-256），看不到原图、证据图、下载链接，也看不到服务器上的存放路径。</p>
       </div>
     </section>
 
@@ -87,43 +79,15 @@
       <div class="vf-result" id="resultBox" hidden></div>
     </section>
 
-    <!-- ══════════ 03 边界 ══════════ -->
-    <section class="vf-sec" id="boundary" aria-labelledby="boundaryTitle">
-      <div class="vf-sec__head">
-        <p class="vf-kick">03 / 边界</p>
-        <h2 class="vf-h2" id="boundaryTitle">能证明什么，不能证明什么</h2>
-      </div>
-
-      <div class="vf-bound">
-        <div class="vf-bound__col">
-          <h3 class="vf-h3">能证明的</h3>
-          <ul class="vf-list">
-            <li>编号对应的报告由本系统生成：服务器上保存着这份报告的存证记录与 PDF 文件。</li>
-            <li>你上传的 PDF 与存证的那一份逐字节相同（SHA-256 一致时）——它自生成以来没有被改过。</li>
-            <li>核验页显示的结论数值（可疑度、风险档、证据解读、实际内核）就是生成时写进存证记录的那一份——只读记录，不重算。</li>
-          </ul>
-        </div>
-        <div class="vf-bound__col">
-          <h3 class="vf-h3">不能证明的</h3>
-          <ul class="vf-list">
-            <li>送检图片在被送检之前是否真实：哈希只证明文件自计算那一刻起没有变，证明不了图片是何时、由谁、用什么方式得到的。</li>
-            <li>结论对不对：可疑度与风险档是自动流程给出的辅助线索，最终认定需要人工复核。</li>
-            <li>你没上传文件时，无法判断你手里那份 PDF 有没有被改过。</li>
-            <li>核验只是一致性比对：没有人「认证」过这份报告，它也不替你判断报告内容的真假。</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- ══════════ 04 常见问题 ══════════ -->
+    <!-- ══════════ 03 常见问题 ══════════ -->
     <section class="vf-sec" id="faq" aria-labelledby="faqTitle">
       <div class="vf-sec__head">
-        <p class="vf-kick">04 / 常见问题</p>
+        <p class="vf-kick">03 / 常见问题</p>
         <h2 class="vf-h2" id="faqTitle">常见问题</h2>
       </div>
 
       <div class="vf-faq">
-        <details class="vf-faq__q" open>
+        <details class="vf-faq__q">
           <summary>存证记录里记了什么？</summary>
           <p>生成这一份报告时，系统在同一目录下写了一份存证记录：报告编号、生成时间、送检文件名、送检原图的 SHA-256（无图的报告没有）、可疑度、风险档、证据解读的那一句结论、实际内核的中文显示名，以及报告 PDF 自身的 SHA-256 与字节数。核验时只是把这份记录读出来给你看，不会重新算结论。</p>
         </details>
@@ -150,10 +114,10 @@
       </div>
     </section>
 
-    <footer class="vf-foot">核验只做文件一致性比对，不判断图片内容与结论真假；结论为辅助线索，最终认定需人工复核。</footer>
+    <footer class="vf-foot">核验只比对文件，不判断图片内容与结论真假；结论为辅助线索，最终认定需人工复核。</footer>
   </main>
 </div>
 
-<script defer src="/static/revamp/verify.js?v=20270102b"></script>
+<script defer src="/static/revamp/verify.js?v=20270102c"></script>
 </body>
 </html>
