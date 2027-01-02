@@ -175,7 +175,7 @@ def test_asset_versions_match():
     css_v = re.search(r'console\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'console\.js\?v=([^"]+)"', src).group(1)
     assert css_v and js_v and css_v == js_v, (css_v, js_v)
-    assert css_v == "20270102a"
+    assert css_v == "20270102b"
     assert re.search(r"<script[^>]+defer[^>]+console\.js\?v=", src)
 
 

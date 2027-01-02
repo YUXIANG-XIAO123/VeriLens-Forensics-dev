@@ -136,8 +136,8 @@ def test_dashboard_route_serves_page(env):
     body = resp.get_data(as_text=True)
     assert PAGE_TITLE in body
     for needle in ("/static/vendor/ak-ui.min.css",
-                   "/static/revamp/revamp.css?v=20270102c",
-                   "/static/revamp/dashboard.css?v=20270102a",
+                   "/static/revamp/revamp.css?v=20270102d",
+                   "/static/revamp/dashboard.css?v=20270102b",
                    "/static/revamp/dashboard.js?v=20270102b"):
         assert needle in body, needle
     assert "<base" not in body

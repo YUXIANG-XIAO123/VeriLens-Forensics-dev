@@ -214,8 +214,8 @@ def test_dashboard_route_serves_page():
     body = resp.get_data(as_text=True)
     assert "<title>VeriLens · 明鉴 — 运营看板</title>" in body
     for needle in ("/static/vendor/ak-ui.min.css",
-                   "/static/revamp/revamp.css?v=20270102c",
-                   "/static/revamp/dashboard.css?v=20270102a",
+                   "/static/revamp/revamp.css?v=20270102d",
+                   "/static/revamp/dashboard.css?v=20270102b",
                    "/static/revamp/dashboard.js?v=20270102b"):
         assert needle in body, needle
     assert re.search(r'<script[^>]+defer[^>]+dashboard\.js\?v=', body)
@@ -269,8 +269,8 @@ def test_asset_versions_align_and_revamp_js_not_loaded():
     src = _page()
     css_v = re.search(r'dashboard\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'dashboard\.js\?v=([^"]+)"', src).group(1)
-    assert css_v == "20270102a" and js_v == "20270102b", (css_v, js_v)
-    assert "revamp.css?v=20270102c" in src
+    assert css_v == js_v == "20270102b", (css_v, js_v)
+    assert "revamp.css?v=20270102d" in src
     assert "revamp.js" not in src
     assert re.search(r"<script[^>]+defer[^>]+dashboard\.js\?v=", src)
 

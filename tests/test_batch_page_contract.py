@@ -3,8 +3,8 @@
 
 守六件事：
 1. **自包含**：无外域资源、无站外链接、无框架字样、无 CDN / 字体、无 `<form>`、无内联脚本；
-2. **体积与版本**：三件套不超预算、`batch.css?v=` == `batch.js?v=` == `20270102b`、
-   `revamp.css?v=20270102c` 与 `revamp.js?v=20261231c` 在位、脚本 `defer`；
+2. **体积与版本**：三件套不超预算、`batch.css?v=` == `batch.js?v=` == `20270102c`、
+   `revamp.css?v=20270102d` 与 `revamp.js?v=20261231c` 在位、脚本 `defer`；
 3. **结构**：六个区块 id 齐全且 id 唯一、钩子 id 全在、FAQ 恰 8 条且默认全收起、
    结果表 8 列 `c1..c8` + `caption` + `scope="col"`、无障碍角色齐；
 4. **文案逐字**：PRD §5.1 的状态/错误句 + §4.3 的成稿句（HTML 可见文本或 JS 源码出现均算）；
@@ -149,9 +149,9 @@ def test_batch_route_serves_page():
     assert resp.status_code == 200
     assert resp.mimetype == "text/html"
     body = resp.get_data(as_text=True)
-    for needle in ("批量送检", "/static/revamp/batch.css?v=20270102b",
-                   "/static/revamp/batch.js?v=20270102b",
-                   "/static/revamp/revamp.css?v=20270102c",
+    for needle in ("批量送检", "/static/revamp/batch.css?v=20270102c",
+                   "/static/revamp/batch.js?v=20270102c",
+                   "/static/revamp/revamp.css?v=20270102d",
                    "/static/revamp/revamp.js?v=20261231c"):
         assert needle in body, needle
     assert re.search(r"<script[^>]+defer[^>]+batch\.js\?v=", body)
@@ -213,13 +213,13 @@ def test_page_has_no_inline_script():
 
 # ------------------------------------------------------------------ 2 版本与体积
 def test_asset_versions_match():
-    """`batch.css?v=` 与 `batch.js?v=` 相等且为 `20270102a`；两个共享资源版本在位。"""
+    """`batch.css?v=` 与 `batch.js?v=` 相等且为 `20270102c`；两个共享资源版本在位。"""
     src = _page()
     css_v = re.search(r'batch\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'batch\.js\?v=([^"]+)"', src).group(1)
     assert css_v and js_v and css_v == js_v, (css_v, js_v)
-    assert css_v == "20270102b"
-    assert 'revamp.css?v=20270102c' in src
+    assert css_v == "20270102c"
+    assert 'revamp.css?v=20270102d' in src
     assert 'revamp.js?v=20261231c' in src
     assert re.search(r"<script[^>]+defer[^>]+batch\.js\?v=", src)
 
@@ -544,7 +544,7 @@ def test_revamp_css_has_topbar_link_and_versions_align():
     tail = css[css.index(".rv-topbar__link") :]
     assert "@media (max-width: 860px)" in tail
     for page in (INDEX, REPORT):
-        assert 'revamp.css?v=20270102c' in _src(page), page.name
+        assert 'revamp.css?v=20270102d' in _src(page), page.name
         assert "revamp.css?v=20261231c" not in _src(page), page.name
     # report 只改版本号，不加额外交互
     assert 'href="/batch"' not in _src(REPORT)

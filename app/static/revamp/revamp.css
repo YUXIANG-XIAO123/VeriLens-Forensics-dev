@@ -104,7 +104,7 @@ body {
 .rv-brand__mark sup { color: var(--ak-signal-action); font-size: .8rem; letter-spacing: var(--ak-type-wide); }
 .rv-brand__sub { color: var(--ak-text-secondary); font-family: var(--ak-font-mono); font-size: 12px; letter-spacing: var(--ak-type-wide); white-space: nowrap; }
 .rv-topbar__spacer { flex: 1 1 auto; }
-.rv-topbar .ak-button { width: auto; height: 40px; padding: 0 var(--ak-space-5); font-size: .8125rem; }
+.rv-topbar .ak-button { width: auto; height: 40px; padding: 0 var(--ak-space-5); font-size: .8125rem; box-sizing: border-box; }
 /* 2027-01-02 全局界面统一：功能页顶栏只留「← 返回」回封面，规格五页一致（46px 标 / 2rem 明鉴 / 40px 胶囊） */
 .rv-topbar__back {
   margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
@@ -1517,11 +1517,9 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
 @media (max-width: 720px) {
   .rv-wrap { padding: 10px 10px 18px; gap: 12px; }
 
-  /* 页头：只留图形标 + 模式开关 + 报告按钮，文字标识隐藏 */
+  /* 页头：品牌尺寸不缩（2027-01-02 第二轮统一 46 / 32，与桌面同值），只藏副标与上标 */
   .rv-topbar { flex-wrap: wrap; gap: 8px; padding: 8px 0; row-gap: 6px; }
   .rv-brand { gap: 8px; min-width: 0; }
-  .rv-brand__logo { width: 26px; height: 26px; }
-  .rv-brand__mark { font-size: 1rem; line-height: 1.1; }
   .rv-brand__mark sup { display: none; }
   .rv-brand__sub { display: none; }
   .rv-prochip { display: none; }
@@ -1565,7 +1563,6 @@ body[data-ui-mode="pro"] .rv-lab .rv-kv--side {
 
 /* 超窄（≤ 380）再收一档 */
 @media (max-width: 380px) {
-  .rv-brand__mark { font-size: .9rem; }
   .rv-mode__btn { padding: 6px 9px; }
 }
 
@@ -2326,12 +2323,13 @@ body:not([data-ui-mode="pro"]) .rv-mode__thumb::after {
 /* ---------- A. 首屏收口（仅桌面宽度，移动端保留原有单列排版） ---------- */
 @media (min-width: 621px) {
   .rv-wrap { width: min(1560px, 100%); min-height: 100vh; display: flex; flex-direction: column; padding: 0 22px 14px; }
-  .rv-topbar { padding: 10px 16px; gap: 12px; }
-  .rv-brand { gap: 10px; }
-  .rv-brand__logo { height: 40px; width: 40px; }
-  .rv-brand__mark { font-size: 1.75rem; }
-  .rv-brand__sub { font-size: .72rem; }
-  .rv-topbar .ak-button { height: 36px; padding: 0 16px; font-size: .8125rem; }
+  /* 2027-01-02 第二轮：顶栏规格五页 + 工作台/报告页统一（46 / 32 / 12 / 按钮 40 / 上下内边距 12 → 顶栏 71px） */
+  .rv-topbar { padding: 12px 0; gap: 16px; }
+  .rv-brand { gap: 12px; }
+  .rv-brand__logo { width: 46px; height: 46px; }
+  .rv-brand__mark { font-size: 32px; }
+  .rv-brand__sub { font-size: 12px; }
+  .rv-topbar .ak-button { height: 40px; padding: 0 18px; font-size: 13px; box-sizing: border-box; }
   .rv-mode { height: 38px; }
 
   .rv-nav { margin: 12px 0; }

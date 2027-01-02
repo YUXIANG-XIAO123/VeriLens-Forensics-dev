@@ -7,9 +7,13 @@
    的 `<header class="rv-topbar">` 结构完全一致 —— 品牌（46px mark + 明鉴 + 页面副标题）
    + spacer + 唯一的 `<a class="rv-topbar__back" href="/">← 返回</a>`；
    `db-nav / vf-nav / bt-nav / nav__links / class="nav"` 这些「每页一套导航」的残留清零。
-2. **同一套尺寸**：`revamp.css`（看板/核验/批量 + 工作台/报告）、`console.css`、`api_docs.css`
-   三份独立样式表里的顶栏规则等值（返回按钮 40px 高 / 999px 圆角 / 左右 18px；logo 46px；
-   明鉴 32px；字号写 px 而不是 rem —— 两套页面 html 字号基准不同，rem 会渲染出两个值）。三份都要在、都要对。
+2. **同一套尺寸 + 同一套几何**：`revamp.css`（看板/核验/批量 + 工作台/报告）、`console.css`、
+   `api_docs.css` 三份独立样式表里的顶栏规格逐项等值（logo 46px、明鉴 32px、副标 12px、返回按钮
+   40px 高 / 999px 圆角 / 左右 18px / 13px 字），且**所有同名规则**都只能是这个值（不许留 40px / 1.75rem /
+   26px 这类收口或移动端缩小）；顶栏几何容器 `.rv-wrap` 也必须三份等值（min(1560px,100%) + 左右 22px
+   + `scrollbar-gutter:stable both-edges`），否则切页顶栏会左右跳。
+   字号一律写 px 而不是 rem —— 远端 `html` 字号基准不同（16px / 15px / 15px），同一个 `2rem` 会渲染成
+   32px 与 30px。
 3. **封面只留 3 个入口**：`cover.html` 顶部只有品牌（无 `<nav>`、无链接），下方 CTA 恰 3 条，
    href 精确等于 `["/workbench", "/batch", "/developers"]`；封面不再出现 /verify /dashboard /console。
 4. **可达性不倒退**：工作台顶栏 → 看板 / 批量送检（+ 核验）；报告页 → 核验；API 说明 → 控制台。
@@ -109,9 +113,23 @@ def _visible(text: str) -> str:
     return html_lib.unescape(text)
 
 
+def _rules(css: str, selector: str) -> list:
+    """同名选择器的**全部**规则（跨媒体查询），按出现顺序。"""
+    out = []
+    for found in re.finditer(r"(?m)(?:^|[}{,])\s*%s\s*\{([^{}]*)\}" % re.escape(selector), css):
+        rule = {}
+        for part in found.group(1).split(";"):
+            if ":" not in part:
+                continue
+            prop, value = part.split(":", 1)
+            rule[prop.strip()] = re.sub(r"\s+", " ", value).strip()
+        out.append(rule)
+    return out
+
+
 def _rule(css: str, selector: str) -> dict:
     """取出某个选择器的第一条规则，返回去空白的 `属性 -> 值` 表。"""
-    found = re.search(r"(?m)(?:^|[},])\s*%s\s*\{([^{}]*)\}" % re.escape(selector), css)
+    found = re.search(r"(?m)(?:^|[}{,])\s*%s\s*\{([^{}]*)\}" % re.escape(selector), css)
     assert found, "样式表里找不到 %s 规则" % selector
     out = {}
     for part in found.group(1).split(";"):
@@ -189,6 +207,63 @@ def test_three_stylesheets_share_the_same_topbar_metrics():
     assert buckets[0] == buckets[1] == buckets[2], buckets
 
 
+def test_no_stale_brand_size_overrides_left():
+    """同名规则里不许再留第二套品牌尺寸（收口 40px/1.75rem、移动端 26px/1rem 之类）。
+
+    2027-01-02 第二轮：revamp.css 的 `@media (min-width:621px)` 收口与 `@media (max-width:720px)`
+    曾把品牌压小，和 `/console` `/developers` 差一截；现在所有断点都必须是 46 / 32 / 12 / 40。
+    """
+    sheets = {name: _read(name) for name in ("revamp.css", "console.css", "api_docs.css")}
+    for name, css in sheets.items():
+        logos = _rules(css, ".rv-brand__logo")
+        assert logos, name
+        for rule in logos:
+            assert rule.get("width") == "46px" and rule.get("height") == "46px", (name, rule)
+        marks = [r for r in _rules(css, ".rv-brand__mark") if "font-size" in r]
+        assert marks, name
+        for rule in marks:
+            assert rule.get("font-size") == "32px", (name, rule)
+        subs = [r for r in _rules(css, ".rv-brand__sub") if "font-size" in r]
+        assert subs, name
+        for rule in subs:
+            assert rule.get("font-size") == "12px", (name, rule)
+        backs = [r for r in _rules(css, ".rv-topbar__back") if "height" in r]
+        assert backs, name
+        for rule in backs:
+            assert rule.get("height") == "40px", (name, rule)
+        tops = [r for r in _rules(css, ".rv-topbar") if "padding" in r]
+        assert tops, name
+        # 上下内边距 12px（左右可以随容器走 0 / 24px）
+        assert any(r["padding"].split()[:1] == ["12px"] for r in tops), (name, tops)
+
+
+def test_page_css_files_do_not_shrink_brand_at_720():
+    """三个功能页自己的样式表不许再塞「第 621 / 720 断点把品牌改小」的补丁（统一由 revamp.css 给）。"""
+    for name in ("dashboard.css", "verify.css", "batch.css"):
+        css = _read(name)
+        for rule in _rules(css, ".rv-brand__logo") + _rules(css, ".rv-brand__mark") + _rules(css, ".rv-brand__sub"):
+            assert "font-size" not in rule or rule.get("font-size") == "32px", (name, rule)
+            assert "width" not in rule or rule.get("width") == "46px", (name, rule)
+
+
+def test_same_geometry_container_across_pages():
+    """顶栏几何容器 `.rv-wrap` 三份等值：切页时顶栏左右不跳（这是用户点名的「跳舞」）。"""
+    sheets = {name: _read(name) for name in ("revamp.css", "console.css", "api_docs.css")}
+    for name, css in sheets.items():
+        wrappers = _rules(css, ".rv-wrap")
+        assert any((r.get("width") or "").replace(" ", "") == "min(1560px,100%)"
+                   and (r.get("padding") or "").replace(" ", " ").startswith("0 22px")
+                   for r in wrappers), (name, wrappers)
+        squeezed = css.replace(" ", "").replace("\n", "")
+        assert "scrollbar-gutter:stableboth-edges" in squeezed, name
+        assert "overflow-y:scroll" in squeezed, name
+        assert any(r.get("margin") == "0 auto" for r in wrappers), name
+    # 页面结构：header 必须落在 .rv-wrap 里（五个功能页一致）
+    for page, _sub, _js in FUNCTION_PAGES:
+        src = _read(page)
+        assert re.search(r'<div class="rv-wrap">\s*<header class="rv-topbar">', src), page
+
+
 def test_console_and_api_docs_do_not_import_revamp():
     """两页是独立样式表：顶栏那份规则是自己带的（不引 revamp.css / 不改联）。"""
     for name, other in (("console.css", "api_docs.css"), ("api_docs.css", "console.css")):
@@ -214,7 +289,9 @@ def test_cover_is_brand_only_with_three_entries():
     # 品牌规格与内页一致：46px 图形标 + 明鉴 2rem/900 + 单色副标
     assert 'class="brandmark"' in src and 'width="46" height="46"' in src
     squeezed = re.sub(r"\s+", "", src)
-    assert "font-size:2rem" in squeezed   # 封面 html 字号基准 16px → 2rem = 32px，与内页同值
+    # 封面根字号 15px：这里全部写 px，2rem 会变成 30px、.75rem 变成 11.25px（与内页 32/12 差一截）
+    assert "font-size:32px" in squeezed and "font-size:12px" in squeezed
+    assert "font-size:2rem" not in squeezed and "font-size:.75rem" not in squeezed
     assert "font-weight:900" in squeezed
     assert "width:46px" in squeezed
 

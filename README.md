@@ -6,7 +6,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/%E5%86%85%E6%A0%B8-7-6E40C9" alt="7 个内核">
-  <img src="https://img.shields.io/badge/tests-1341%20passed-1F883D" alt="1341 项测试通过">
+  <img src="https://img.shields.io/badge/tests-1344%20passed-1F883D" alt="1344 项测试通过">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -160,7 +160,7 @@ scripts\启动_仅本机.bat
 app/                  Flask 应用、路由与服务编排
 app/static/revamp/    工作台前端（通用 / 专业双视图）
 forensics/            取证内核、融合决策、证据解读
-tests/                1341 项测试与样本清单
+tests/                1344 项测试与样本清单
 docs/                 验收记录、评测、决策与协作规范
 scripts/              启动与运维脚本
 ```
@@ -176,7 +176,7 @@ scripts/              启动与运维脚本
 | [docs/测试记录_20270102.md](docs/测试记录_20270102.md) | 自动化测试记录（853 通过、1 跳过；批量送检，2027-01-02） |
 | [docs/测试记录_20270102_存证核验.md](docs/测试记录_20270102_存证核验.md) | 自动化测试记录（1043 通过、1 跳过；报告存证核验，2027-01-02） |
 | [docs/测试记录_20270102_运营看板.md](docs/测试记录_20270102_运营看板.md) | 自动化测试记录（1283 通过、1 跳过；全站运营看板，2027-01-02） |
-| [docs/测试记录_20270102_全局界面统一.md](docs/测试记录_20270102_全局界面统一.md) | 自动化测试记录（1341 通过、1 跳过；全局界面与文案统一，2027-01-02） |
+| [docs/测试记录_20270102_全局界面统一.md](docs/测试记录_20270102_全局界面统一.md) | 自动化测试记录（1344 通过、1 跳过；全局界面与文案统一，2027-01-02） |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A 验收记录 |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | 深度与传统通道对比 |
 | [docs/四内核能力矩阵_20260918.md](docs/四内核能力矩阵_20260918.md) | 内核能力矩阵 |

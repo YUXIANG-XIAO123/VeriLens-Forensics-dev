@@ -140,23 +140,10 @@ font-size:13px;line-height:1.7;border-bottom:1px solid var(--vf-line)}
   .vf-copy{min-height:44px}
 }
 
-/* ── ≤720：顶栏规格五页一致（revamp.css 的手机端把品牌缩到 26px/1rem，功能页只要品牌 + 返回，
-   保留 46px 标与 2rem 明鉴，与 /console /developers 对齐，不换行不溢出） ── */
+/* ── ≤720：功能页顶栏只有品牌 + 返回，不换行（品牌尺寸 46/32 由 revamp.css 统一给，副标隐藏与 /console 一致） ── */
 @media (max-width:720px){
   .rv-topbar{flex-wrap:nowrap;gap:12px;padding:12px 0;row-gap:0}
   .rv-brand{gap:12px;min-width:0}
-  .rv-brand__logo{width:46px;height:46px}
-  .rv-brand__mark{font-size:32px;line-height:1}
   .rv-brand__sub{display:none}
   .rv-topbar__back{flex:0 0 auto}
-}
-
-/* ── 桌面（≥621px）：revamp.css 的「首屏收口」把顶栏品牌压到 40px / 1.75rem、padding 10px 16px；
-   功能页顶栏只有品牌 + 返回，按统一规格回到 46px / 2rem / 12px（与 /console /developers 同一份规格） ── */
-@media (min-width:621px){
-  .rv-topbar{padding:12px 0;gap:16px}
-  .rv-brand{gap:12px}
-  .rv-brand__logo{width:46px;height:46px}
-  .rv-brand__mark{font-size:32px}
-  .rv-brand__sub{font-size:.75rem}
 }

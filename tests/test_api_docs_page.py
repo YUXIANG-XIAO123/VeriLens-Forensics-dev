@@ -255,7 +255,7 @@ def test_asset_versions_match():
     js_v = re.search(r'api_docs\.js\?v=([^"]+)"', src).group(1)
     assert css_v and js_v, (css_v, js_v)
     # 2027-01-02：只改了顶栏样式（css），js 未动 → 两个版本号不再相等
-    assert css_v == "20270102a" and js_v == "20261231a", (css_v, js_v)
+    assert css_v == "20270102b" and js_v == "20261231a", (css_v, js_v)
     assert re.search(r"<script[^>]+defer[^>]+api_docs\.js\?v=", src)
 
 

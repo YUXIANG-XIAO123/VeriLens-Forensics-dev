@@ -3,7 +3,7 @@
 
 守五件事：
 1. **自包含**：无外域资源、无站外链接、无框架字样、无 `<form>`、无内联脚本/样式；
-2. **体积与版本**：三件套不超预算、`verify.css?v=` == `verify.js?v=` == `20270102c`、脚本 `defer`；
+2. **体积与版本**：三件套不超预算、`verify.css?v=` == `verify.js?v=` == `20270102d`、脚本 `defer`；
 3. **结构**：4 区块 + 12 钩子 id 齐全、id 全页唯一、FAQ 恰 6 条且默认全收起、无障碍属性在位；
 4. **文案逐字**：PRD §5 成稿逐条在位、§5.3 状态/错误句在 JS 源码、禁用词 0 命中；
 5. **纪律**：JS 无注入 API / 无浏览器存储 / 无系统对话框 / 纯 ES5 / 必需实现针；CSS 无越界写法。
@@ -166,9 +166,9 @@ def test_verify_route_serves_page():
     assert resp.mimetype == "text/html"
     body = resp.get_data(as_text=True)
     assert "<title>VeriLens · 明鉴 — 报告核验</title>" in body
-    for needle in ("/static/revamp/verify.css?v=20270102c",
-                   "/static/revamp/verify.js?v=20270102c",
-                   "/static/revamp/revamp.css?v=20270102c",
+    for needle in ("/static/revamp/verify.css?v=20270102d",
+                   "/static/revamp/verify.js?v=20270102d",
+                   "/static/revamp/revamp.css?v=20270102d",
                    "/static/vendor/ak-ui.min.css"):
         assert needle in body, needle
     assert re.search(r"<script[^>]+defer[^>]+verify\.js\?v=", body)
@@ -220,8 +220,8 @@ def test_asset_versions_align_and_revamp_js_not_loaded():
     src = _page()
     css_v = re.search(r'verify\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'verify\.js\?v=([^"]+)"', src).group(1)
-    assert css_v == js_v == "20270102c", (css_v, js_v)
-    assert "revamp.css?v=20270102c" in src
+    assert css_v == js_v == "20270102d", (css_v, js_v)
+    assert "revamp.css?v=20270102d" in src
     assert "revamp.js" not in src
     assert re.search(r"<script[^>]+defer[^>]+verify\.js\?v=", src)
 
@@ -444,7 +444,7 @@ def test_report_has_footer_link_and_success_panel_link():
     assert "encodeURIComponent(info.report_id" in src
     assert ">核验这份报告</a>" in src
     assert 'href="/batch"' not in src
-    assert "revamp.css?v=20270102c" in src
+    assert "revamp.css?v=20270102d" in src
     assert "revamp.js?v=20261231c" in src
 
 

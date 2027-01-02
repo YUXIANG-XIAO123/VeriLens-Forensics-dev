@@ -30,6 +30,12 @@ padding:0 clamp(16px,4vw,40px) 46px;min-height:100vh;display:flex;flex-direction
 .noscript{max-width:1200px;margin:0 auto;padding:14px clamp(16px,4vw,40px);
 color:var(--warn);font-size:14px;border-bottom:1px solid var(--line)}
 
+/* ── 顶栏几何容器（2027-01-02 第二轮）：与工作台/看板/核验/批量同一套（min(1560,100%) / 左右 22px /
+   html 两侧留滚动条槽），切页时顶栏不会左右跳 126px。正文容器（.page 的 max-width）不在这里动。 ── */
+html{overflow-y:scroll;scrollbar-gutter:stable both-edges}
+.rv-wrap{width:min(1440px,100%);margin:0 auto;padding:0 24px;box-sizing:border-box}
+@media (min-width:621px){.rv-wrap{width:min(1560px,100%);padding:0 22px}}
+
 /* ── 统一顶栏（2027-01-02 全站一致：品牌 + 唯一的「← 返回」；与工作台/看板/核验/批量四页顶栏等值，本表独立自带一份） ── */
 .rv-topbar{display:flex;align-items:center;gap:16px;padding:12px 0;
 border-bottom:1px solid rgba(248,248,245,.16);background:transparent;position:relative;z-index:30}
@@ -254,9 +260,8 @@ padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--ca
 
 /* ── ≤720：顶栏规格五页一致（46px 标 + 2rem 明鉴 + 返回按钮，副标题在窄屏隐藏，不换行不溢出） ── */
 @media (max-width:720px){
+.rv-wrap{padding:10px 10px 0}
 .rv-brand{gap:12px;min-width:0}
-.rv-brand__logo{width:46px;height:46px}
-.rv-brand__mark{font-size:32px;line-height:1}
 .rv-brand__sub{display:none}
 .rv-topbar__back{flex:0 0 auto}
 }
