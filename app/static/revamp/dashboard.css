@@ -1,0 +1,149 @@
+/* VeriLens · 明鉴 /dashboard「运营看板」页样式（2027-01-02 第四轮）。
+   本页专属样式；暗色令牌来自 ak-ui.min.css + revamp.css，本文件不引入任何其它样式表
+   （不用导入指令，也不出现外域地址）。类名一律 db- 前缀，不与 rv-* / bt-* / vf-* / ak-* 撞名。
+   静态快照页：不写任何动效，不给 html / body 加 overflow:hidden。 */
+:root{
+--db-blue:#4AABEA; --db-teal:#35E0C8; --db-warn:#F5B355; --db-err:#FF8A8A;
+--db-ink:#EDEEF2; --db-dim:#9AA3B5; --db-line:rgba(255,255,255,.10); --db-line2:rgba(255,255,255,.18);
+--db-card:rgba(13,16,23,.72); --db-panel:rgba(16,19,27,.78); --db-orange:#FFA26B;
+--db-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+.db-main{width:min(1200px,100%);margin:0 auto;padding:0 0 48px}
+:focus-visible{outline:2px solid var(--db-teal);outline-offset:2px}
+
+/* ── 顶栏（复用 .rv-topbar / .rv-brand，只补导航） ── */
+.db-nav{margin-left:auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.db-nav a{color:var(--db-dim);text-decoration:none;font-size:13px;letter-spacing:.04em;
+display:inline-flex;align-items:center;min-height:36px;white-space:nowrap;padding:0 2px}
+.db-nav a:hover{color:var(--db-ink)}
+
+/* ── 通用文字 ── */
+.db-kick{margin:0 0 8px;font-family:var(--db-mono);font-size:11px;letter-spacing:.2em;color:var(--db-dim)}
+.db-h1{margin:0 0 12px;font-size:clamp(28px,3.4vw,42px);line-height:1.2;font-weight:600;letter-spacing:.01em}
+.db-h2{margin:0 0 4px;font-size:clamp(20px,2.2vw,26px);font-weight:600;line-height:1.3}
+.db-sub{margin:0 0 14px;max-width:76ch;color:#C3C9D6;font-size:15px;line-height:1.75}
+.db-sub,.db-note,.db-hint,.db-list li,.db-card__d,.db-ev{overflow-wrap:anywhere}
+.db-sec{margin-top:26px;padding-top:22px;border-top:1px solid var(--db-line);scroll-margin-top:12px}
+.db-hint{margin:8px 0 0;color:var(--db-dim);font-size:12.5px;line-height:1.75}
+.db-note{margin:12px 0 0;color:#C3C9D6;font-size:13px;line-height:1.8}
+.db-empty{margin:10px 0 0;color:var(--db-dim);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.db-alert{margin:12px 0 0;font-size:13px;line-height:1.7;color:var(--db-err);overflow-wrap:anywhere}
+.db-live{margin:8px 0 0;color:#B6D9F2;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.db-alert:empty,.db-live:empty,.db-card__err:empty{display:none}
+
+/* ── 首屏 ── */
+.db-hero{padding:clamp(18px,3vh,32px) 0 4px}
+.db-hero .db-note[role="note"]{margin:0 0 18px;padding:13px 16px;border:1px solid rgba(245,179,85,.5);
+border-radius:12px;background:rgba(245,179,85,.10);color:#FBD9A6;font-size:13.5px;line-height:1.75}
+.db-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.db-link{color:var(--db-dim);text-decoration:none;font-size:13.5px;display:inline-flex;
+align-items:center;min-height:36px}
+.db-link:hover{color:var(--db-ink)}
+.db-stamp{margin-left:auto;font-family:var(--db-mono);font-size:12px;color:var(--db-dim);line-height:1.6;
+overflow-wrap:anywhere}
+
+/* ── 按钮 ── */
+.db-btn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+min-height:36px;padding:0 18px;border-radius:999px;font-size:13.5px;line-height:1;
+font-family:inherit;text-decoration:none;border:1px solid var(--db-line2);
+background:rgba(255,255,255,.04);color:var(--db-ink);white-space:nowrap}
+.db-btn--main{background:linear-gradient(120deg,var(--db-blue),var(--db-teal));
+color:#04131A;border-color:transparent;font-weight:600}
+.db-btn:hover{filter:brightness(1.06)}
+.db-btn[disabled]{opacity:.5;cursor:not-allowed;filter:none}
+
+/* ── KPI 条（桌面 6 列） ── */
+.db-kpis{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;
+margin:16px 0 0;padding:0}
+.db-kpi{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border:1px solid var(--db-line);
+border-radius:14px;background:var(--db-card)}
+.db-kpi__t{font-size:12px;color:var(--db-dim);line-height:1.5;letter-spacing:.02em;overflow-wrap:anywhere}
+.db-kpi__v{font-family:var(--db-mono);font-size:24px;line-height:1.2;color:var(--db-ink);font-weight:600;
+overflow-wrap:anywhere}
+.db-kpi__s{font-size:11.5px;color:var(--db-dim);line-height:1.55;overflow-wrap:anywhere}
+.db-kpi--off .db-kpi__v{color:var(--db-dim)}
+
+/* ── 横向条（风险 / 内核） ── */
+.db-bars{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.db-row{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) auto;gap:10px;align-items:center;
+min-width:0}
+.db-row__l{font-size:12.5px;color:#C3C9D6;line-height:1.6;overflow-wrap:anywhere}
+.db-row__track{height:10px;background:rgba(255,255,255,.06);border-radius:999px;overflow:hidden}
+.db-row__fill{display:block;height:100%;background:var(--db-blue);border-radius:999px}
+.db-row__fill--l1{background:var(--db-teal)}
+.db-row__fill--l2{background:var(--db-blue)}
+.db-row__fill--l3{background:var(--db-warn)}
+.db-row__fill--l4{background:var(--db-orange)}
+.db-row__fill--l5{background:var(--db-err)}
+.db-row__fill--k{background:var(--db-blue)}
+.db-row__c{font-family:var(--db-mono);font-size:12px;color:var(--db-dim);line-height:1.6;white-space:nowrap}
+
+/* ── 竖柱（14 天） ── */
+.db-cols{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;
+height:180px;margin-top:12px}
+.db-col{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-width:0;text-align:center}
+.db-col__v,.db-col__d{font-family:var(--db-mono);font-size:11px;color:var(--db-dim);line-height:1.4}
+.db-col__track{height:120px;display:flex;align-items:flex-end;justify-content:center}
+.db-col__fill{display:block;width:100%;background:var(--db-blue);border-radius:6px 6px 0 0}
+.db-col__d{white-space:nowrap;overflow:hidden;text-overflow:clip}
+
+/* ── 状态卡（桌面 3 列，5 张卡 3+2） ── */
+.db-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.db-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px 18px;border:1px solid var(--db-line);
+border-radius:14px;background:var(--db-panel)}
+.db-card__t{margin:0;font-size:13.5px;font-weight:600;color:#D7DCE6;line-height:1.6;letter-spacing:.03em}
+.db-card__body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.db-card__v{margin:0;font-family:var(--db-mono);font-size:17px;font-weight:600;color:var(--db-ink);
+line-height:1.45;overflow-wrap:anywhere}
+.db-card__d{margin:0;font-size:12.5px;color:#C3C9D6;line-height:1.7}
+.db-card__err{margin:0;font-size:12.5px;color:var(--db-err);line-height:1.7;overflow-wrap:anywhere}
+.db-card__link{margin-top:auto;font-size:12.5px;color:var(--db-blue);text-decoration:none;
+display:inline-flex;align-items:center;min-height:32px}
+.db-card__link:hover{text-decoration:underline}
+
+/* ── 最近操作（桌面一行 4 段） ── */
+.db-events{list-style:none;display:flex;flex-direction:column;gap:6px;margin:12px 0 0;padding:0}
+.db-ev{display:grid;grid-template-columns:150px 84px 64px minmax(0,1fr);gap:10px;align-items:center;
+padding:9px 12px;border:1px solid var(--db-line);border-radius:12px;background:var(--db-card);min-width:0}
+.db-ev__ts{font-family:var(--db-mono);font-size:12px;color:var(--db-dim);line-height:1.6;white-space:nowrap}
+.db-ev__ev{font-size:12.5px;color:#D7DCE6;line-height:1.6;overflow-wrap:anywhere}
+.db-ev__res{font-size:12.5px;color:var(--db-dim);line-height:1.6;overflow-wrap:anywhere}
+.db-ev__res--ok{color:#9BE8D6}
+.db-ev__res--bad{color:#FFD6D6}
+.db-ev__tg{font-family:var(--db-mono);font-size:12px;color:#C3C9D6;line-height:1.6;min-width:0;
+overflow-wrap:anywhere}
+
+/* ── 口径与边界 + 页脚 ── */
+.db-list{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.db-list li{font-size:13px;color:#C3C9D6;line-height:1.8}
+.db-foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--db-line);
+font-size:12.5px;color:var(--db-dim);line-height:1.7;overflow-wrap:anywhere}
+.db-noscript{margin:0;padding:12px 16px;background:rgba(245,179,85,.10);color:#FBD9A6;
+font-size:13px;line-height:1.7;border-bottom:1px solid var(--db-line)}
+
+/* ── ≤1024：KPI 3 列、状态卡 2 列 ── */
+@media (max-width:1024px){
+  .db-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .db-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ── ≤860：单列 + 控件加高到 44px，最近操作卡片化 ── */
+@media (max-width:860px){
+  .db-main{width:100%}
+  .db-nav{gap:12px}
+  .db-h1{font-size:clamp(24px,7vw,32px)}
+  .db-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .db-cards{grid-template-columns:1fr}
+  .db-sub,.db-note,.db-hint,.db-card__d,.db-ev,.db-card__err{overflow-wrap:anywhere}
+  .db-btn{min-height:44px}
+  .db-nav a{min-height:44px}
+  .db-card__link{min-height:44px}
+  .db-stamp{margin-left:0}
+  .db-cols{gap:4px;height:150px}
+  .db-col__track{height:96px}
+  .db-ev{grid-template-columns:1fr}
+  .db-ev__ts{white-space:normal}
+  .db-row{grid-template-columns:minmax(0,100px) minmax(0,1fr) auto}
+}
