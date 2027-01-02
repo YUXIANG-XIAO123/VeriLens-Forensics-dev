@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from datetime import datetime
 from pathlib import Path
@@ -36,8 +37,10 @@ from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Space
 from forensics.fusion import CONFLICT_DEEP_MAX, CONFLICT_TRAD_MIN, W_DEEP
 
 from ..templates import report_layout as layout
+from . import report_attest as attest
 from .status_text import build_notices, copy_for
 
+_log = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REPORT_DIR = PROJECT_ROOT / "outputs" / "reports"
 REPORT_ID_RE = re.compile(r"^[A-Za-z0-9\-]{4,64}$")
@@ -343,9 +346,9 @@ def build_report_payload(analysis: dict, image: dict | None = None,
     generated_at = generated_at or datetime.now()
 
     sha256 = _txt(img.get("sha256"))
-    # 编号后缀：有图指纹 → sha256 前 8 位；缺图 → 无图标记 noimg（显式降级，见模块 docstring #135）
+    # 编号后缀：有图指纹 → sha256 前 8 位（统一小写，严格编号正则只认小写 hex）；缺图 → noimg
     has_fingerprint = sha256 != "—"
-    stem = sha256[:8] if has_fingerprint else NO_IMAGE_STEM
+    stem = sha256[:8].lower() if has_fingerprint else NO_IMAGE_STEM
     report_id = f"VL-{generated_at.strftime('%Y%m%d-%H%M%S')}-{stem}"
 
     score = final.get("score")
@@ -474,6 +477,40 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         ["生成系统", "VeriLens · 明鉴（域感知图像篡改证据筛查）"],
     ]
 
+    # 2027-01-02（存证核验）：机器可读的存证记录字段（sha256/size/recorded_at 由
+    #   generate_report() 补齐后旁路写入 outputs/reports/<report_id>.json；PDF 正文不渲染它）
+    _ku = analysis.get("kernel_used") if isinstance(analysis, dict) else None
+    _ku = _ku.strip() if isinstance(_ku, str) and _ku.strip() else None
+    _klabel = _kernel_label(_ku) or _DEEP_NAME_FALLBACK.get(_ku) or (
+        "传统线索" if _ku == "traditional" else None)
+    if reading_block["has_content"]:
+        _r_usability = reading_block["usability"] or None
+        _r_headline = reading_block["headline"] or None
+    else:
+        _r_usability = None
+        _r_headline = None
+    _score = final.get("score")
+    if isinstance(_score, bool) or not isinstance(_score, (int, float)):
+        _score = None
+    _risk_level = final.get("risk_level")
+    _risk_level = _risk_level.strip() if isinstance(_risk_level, str) and _risk_level.strip() else None
+    _risk_text = final.get("risk_text")
+    _risk_text = _risk_text.strip() if isinstance(_risk_text, str) and _risk_text.strip() else None
+    record = {
+        "v": attest.SCHEMA_VERSION,
+        "report_id": report_id,
+        "generated_at": generated_at.strftime("%Y-%m-%d %H:%M:%S"),
+        "file_name": attest.sanitize_file_name(img.get("filename") or img.get("original_name")),
+        "image_sha256": sha256 if has_fingerprint else None,
+        "score": _score,
+        "risk_level": _risk_level,
+        "risk_text": _risk_text,
+        "kernel_used": _ku,
+        "kernel_label": _klabel,
+        "reading_usability": _r_usability,
+        "reading_headline": _r_headline,
+    }
+
     return {
         "report_id": report_id,
         "generated_at": generated_at.strftime("%Y-%m-%d %H:%M:%S"),
@@ -494,6 +531,8 @@ def build_report_payload(analysis: dict, image: dict | None = None,
         "engine_rows": _engine_rows(deep, trad),
         "evidence_images": _evidence_images(deep, trad, (final or {}).get("localization")),
         "notes": notes,
+        # 存证核验（2027-01-02）：附加键，不改既有键；sha256/size/recorded_at 在写盘前补齐
+        "record": record,
     }
 
 
@@ -745,6 +784,10 @@ def generate_report(analysis: dict, image: dict | None = None, out_dir=None,
 
     缺 `image` 时仍生成报告，但编号后缀为无图标记 `noimg`，报告内追加降级说明（Issue #135）。
 
+    存证核验（2027-01-02）：写完 PDF 后旁路写 `outputs/reports/<report_id>.json` 存证记录；
+    写失败仅告警，不影响本次返回（`data` 键与历史一致：report_id, path, filename, size,
+    sha256, generated_at）；报告编号的哈希只算一次，记录与返回值同源。
+
     返回（成功）：
         {"success": True, "data": {report_id, path, filename, size, sha256, generated_at}}
     失败返回 {"success": False, "message": 中文原因}（不外抛）。
@@ -755,6 +798,17 @@ def generate_report(analysis: dict, image: dict | None = None, out_dir=None,
         out_path = directory / f"{payload['report_id']}.pdf"
         render_report(payload, out_path, compress=compress)
         raw = out_path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        # 存证核验：旁路写存证记录（失败仅 warning，不改返回形状 / 不影响 201）
+        record = dict(payload.get("record") or {})
+        record["v"] = attest.SCHEMA_VERSION
+        record["recorded_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        record["sha256"] = digest
+        record["size"] = len(raw)
+        try:
+            attest.write_record(payload["report_id"], record, out_dir=directory)
+        except Exception as exc:  # write_record 自身不抛；这里双保险
+            _log.warning("[attest] 写存证记录失败（不影响报告生成）：%s", exc)
         return {
             "success": True,
             "data": {
@@ -762,7 +816,7 @@ def generate_report(analysis: dict, image: dict | None = None, out_dir=None,
                 "path": str(out_path),
                 "filename": out_path.name,
                 "size": len(raw),
-                "sha256": hashlib.sha256(raw).hexdigest(),
+                "sha256": digest,
                 "generated_at": payload["generated_at"],
             },
         }
