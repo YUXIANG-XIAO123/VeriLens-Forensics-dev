@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
-  <img src="https://img.shields.io/badge/tests-1043%20passed-1F883D" alt="1043 tests passing">
+  <img src="https://img.shields.io/badge/tests-1283%20passed-1F883D" alt="1283 tests passing">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -154,7 +154,7 @@ Both launch scripts open the cover page (`/`) first; the workbench lives at `/wo
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                1043 tests and fixtures
+tests/                1283 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```
@@ -167,6 +167,7 @@ scripts/              Launch and maintenance scripts
 | [docs/API接入指南.md](docs/API接入指南.md) | API onboarding guide (auth / keys and monthly quota / error codes / 22 endpoints) |
 | [docs/测试记录_20261230.md](docs/测试记录_20261230.md) | Automated test record (430 passed, 1 skipped, 2026-12-30) |
 | [docs/测试记录_20270101.md](docs/测试记录_20270101.md) | Automated test record (707 passed, 1 skipped, 2027-01-01) |
+| [docs/测试记录_20270102_运营看板.md](docs/测试记录_20270102_运营看板.md) | Automated test record (operations dashboard, 2027-01-02) |
 | [docs/PhaseA验收记录_20261030.md](docs/PhaseA验收记录_20261030.md) | Phase A acceptance record |
 | [docs/STFD全域评测_深度vs传统_20261103.md](docs/STFD全域评测_深度vs传统_20261103.md) | Deep vs traditional comparison |
 | [docs/四内核能力矩阵_20260918.md](docs/四内核能力矩阵_20260918.md) | Kernel capability matrix |
@@ -180,6 +181,7 @@ scripts/              Launch and maintenance scripts
 - On the Batch page, `auto` guesses each image's type and follows the suggested detection mode (same as the workbench pre-selection). Each result row links to the report page, which recomputes with the default mode — rows submitted with an explicit kernel may therefore show a different score on the report page
 - Runs on Windows locally; no container image yet
 - Report verification page (/verify): looks up the attestation record by report ID and can compare an uploaded report PDF by SHA-256; it only shows that the file has not changed since hashing — not that the image content or the conclusion is true — and provides no HMAC or signature.
+- Operations dashboard (/dashboard): a read-only summary of local cases, risk distribution, 14-day analysis counts, kernel usage, pending review, reports & attestation, API key usage and batch jobs; data comes only from local storage and logs, and the estimated API cost is indicative only and not a bill.
 
 ## Team
 
