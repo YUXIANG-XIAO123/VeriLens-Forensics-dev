@@ -546,9 +546,25 @@ def test_default_out_dir_matches_generator():
 
 
 def test_record_file_contains_no_private_tokens(out_dir, report):
+    """存证记录落盘文本不含私有 token。
+
+    2027-01-02 QA（F2，稳定化）：`c001` 是 4 位纯十六进制字符的短 token，直接做原文子串断言会
+    偶然命中随机 `sha256` 摘要（约 1/4000 概率，本轮实际撞到 `"sha256":"cdc001c3…"`）。
+    改为：带 `/` `_` 等非十六进制字符的路径 / 键名 token 仍按原文子串断言（不可能被哈希命中）；
+    `case_id` 改为「JSON 里没有这个键 + 没有任何字段值等于该 token」的字段级断言；
+    并补上「原图名 / 绝对路径不得落盘」两条真实隐私断言。
+    """
     raw = _rec_path(out_dir, report["report_id"]).read_text(encoding="utf-8")
-    for token in ("uploads/", "outputs/", "case_id", "saved_path", "/media/", "reports/", "c001"):
+    for token in ("uploads/", "outputs/", "case_id", "saved_path", "/media/", "reports/"):
         assert token not in raw, token
+    # 夹具里的绝对路径与原始文件名（`original_name`）同样不得落盘
+    for token in ("C:/secret/uploads/x.png", "借款截图.png"):
+        assert token not in raw, token
+    stored = json.loads(raw)
+    for key in ("case_id", "saved_path", "original_name", "path"):
+        assert key not in stored, key
+    for value in stored.values():
+        assert value != "c001", value
 
 
 def test_record_file_is_utf8_json_without_ascii_escape(out_dir, report):

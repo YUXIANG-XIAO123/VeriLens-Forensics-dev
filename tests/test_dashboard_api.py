@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -90,6 +91,15 @@ def _seed(root, out) -> None:
     for name in ("VL-20270102-153012-3efd03b4.pdf", "VL-20270102-153013-3efd03b4.pdf",
                  "VL-20270102-153013-3efd03b4.json"):
         (out / name).write_bytes(b"%PDF-1.4\n")
+
+
+def _without_stamp(payload: bytes) -> bytes:
+    """把响应里的秒级 `generated_at` 换成定值，只比较「除时间外」的整段结构。
+
+    2027-01-02 QA（F1）：两次 GET 逐字节比对时，若刚好跨秒，`generated_at` 会差 1 秒 →
+    假红。归一化后仍能锁住「无效 X-API-Key 与不带密钥的响应完全一致」。
+    """
+    return re.sub(rb'"generated_at":\s*"[^"]*"', b'"generated_at":"<stamp>"', payload)
 
 
 def _snapshot(*dirs):
@@ -341,7 +351,11 @@ def test_bad_api_key_same_as_no_key(env, monkeypatch):
     plain = env.client.get("/dashboard/api/overview")
     keyed = env.client.get("/dashboard/api/overview", headers={"X-API-Key": "vlk_bad"})
     assert plain.status_code == 200 and keyed.status_code == 200
-    assert plain.get_data() == keyed.get_data()
+    # 归一化掉秒级 generated_at（跨秒会变）后逐字节比较；其余部分必须完全一致
+    assert _without_stamp(plain.get_data()) == _without_stamp(keyed.get_data())
+    # 且两次都真的读到了同一份数据（防止「两边都是空响应」的假通过）
+    assert plain.get_json()["data"]["archive"]["ok"] is True
+    assert keyed.get_json()["data"]["archive"] == plain.get_json()["data"]["archive"]
 
 
 def test_auth_required_when_password_set(tmp_path, monkeypatch):
