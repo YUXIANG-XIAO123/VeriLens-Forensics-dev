@@ -222,6 +222,56 @@ def test_no_store_header_on_success_and_errors(env):
     assert corrupt.status_code == 500 and corrupt.headers.get("Cache-Control") == "no-store"
 
 
+def test_too_large_413_has_no_store_header(env):
+    """QA 次要修复：413 走 app 全局 handler，也要带 Cache-Control: no-store（body/状态码不变）。"""
+    from app import app as app_module
+
+    app = create_app()
+    app.config["MAX_CONTENT_LENGTH"] = 4096
+    try:
+        resp = app.test_client().post(
+            "/verify/api/verify",
+            data={"report_id": env["rid"],
+                  "file": (io.BytesIO(b"%PDF-" + b"x" * 8192), "big.pdf")},
+            content_type="multipart/form-data",
+        )
+    finally:
+        app.config["MAX_CONTENT_LENGTH"] = 24 * 1024 * 1024
+    assert resp.status_code == 413
+    assert resp.headers.get("Cache-Control") == "no-store"
+    assert resp.get_json() == {"success": False, "message": app_module.TOO_LARGE_MESSAGE}
+
+
+def test_unknown_verify_api_404_has_no_store_header(env):
+    """QA 次要修复：`/verify/api` 与 `/verify/api/*` 的未知路径 JSON 404 也带 no-store。"""
+    client = env["client"]
+    for method, path in (("post", "/verify/api/nope"), ("get", "/verify/api"),
+                         ("post", "/verify/api/verify/extra"), ("get", "/verify/api/nope")):
+        resp = getattr(client, method)(path)
+        assert resp.status_code == 404, path
+        assert resp.is_json and resp.get_json() == {
+            "success": False, "message": "接口不存在：%s" % path}
+        assert resp.headers.get("Cache-Control") == "no-store", path
+    # 既有 `/api/*` 404 口径不变（JSON body/状态码不动）
+    api_resp = client.get("/api/nope")
+    assert api_resp.status_code == 404
+    assert api_resp.get_json() == {"success": False, "message": "接口不存在：/api/nope"}
+
+
+def test_get_on_verify_api_verify_is_json_405_with_no_store(env):
+    """QA 次要修复（原已知限制）：`GET /verify/api/verify` 从 Flask 默认 HTML 405 收敛为 JSON 405。"""
+    resp = env["client"].get("/verify/api/verify")
+    assert resp.status_code == 405
+    assert resp.is_json and resp.mimetype == "application/json"
+    assert resp.get_json() == {
+        "success": False, "message": "请求方法不允许：/verify/api/verify"}
+    assert resp.headers.get("Cache-Control") == "no-store"
+    assert "POST" in resp.headers.get("Allow", "")
+    # 非 verify 路径 405 保持 Flask 默认（既有 console 用例的回归探针）
+    other = env["client"].delete("/api/console/keys")
+    assert other.status_code == 405
+
+
 def test_unknown_verify_api_paths_return_json_404(env):
     client = env["client"]
     r1 = client.post("/verify/api/nope")

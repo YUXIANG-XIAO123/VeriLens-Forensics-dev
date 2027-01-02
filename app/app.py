@@ -176,8 +176,15 @@ def create_app() -> Flask:
 
     @app.errorhandler(413)
     def _too_large(err):
-        """请求体超过 24MB → 中文 JSON（不返回 Flask 的英文错误页）。"""
-        return jsonify({"success": False, "message": TOO_LARGE_MESSAGE}), 413
+        """请求体超过 24MB → 中文 JSON（不返回 Flask 的英文错误页）。
+
+        2027-01-02（QA 次要修复）：413 是上传请求的结果，同样不允许缓存 —— 补
+        `Cache-Control: no-store`（body / 状态码不变；`/verify` 页把 413 映射成 PDF 超限句）。
+        """
+        resp = jsonify({"success": False, "message": TOO_LARGE_MESSAGE})
+        resp.status_code = 413
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     @app.errorhandler(404)
     def _not_found(err):
@@ -186,11 +193,34 @@ def create_app() -> Flask:
         #   （否则会被 302 到 HTML 首页，前端 fetch 只跟到一页 HTML，无法给出可诊断提示）。
         path = request.path or ""
         if path.startswith("/api/") or path == "/verify/api" or path.startswith("/verify/api/"):
-            return jsonify({"success": False, "message": "接口不存在：%s" % path}), 404
+            resp = jsonify({"success": False, "message": "接口不存在：%s" % path})
+            resp.status_code = 404
+            # 2027-01-02（QA 次要修复）：/verify/api 的 404 也带 no-store（不缓存核验接口响应）
+            if path == "/verify/api" or path.startswith("/verify/api/"):
+                resp.headers["Cache-Control"] = "no-store"
+            return resp
         # 静态资源与媒体文件保持 404，不要重定向（否则路径穿越测试会被转成 302）
         if path.startswith("/static/") or path.startswith("/media/"):
             return err, 404
         return redirect("/", code=302)
+
+    @app.errorhandler(405)
+    def _method_not_allowed(err):
+        """405：`/verify/api/*` 返回中文 JSON（带 no-store + Allow），其余路径保持 Flask 默认。
+
+        2027-01-02（QA 次要修复，原为已知限制）：`GET /verify/api/verify` 只给页面 POST 用，
+        之前是 Flask 默认 HTML 405；现收敛为与 404 同口径的 JSON 信封。
+        """
+        path = request.path or ""
+        if path == "/verify/api" or path.startswith("/verify/api/"):
+            resp = jsonify({"success": False, "message": "请求方法不允许：%s" % path})
+            resp.status_code = 405
+            resp.headers["Cache-Control"] = "no-store"
+            methods = getattr(err, "valid_methods", None)
+            if methods:
+                resp.headers["Allow"] = ", ".join(methods)
+            return resp
+        return err, 405
 
     @app.route("/workbench")
     def workbench():

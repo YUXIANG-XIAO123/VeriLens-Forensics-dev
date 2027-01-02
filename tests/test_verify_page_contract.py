@@ -470,6 +470,230 @@ def test_readme_limitation_sentence_present():
     assert "/verify" in en and "HMAC" in en
 
 
+# ------------------------------------------------------------------ 动态渲染过滤（QA 变异 ⑩：页面只渲染白名单字段）
+RENDER_START = "function verdictOf("
+RENDER_END = "/* ── 提交"
+
+
+def _render_slice() -> str:
+    js = _js()
+    return js[js.index(RENDER_START): js.index(RENDER_END)]
+
+
+def _node_bin():
+    for name in ("node", "node.exe"):
+        found = shutil.which(name)
+        if found:
+            return found
+    for cand in NODE_FALLBACKS:
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def test_js_render_only_touches_whitelisted_fields_static():
+    """静态白名单：渲染区只允许读白名单属性，禁止动态遍历 record/upload/data。
+
+    防「删掉白名单过滤逻辑」的变异：一旦有人改成 `for (var k in rec)` 或新读
+    `rec.case_id` / `data.record.path` / `upload.filename`，这里立刻红（无需 Node）。
+    """
+    render = _render_slice()
+    allowed_rec = {
+        "generated_at", "file_name", "image_sha256", "score", "risk_level", "risk_text",
+        "usability_text", "reading_headline", "kernel_label", "sha256", "size",
+    }
+    rec_props = set(re.findall(r"\brec\.([A-Za-z_][A-Za-z0-9_]*)", render))
+    assert rec_props <= allowed_rec, sorted(rec_props - allowed_rec)
+
+    allowed_data = {
+        "report_id", "checked_at", "found", "recorded", "file_present", "file_intact",
+        "record", "file", "upload",
+    }
+    data_props = set(re.findall(r"\bdata\.([A-Za-z_][A-Za-z0-9_]*)", render))
+    assert data_props <= allowed_data, sorted(data_props - allowed_data)
+
+    allowed_upload = {"sha256", "size", "matched", "baseline"}
+    up_props = set(re.findall(r"\bup\.([A-Za-z_][A-Za-z0-9_]*)", render))
+    assert up_props <= allowed_upload, sorted(up_props - allowed_upload)
+
+    allowed_file = {"sha256", "size"}
+    file_props = set(re.findall(r"\bfile\.([A-Za-z_][A-Za-z0-9_]*)", render))
+    assert file_props <= allowed_file, sorted(file_props - allowed_file)
+
+    # 渲染区不得动态遍历对象（一旦新增 `for (var k in rec)` / `Object.keys(rec)` 即红）
+    assert not re.search(r"for\s*\([^)]*\bin\b", render)
+    assert "Object.keys" not in render and "Object.entries" not in render
+    for banned in ("case_id", "saved_path", "download_url", "orig_url", "evidence_images",
+                   "kernel_used", "recorded_at", "uploads/", "/media/", ".path"):
+        assert banned not in render, banned
+
+    # kvRows 只按固定字段取数，且不含任何循环
+    kv = _js()[_js().index("function kvRows("): _js().index("/* ── 上传比对块")]
+    assert "for (" not in kv and "Object." not in kv
+    assert "rec[" not in kv and "data.record[" not in kv
+
+
+_RENDER_SHIM = r"""
+function FakeNode(tag) {
+  this.tagName = String(tag || '').toUpperCase();
+  this.className = '';
+  this.textContent = '';
+  this.children = [];
+  this.parentNode = null;
+  this.hidden = false;
+  this.attrs = {};
+  this.style = {};
+  this.files = [];
+}
+FakeNode.prototype.appendChild = function (c) {
+  c.parentNode = this; this.children.push(c); return c;
+};
+FakeNode.prototype.removeChild = function (c) {
+  var i = this.children.indexOf(c);
+  if (i >= 0) { this.children.splice(i, 1); }
+  return c;
+};
+FakeNode.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
+FakeNode.prototype.getAttribute = function (k) { return this.attrs[k]; };
+Object.defineProperty(FakeNode.prototype, 'firstChild', {
+  get: function () { return this.children[0] || null; }
+});
+var LAST_URL = '';
+var __nodes = {
+  resultBox: new FakeNode('div'),
+  resultEmpty: new FakeNode('p'),
+  verifyLive: new FakeNode('p')
+};
+var D = {
+  createElement: function (tag) { return new FakeNode(tag); },
+  getElementById: function (key) { return __nodes[key] || null; }
+};
+var W = { history: { replaceState: function (state, title, u) { LAST_URL = u; } } };
+function allText(node) {
+  var out = [];
+  if (!node) { return ''; }
+  if (node.textContent) { out.push(String(node.textContent)); }
+  if (node.attrs) { out.push(JSON.stringify(node.attrs)); }
+  if (node.className) { out.push(String(node.className)); }
+  for (var i = 0; i < node.children.length; i++) { out.push(allText(node.children[i])); }
+  return out.join('\n');
+}
+"""
+
+
+def _render_script(body: str) -> str:
+    js = _js()
+    consts = js[js.index("var EXT_RE"): js.index("/* ── 错误位")]
+    render = _render_slice()
+    return _RENDER_SHIM + "\n" + consts + "\n" + render + "\n" + body
+
+
+_POISON_BODY = r"""
+var rid = 'VL-20270102-153012-3efd03b4';
+var shaR = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+var shaU = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+var rec = {
+  generated_at: '2027-01-02 15:30:12', sha256: shaR, size: 123,
+  file_name: 'ok.png', image_sha256: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', score: 87,
+  risk_level: '高', risk_text: '高风险', kernel_label: '手机截图',
+  usability_text: '可用 · 仅供辅助筛查', reading_headline: '一句结论',
+  case_id: 'SECRET_CASE', path: 'C:/SECRET/path.pdf', saved_path: 'C:/SECRET/uploads/x.png',
+  download_url: '/api/report/download/SECRET', orig_url: '/media/uploads/SECRET/orig.png',
+  evidence_images: [{ path: '/media/artifacts/SECRET/heat.png' }],
+  kernel_used: 'SECRET_KERNEL', recorded_at: 'SECRET_RECORDED', extra_field: 'SECRET_EXTRA'
+};
+var data = {
+  report_id: rid, checked_at: '2027-01-02 15:33:00', found: true, recorded: true,
+  file_present: true, file_intact: true, record: rec,
+  file: { sha256: shaR, size: 123, path: 'C:/SECRET/file.pdf', case_id: 'SECRET_FILE_CASE' },
+  upload: { sha256: shaU, size: 456, matched: false, baseline: 'record',
+            filename: 'SECRET_UPLOAD.pdf', case_id: 'SECRET_UPLOAD_CASE' },
+  case_id: 'SECRET_DATA_CASE', saved_path: 'SECRET_DATA_PATH', download_url: 'SECRET_DL',
+  orig_url: 'SECRET_ORIG', evidence_images: ['SECRET_EVIDENCE'], kernel_used: 'SECRET_DATA_KERNEL',
+  path: 'C:/SECRET/data.pdf', extra: 'SECRET_DATA_EXTRA'
+};
+renderResult(data);
+var out = allText(D.getElementById('resultBox')) + '\n' + LAST_URL;
+var banned = ['SECRET', 'case_id', 'saved_path', 'download_url', 'orig_url', 'evidence_images',
+              'kernel_used', 'raw_analysis', '/media/', 'uploads/', 'C:/'];
+for (var i = 0; i < banned.length; i++) {
+  if (out.indexOf(banned[i]) >= 0) {
+    console.error('LEAK ' + banned[i] + ' :: ' + out);
+    process.exit(3);
+  }
+}
+var labels = kvRows(data).map(function (r) { return r[0]; });
+var wantLabels = ['报告编号', '生成时间', '送检文件', '送检原图 SHA-256', '可疑度', '风险档',
+                  '证据解读', '实际内核', '报告文件 SHA-256（存证记录）',
+                  '报告文件大小（存证记录）', '服务器上的报告文件', '本次计算时间'];
+if (labels.join('|') !== wantLabels.join('|')) {
+  console.error('LABELS ' + labels.join('|'));
+  process.exit(4);
+}
+var need = ['文件不一致', 'ok.png', '手机截图', '87 / 100', '高（高风险）',
+            '可用 · 仅供辅助筛查', '一句结论', shaR, shaU, '一致', '不一致',
+            '2027-01-02 15:33:00', '报告编号', rid,
+            '?report_id=' + encodeURIComponent(rid)];
+for (var j = 0; j < need.length; j++) {
+  if (out.indexOf(need[j]) < 0) {
+    console.error('MISSING ' + need[j] + ' :: ' + out);
+    process.exit(5);
+  }
+}
+console.log('OK');
+"""
+
+_NOT_FOUND_POISON_BODY = r"""
+var rec = { generated_at: 'X', file_name: 'SECRET_NAME.png', sha256: 'SECRET_RECORD_SHA',
+            case_id: 'SECRET_CASE', kernel_used: 'SECRET_KERNEL' };
+var data = {
+  report_id: 'VL-20990101-000000-deadbeef', checked_at: '2027-01-02 15:33:00',
+  found: false, recorded: false, file_present: false, file_intact: null,
+  record: rec, file: { sha256: 'SECRET_FILE_SHA', size: 1 }, upload: { sha256: 'SECRET_UP_SHA', size: 2 },
+  case_id: 'SECRET_DATA_CASE', download_url: 'SECRET_DL'
+};
+renderResult(data);
+var out = allText(D.getElementById('resultBox')) + '\n' + LAST_URL;
+if (out.indexOf('未找到该编号的报告') < 0) { console.error('MISSING VERDICT'); process.exit(2); }
+if (out.indexOf('SECRET') >= 0 || out.indexOf('SECRET_NAME') >= 0) {
+  console.error('LEAK :: ' + out); process.exit(3);
+}
+var leftovers = ['已找到该报告', '送检文件', '报告文件 SHA-256', '手机截图', 'ok.png'];
+for (var i = 0; i < leftovers.length; i++) {
+  if (out.indexOf(leftovers[i]) >= 0) {
+    console.error('SHOULD NOT RENDER ' + leftovers[i] + ' :: ' + out);
+    process.exit(4);
+  }
+}
+console.log('OK');
+"""
+
+
+def test_node_render_ignores_extra_record_and_upload_fields():
+    """Node 轻量执行：给后端塞满 case_id/path/download_url/原图/证据图/kernel_used 等字段，
+
+    `renderResult` 的输出文本/属性/class 里一个都不许出现；KV 标签只能是白名单 12 行。
+    """
+    node = _node_bin()
+    if not node:
+        pytest.skip("本机没有 Node，跳过渲染过滤可执行断言（静态白名单用例已过）")
+    proc = subprocess.run([node], input=_render_script(_POISON_BODY),
+                          text=True, capture_output=True, timeout=60)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "OK" in proc.stdout
+
+
+def test_node_render_not_found_ignores_poisoned_record_fields():
+    """found:false 时即使响应里夹带 record/file/upload 的敏感字段，也不渲染任何存证行。"""
+    node = _node_bin()
+    if not node:
+        pytest.skip("本机没有 Node，跳过渲染过滤可执行断言（静态白名单用例已过）")
+    proc = subprocess.run([node], input=_render_script(_NOT_FOUND_POISON_BODY),
+                          text=True, capture_output=True, timeout=60)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "OK" in proc.stdout
+
+
 # ------------------------------------------------------------------ 可选：Node 真跑提取/规范化/收尾去句号
 def test_node_normalize_and_strip_end():
     node = None
