@@ -7,6 +7,8 @@
       GET /batch         批量送检页（2027-01）：一次选 1–10 张，服务端排队逐张分析
       GET /verify        报告存证核验页（2027-01-02 第三轮）：按编号读存证记录、可上传 PDF 比对
       POST /verify/api/verify  页面自用核验接口（不是公开 API：不进 api[]、不计密钥额度）
+      GET  /dashboard     全站运营看板页（2027-01-02 第四轮）：只读汇总档案/风险/趋势/内核/待复核/报告/密钥/批次/内核就绪
+      GET  /dashboard/api/overview  页面自用总览接口（不是公开 API：不进 api[]、不计密钥额度、不写审计）
 接口：POST /api/upload    multipart 字段 file，返回 SHA256 存证信息
       POST /api/analyze   上传（或指定已存证文件）→ 双通道分析 → 融合结论
       GET  /api/kernels   可用内核清单
@@ -43,6 +45,7 @@ from .routes.analyze import analyze_bp
 from .routes.audit import audit_bp
 from .routes.batch import batch_bp
 from .routes.console_api import console_bp
+from .routes.dashboard import dashboard_bp
 from .routes.media import media_bp
 from .routes.report import report_bp
 from .routes.review import review_bp
@@ -53,6 +56,19 @@ from .routes.verify import verify_bp
 log = logging.getLogger(__name__)
 
 _REVAMP_DIR = os.path.join(os.path.dirname(__file__), "static", "revamp")
+
+# 2027-01-02（第四轮）：页面自用的 JSON 接口前缀 —— 未知路径 / 不允许的方法按 JSON 回，
+# 且响应带 no-store（否则浏览器 / 代理可能缓存 404）。`/verify/api`（第三轮）与
+# `/dashboard/api`（第四轮）共用这一段判断，行为逐字一致。
+_PAGE_API_PREFIXES = ("/verify/api", "/dashboard/api")
+
+
+def _is_page_api(path: str) -> bool:
+    """是否为「页面自用 JSON 接口」前缀（精确等于前缀，或以 `前缀/` 开头）。"""
+    for prefix in _PAGE_API_PREFIXES:
+        if path == prefix or path.startswith(prefix + "/"):
+            return True
+    return False
 
 # 请求体上限（F21）：图片本身限 20MB（storage.MAX_BYTES），multipart 还有表单开销，
 # 故整份请求体放宽到 24MB —— 既能挡住超大请求，又不会误伤 20MB 以内的正常图片。
@@ -138,6 +154,8 @@ def create_app() -> Flask:
     app.register_blueprint(batch_bp)
     # 2027-01-02（第三轮）：报告存证核验（/verify 页面自用接口，不是公开 API）
     app.register_blueprint(verify_bp)
+    # 2027-01-02（第四轮）：运营看板（/dashboard 页面自用接口，不是公开 API）
+    app.register_blueprint(dashboard_bp)
 
     @app.route("/")
     def index():
@@ -169,6 +187,11 @@ def create_app() -> Flask:
     def verify_page():
         return send_from_directory(_REVAMP_DIR, "verify.html")
 
+    # 2027-01-02（第四轮）：运营看板页 —— 同法直出静态页；接口在 dashboard_bp（页面自用）
+    @app.route("/dashboard")
+    def dashboard_page():
+        return send_from_directory(_REVAMP_DIR, "dashboard.html")
+
     # 2026-11-26：直接访问 /api 时给说明页，不要抛 Flask 的裸 404
     @app.route("/api")
     def api_index():
@@ -189,14 +212,14 @@ def create_app() -> Flask:
     @app.errorhandler(404)
     def _not_found(err):
         # 接口路径按 JSON 返回，页面路径回到封面（避免出现英文 Not Found 页）
-        # 2027-01-02（R-A）：`/verify/api/*` 是页面自用的 JSON 接口，未知子路径同样返回 JSON 404
-        #   （否则会被 302 到 HTML 首页，前端 fetch 只跟到一页 HTML，无法给出可诊断提示）。
+        # 2027-01-02（R-A）：页面自用的 JSON 接口（`/verify/api/*`、`/dashboard/api/*`）未知子路径
+        #   同样返回 JSON 404（否则会被 302 到 HTML 首页，前端 fetch 只跟到一页 HTML，无法给出可诊断提示）。
         path = request.path or ""
-        if path.startswith("/api/") or path == "/verify/api" or path.startswith("/verify/api/"):
+        if path.startswith("/api/") or _is_page_api(path):
             resp = jsonify({"success": False, "message": "接口不存在：%s" % path})
             resp.status_code = 404
-            # 2027-01-02（QA 次要修复）：/verify/api 的 404 也带 no-store（不缓存核验接口响应）
-            if path == "/verify/api" or path.startswith("/verify/api/"):
+            # 2027-01-02（QA 次要修复）：页面自用接口的 404 也带 no-store（不缓存接口响应）
+            if _is_page_api(path):
                 resp.headers["Cache-Control"] = "no-store"
             return resp
         # 静态资源与媒体文件保持 404，不要重定向（否则路径穿越测试会被转成 302）
@@ -206,13 +229,15 @@ def create_app() -> Flask:
 
     @app.errorhandler(405)
     def _method_not_allowed(err):
-        """405：`/verify/api/*` 返回中文 JSON（带 no-store + Allow），其余路径保持 Flask 默认。
+        """405：页面自用的 JSON 接口（`/verify/api/*`、`/dashboard/api/*`）返回中文 JSON
+        （带 no-store + Allow），其余路径保持 Flask 默认。
 
         2027-01-02（QA 次要修复，原为已知限制）：`GET /verify/api/verify` 只给页面 POST 用，
         之前是 Flask 默认 HTML 405；现收敛为与 404 同口径的 JSON 信封。
+        2027-01-02（第四轮）：`/dashboard/api/*` 共用同一段判断（`_is_page_api`）。
         """
         path = request.path or ""
-        if path == "/verify/api" or path.startswith("/verify/api/"):
+        if _is_page_api(path):
             resp = jsonify({"success": False, "message": "请求方法不允许：%s" % path})
             resp.status_code = 405
             resp.headers["Cache-Control"] = "no-store"
