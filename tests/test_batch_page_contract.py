@@ -3,9 +3,9 @@
 
 守六件事：
 1. **自包含**：无外域资源、无站外链接、无框架字样、无 CDN / 字体、无 `<form>`、无内联脚本；
-2. **体积与版本**：三件套不超预算、`batch.css?v=` == `batch.js?v=` == `20270102a`、
-   `revamp.css?v=20270101a` 与 `revamp.js?v=20261231c` 在位、脚本 `defer`；
-3. **结构**：六个区块 id 齐全且 id 唯一、钩子 id 全在、FAQ 恰 8 条只第 1 条 `open`、
+2. **体积与版本**：三件套不超预算、`batch.css?v=` == `batch.js?v=` == `20270102b`、
+   `revamp.css?v=20270102c` 与 `revamp.js?v=20261231c` 在位、脚本 `defer`；
+3. **结构**：六个区块 id 齐全且 id 唯一、钩子 id 全在、FAQ 恰 8 条且默认全收起、
    结果表 8 列 `c1..c8` + `caption` + `scope="col"`、无障碍角色齐；
 4. **文案逐字**：PRD §5.1 的状态/错误句 + §4.3 的成稿句（HTML 可见文本或 JS 源码出现均算）；
 5. **口径**：禁用词 0 命中、内部通道名 0 命中、不宣称自己是第 N 条接口；
@@ -52,22 +52,19 @@ INTERNAL_NAMES = ("dfst", "open_vmunet", "ai_generated")
 
 # PRD §5.1 的 22 句 + §4.3 的成稿句（`{}` 是运行时填值的占位符，JS 模板里就是这个形态）
 COPY_STRINGS = (
-    # 首屏 / 边界
-    "批量送检 · 工作台能力",
+    # 首屏（2027-01-02：只留一句话副标题，长解释段已删）
+    "批量送检 · 逐张出结果",
     "一次选多张，逐张给出同样的结论",
-    "每批最多 10 张。服务端按提交顺序一张一张分析——不并发、不加速。",
-    "批量只是把单张分析逐张跑一遍：耗时随张数线性增加（热态每张约 3–4 秒，10 张约 30–45 秒；服务刚启动时第一张另有 20–25 秒权重加载）。",
-    "批量不改变检出率、适用域与边界，也不给整批一个合并结论。",
+    "每批最多 10 张，逐张分析，结果与单张送检一致。",
     # 选择区
     "点击选择图片，或把多张图片拖到这里",
     "PNG / JPG / JPEG / BMP / WEBP · 每批最多 10 张 · 单张 ≤ 20MB · 整批合计 ≤ 24MB",
     "还没有选择图片（最多 10 张，整批合计不超过 24MB）。",
     "自动（按图像类型逐张选，不可用时回落默认）",
-    "整批统一用一个检测模式；批量不支持判读参数台，一律按默认参数。",
-    "选「自动」时，每张先识别图像类型，再按建议的检测模式分析（与工作台选图后预选检测模式同一口径）；识别不可用时回落默认通道组合。",
+    "整批使用同一检测模式；选「自动」时按图像类型逐张选择。",
     "每张都走与单张相同的分析编排、同一套默认参数；选「自动」时也按图像类型逐张选检测模式（与工作台选图后预选模式同一口径）。",
-    "提交后在服务端排队逐张处理，关掉页面也会继续；回来看本页即可。",
-    "风险档为「中」及以上的结果会自动加入待复核（与单张送检同一规则）；不弹窗确认，可在工作台「待复核」查看。",
+    "关掉页面不会中断，回来打开本页即可继续。",
+    "中风险及以上自动加入待复核。",
     # 页面状态 / 错误句（§5.1）
     "请先选择至少 1 张图片。",
     "每批最多 10 张，超出的 {k} 张已忽略。",
@@ -86,13 +83,12 @@ COPY_STRINGS = (
     "，{failed} 张失败",
     "，{skipped} 张跳过",
     "已中断 · 服务在批次处理中重启，未完成的张不会自动重跑",
-    "按每张约 3–4 秒粗估，剩余 {k} 张还需约 {a}–{b} 秒（仅供参考）。",
+    "剩余 {k} 张，约需 {a}–{b} 秒。",
     "已完成的张与报告页链接仍然可用；未完成的张请重新选图再提交一批。",
     "进度刷新失败：{reason}。正在重试…",
     "进度刷新已停止：{reason}。下面是最后一次读到的状态；请确认服务在运行，再点「刷新状态」。",
     "进度刷新已停止：{reason}（可能已被淘汰）。请从下面的批次历史重新选择，或重新提交一批。",
     "提交后这里会逐行出现每张的结果。",
-    "可疑度、风险档、证据解读、实际内核与 SHA-256 都取自这一张的后端分析结果，与单张送检同一套口径；证据解读为「可用」也只表示可供辅助筛查，不是认定结论。",
     "已开始下载：VeriLens批量送检_{job_id}.csv",
     "导出失败：{reason}。请稍后重试。",
     "正在读取批次历史…",
@@ -100,9 +96,8 @@ COPY_STRINGS = (
     "批次历史读取失败：{reason}。请刷新重试。",
     "批次记录读取失败：文件损坏或不可读，原文件未被改动。",
     "批量送检需要 JavaScript；选图、进度与结果都在浏览器里调用本机接口完成。",
-    # 导出 / 历史 / 口径
+    # 导出 / 历史 / 常见问题
     "批次结束后可导出",
-    "CSV 为 UTF-8（带 BOM），Excel 可直接打开不乱码；一行一张，含失败与跳过的行。",
     "批次历史（最近 10 条）",
     "所有结论均为辅助线索，最终认定需人工复核。",
 )
@@ -113,7 +108,7 @@ HOOK_IDS = (
     "batchFiles", "pickSummary", "pickList", "pickAlert", "batchKernel", "kernelHint",
     "pickSubmit", "jobState", "jobBar", "jobMeta", "jobCounts", "estimate", "pollMsg",
     "refreshJob", "progressEmpty", "resultWrap", "resultTable", "resultBody", "resultEmpty",
-    "resultNote", "exportCsv", "exportNote", "historyList", "historyLive",
+    "exportCsv", "historyList", "historyLive",
 )
 
 
@@ -154,9 +149,9 @@ def test_batch_route_serves_page():
     assert resp.status_code == 200
     assert resp.mimetype == "text/html"
     body = resp.get_data(as_text=True)
-    for needle in ("批量送检", "/static/revamp/batch.css?v=20270102a",
-                   "/static/revamp/batch.js?v=20270102a",
-                   "/static/revamp/revamp.css?v=20270101a",
+    for needle in ("批量送检", "/static/revamp/batch.css?v=20270102b",
+                   "/static/revamp/batch.js?v=20270102b",
+                   "/static/revamp/revamp.css?v=20270102c",
                    "/static/revamp/revamp.js?v=20261231c"):
         assert needle in body, needle
     assert re.search(r"<script[^>]+defer[^>]+batch\.js\?v=", body)
@@ -183,8 +178,13 @@ def test_page_has_no_external_anchors():
     src = _page()
     externals = re.findall(r'<a\b[^>]*href="(https?:)?//[^"]*"', src)
     assert externals == [], externals
-    for href in ('href="/workbench"', 'href="/batch"', 'href="/developers"', 'href="#pick"'):
+    # 2027-01-02：顶栏只剩回封面的「← 返回」；首屏 CTA 只剩「选择图片」；
+    # 正文里唯一回工作台的入口是 <noscript> 兜底句（无 JS 时才看得到）
+    for href in ('href="/"', 'href="#pick"'):
         assert href in src, href
+    assert 'href="/developers"' not in src
+    body = src[src.index("</noscript>"):]
+    assert 'href="/workbench"' not in body
 
 
 def test_page_has_no_framework_words():
@@ -218,8 +218,8 @@ def test_asset_versions_match():
     css_v = re.search(r'batch\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'batch\.js\?v=([^"]+)"', src).group(1)
     assert css_v and js_v and css_v == js_v, (css_v, js_v)
-    assert css_v == "20270102a"
-    assert 'revamp.css?v=20270101a' in src
+    assert css_v == "20270102b"
+    assert 'revamp.css?v=20270102c' in src
     assert 'revamp.js?v=20261231c' in src
     assert re.search(r"<script[^>]+defer[^>]+batch\.js\?v=", src)
 
@@ -258,35 +258,35 @@ def test_noscript_fallback_is_present():
     assert "/workbench" in noscript
 
 
-def test_faq_has_eight_details_with_single_open():
-    """FAQ 恰好 8 条 `<details class="bt-faq__q">`，且只有第 1 条 `open`。"""
+def test_faq_has_eight_details_none_open():
+    """FAQ 恰好 8 条 `<details class="bt-faq__q">`；2027-01-02 起默认**全部收起**。"""
     src = _page()
     tags = re.findall(r'<details class="bt-faq__q"[^>]*>', src)
     assert len(tags) == 8, len(tags)
     opened = [tag for tag in tags if re.search(r"\bopen\b", tag)]
-    assert len(opened) == 1, opened
-    assert re.search(r"\bopen\b", tags[0]), "只有第 1 条带 open"
+    assert opened == [], opened
 
 
 def test_hero_note_and_ctas():
-    """首屏：h1 + 副标题 + `role="note"` 边界提示条 + 主按钮 → #pick + 回工作台。"""
+    """首屏：h1 + 一句话副标题 + 主按钮 → #pick；长解释黄条与「工作台 →」入口都已删。"""
     src = _page()
     hero = src[src.index('id="top"') : src.index('id="pick"')]
-    assert 'role="note"' in hero
+    assert 'role="note"' not in hero
     assert 'href="#pick"' in hero
-    assert 'href="/workbench"' in hero
+    assert 'href="/workbench"' not in hero
     assert ">选择图片<" in hero
-    assert "工作台 →" in hero
+    assert "工作台 →" not in hero
+    assert "批量只是把单张分析逐张跑一遍" not in src
     assert "<h1" in hero
 
 
-def test_nav_structure_and_aria_current():
-    """顶栏：品牌 + 三条链接（工作台 / 批量送检 当前页 / API 说明）。"""
+def test_topbar_back_link_only():
+    """2027-01-02 全站统一：顶栏只有一个「← 返回」（回封面 /），不再有每页一套的导航。"""
     src = _page()
     header = src[src.index('<header class="rv-topbar"') : src.index("</header>")]
-    for href in ('href="/workbench"', 'href="/batch"', 'href="/developers"'):
-        assert href in header, href
-    assert 'aria-current="page"' in header
+    assert header.count("<a ") == 1 and header.count("</a>") == 1
+    assert '<a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>' in header
+    assert "<nav" not in header and "bt-nav" not in src
     assert "批量送检" in header and "明鉴" in header
 
 
@@ -329,7 +329,7 @@ def test_copy_strings_present():
 def test_en_dash_time_copy_is_exact():
     """耗时口径的 en dash（–）逐字：3–4 秒 / 30–45 秒 / 20–25 秒 / 3–4 秒粗估。"""
     blob = _combined_copy()
-    for needle in ("3–4 秒", "30–45 秒", "20–25 秒", "剩余 {k} 张还需约 {a}–{b} 秒"):
+    for needle in ("3–4 秒", "30–45 秒", "20–25 秒", "剩余 {k} 张，约需 {a}–{b} 秒。"):
         assert needle in blob, needle
 
 
@@ -431,20 +431,18 @@ def test_js_renders_every_item_column_from_backend_fields():
 
 
 def test_auto_option_copy_explains_domain_follow():
-    """QA I-01 文案：默认项不再说「不确定时先用自动（默认）」，而是说清「逐张按图像类型选、不可用回落」。
+    """QA I-01 文案（2027-01-02 精简）：下拉项仍说清「逐张按图像类型选、不可用回落」。
 
     - HTML 的 `<option value="auto">` 文字 = JS `AUTO_LABEL`（两处同文，避免加载后闪一下）；
-    - `#kernelHint` 必须写明「先识别图像类型 → 按建议的检测模式分析」与「不可用时回落」；
-    - 不许再出现旧的误导句。
+    - `#kernelHint` 压成一句话：「整批使用同一检测模式；选「自动」时按图像类型逐张选择。」；
+    - 不许再出现旧的误导句（「不确定时先用自动（默认）」）。
     """
     src = _page()
     label = re.search(r'<option value="auto">([^<]+)</option>', src).group(1)
     assert label == "自动（按图像类型逐张选，不可用时回落默认）", label
     assert "var AUTO_LABEL = '%s';" % label in _js()
     hint = re.search(r'id="kernelHint">([^<]+)</p>', src).group(1)
-    assert "先识别图像类型" in hint
-    assert "按建议的检测模式分析" in hint
-    assert "识别不可用时回落" in hint
+    assert hint == "整批使用同一检测模式；选「自动」时按图像类型逐张选择。", hint
     assert "不确定这批图是什么类型时先用" not in src
     assert "自动（默认）" not in src
     # 进度区的短标签：既是 auto 的显示名，也不能退回旧文案
@@ -507,15 +505,13 @@ def test_css_fixed_columns_fit_content_width():
 
 
 # ------------------------------------------------------------------ 8 入口（跨文件）
-def test_cover_has_two_batch_entries():
-    """封面：nav 与 CTA 各一条 `href="/batch"`（共 ≥2）。"""
+def test_cover_has_single_batch_entry():
+    """2027-01-02：封面顶部不再有链接，批量送检只在下方 CTA 里出现一次。"""
     src = _src(COVER)
-    assert src.count('href="/batch"') >= 2
-    nav = src[src.index('<nav class="nav"') : src.index("</nav>")]
-    assert 'href="/batch"' in nav
+    assert src.count('href="/batch"') == 1
     cta = src[src.index('<div class="cta"') : src.index("</div>", src.index('<div class="cta"'))]
-    assert 'href="/batch"' in cta
-    assert "批量送检" in nav and "批量送检" in cta
+    assert 'href="/batch"' in cta and "批量送检" in cta
+    assert '<nav' not in src and "<header class=" in src
 
 
 def test_index_topbar_has_batch_link_and_nav_untouched():
@@ -548,7 +544,7 @@ def test_revamp_css_has_topbar_link_and_versions_align():
     tail = css[css.index(".rv-topbar__link") :]
     assert "@media (max-width: 860px)" in tail
     for page in (INDEX, REPORT):
-        assert 'revamp.css?v=20270101a' in _src(page), page.name
+        assert 'revamp.css?v=20270102c' in _src(page), page.name
         assert "revamp.css?v=20261231c" not in _src(page), page.name
     # report 只改版本号，不加额外交互
     assert 'href="/batch"' not in _src(REPORT)

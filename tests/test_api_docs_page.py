@@ -253,7 +253,9 @@ def test_asset_versions_match():
     src = _page()
     css_v = re.search(r'api_docs\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'api_docs\.js\?v=([^"]+)"', src).group(1)
-    assert css_v and js_v and css_v == js_v, (css_v, js_v)
+    assert css_v and js_v, (css_v, js_v)
+    # 2027-01-02：只改了顶栏样式（css），js 未动 → 两个版本号不再相等
+    assert css_v == "20270102a" and js_v == "20261231a", (css_v, js_v)
     assert re.search(r"<script[^>]+defer[^>]+api_docs\.js\?v=", src)
 
 
@@ -642,8 +644,11 @@ def test_console_entries_present():
     src = _page()
     assert src.count('href="/console"') >= 3, src.count('href="/console"')
 
-    nav = src[src.index('<nav class="nav"') : src.index("</nav>")]
-    assert re.search(r'<a class="nav__cta" href="/console">', nav)
+    # 2027-01-02：顶栏统一成「← 返回」，/console 入口只剩正文三处（hero / 价目 / 申请区）
+    header = src[src.index('<header class="rv-topbar">') : src.index("</header>")]
+    assert header.count("<a ") == 1
+    assert '<a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>' in header
+    assert 'class="nav"' not in src
 
     hero = src[src.index('id="top"') : src.index('id="scene"')]
     assert 'href="/console"' in hero

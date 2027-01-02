@@ -3,8 +3,8 @@
 
 守五件事：
 1. **自包含**：无外域资源、无站外链接、无框架字样、无 `<form>`、无内联脚本/样式；
-2. **体积与版本**：三件套不超预算、`verify.css?v=` == `verify.js?v=` == `20270102b`、脚本 `defer`；
-3. **结构**：5 区块 + 12 钩子 id 齐全、id 全页唯一、FAQ 恰 6 条只第 1 条 open、无障碍属性在位；
+2. **体积与版本**：三件套不超预算、`verify.css?v=` == `verify.js?v=` == `20270102c`、脚本 `defer`；
+3. **结构**：4 区块 + 12 钩子 id 齐全、id 全页唯一、FAQ 恰 6 条且默认全收起、无障碍属性在位；
 4. **文案逐字**：PRD §5 成稿逐条在位、§5.3 状态/错误句在 JS 源码、禁用词 0 命中；
 5. **纪律**：JS 无注入 API / 无浏览器存储 / 无系统对话框 / 纯 ES5 / 必需实现针；CSS 无越界写法。
 实现是「读文件 + 字符串/正则断言」，无浏览器依赖；路由用 `create_app().test_client()`。
@@ -51,30 +51,26 @@ INTERNAL_NAMES = ("dfst", "open_vmunet", "ai_generated", "ui_unet", "doc_unet",
 
 # PRD §5 成稿逐字（HTML 可见文本 + JS 源码；含 {} 占位符的按源码原样）
 COPY_STRINGS = (
-    # §5.1 首屏
+    # §5.1 首屏（2027-01-02：只留一句话副标题，能证明/不能证明的黄框已删）
     "存证核验 · 报告自证",
     "这份报告是不是系统出的，有没有被改过",
-    "输入报告编号，看本系统保存的存证记录；手里有 PDF 的话一并上传，系统会现算它的 SHA-256 与存证记录比对，给出「一致」或「不一致」。",
-    "能证明的：这份报告由本系统生成、编号对应得上、文件自本次计算那一刻起与存证记录一致。不能证明的：送检图片在送检前是否真实、报告结论本身对不对——核验只关文件，不判内容。",
+    "输入报告编号，核验报告是否由本系统出具、文件有没有被改动。",
     "输入报告编号",
-    "工作台 →",
     # §5.2 表单
     "01 / 输入",
     "输入报告编号（可选：上传报告 PDF）",
     "报告编号",
-    "形如 VL-20270102-153012-3efd03b4：VL- 前缀 + 8 位日期 + 6 位时间 + 8 位十六进制（送检原图指纹的前 8 位）；报告不含送检图指纹时，后 8 位是 noimg。可以直接粘贴整段含编号的文字，会自动提取第一处匹配。",
+    "可直接粘贴含编号的整段文字。",
     "报告 PDF（选填）",
     "点击选择你手里的报告 PDF",
-    "只比对文件：读进服务器内存算一次 SHA-256，不落盘、不归档。单个文件 ≤ 24MB。",
-    "未选择文件（只核对编号，不比对文件）",
+    "单个 PDF ≤ 24MB。",
+    "未选择文件",
     "已选：{name}（{size}）",
     "不比对文件",
     "核验",
-    "不上传 PDF 也能查：只核对编号是否存在，并列出存证信息。",
-    "报告编号是可以分享的：拿到编号的人只能看到本页列出的摘要（生成时间、送检文件名、原图 SHA-256、可疑度、风险档、证据解读、实际内核与报告文件的 SHA-256），看不到原图、证据图、下载链接，也看不到服务器上的存放路径。",
     # §5.3 状态 / 错误句
     "请填写报告编号。",
-    "没有识别到报告编号。编号应形如 VL-20270102-153012-3efd03b4（或后缀为 noimg）；可直接粘贴含编号的文字。",
+    "没有识别到报告编号，应形如 VL-20270102-153012-3efd03b4。",
     "只能上传 PDF 文件（.pdf）。",
     "这份 PDF 超过 24MB 上限，未上传。请压缩或换一份再试。",
     "你上传的文件是空的（0 字节）。",
@@ -83,21 +79,19 @@ COPY_STRINGS = (
     "核验请求失败：{reason}。请确认服务是否在运行，再试一次。",
     "核验失败：{msg}",
     "还没有核验结果。在上面的表单里输入报告编号，点「核验」。",
-    # §5.4 四态主结论
+    # §5.4 四态主结论（一句结论，不再「结论 + 再解释一遍」）
     "已找到该报告",
     "文件一致性：未上传比对",
-    "只核对了编号在本系统存在，并读出生成时保存的存证记录。要确认你手里这份 PDF 有没有被改过，请选择文件再核验一次。",
+    "只核对了编号，未比对文件。",
     "文件一致",
-    "你上传的 PDF 与存证记录里的这份报告逐字节相同（SHA-256 一致）。",
-    "这只能说明你手里的文件与生成时存证的那一份相同、此后没有被改过；它不说明报告结论本身为真。",
+    "文件与存证记录一致，自生成以来未被改动。",
     "文件不一致",
-    "你上传的 PDF 与存证记录里的这份报告 SHA-256 不同。",
-    "常见原因：这份 PDF 被重新生成、打印另存、压缩或编辑过；或者你传的不是这一份文件——先核对报告编号是否一致。",
+    "这份 PDF 与存证记录不一致：可能被重新生成、另存、压缩或编辑过，也可能传错了文件。",
     "未找到该编号的报告",
     "系统中没有编号为 {id} 的报告存证记录，也没有对应的报告文件。",
-    "请核对编号是否完整、有没有抄错（编号形如 VL-20270102-153012-3efd03b4，后 8 位也可能是 noimg）。也可能是这份报告不在这台服务器上：换过部署环境，或报告目录被清理过。",
-    # §5.4 提示条
-    "旧报告无存证记录：这份报告生成于存证记录上线之前，没有保存生成时的 SHA-256。下面的哈希是根据服务器现存文件现算的，比对基准也是这个现算值——只能说明你手里的文件与服务器现存文件是否相同，不能说明文件自生成起没有被改过。",
+    "请核对编号是否完整；也可能这份报告不在这台机器上。",
+    # §5.4 提示条（三条异常告警保留）
+    "旧报告无存证记录：以下为服务器现存文件的现算哈希，比对基准同为现算值。",
     "存证记录还在，但服务器上找不到这份报告的 PDF 文件（可能已被删除或移走）。比对以存证记录里的 SHA-256 为准。",
     "注意：服务器上存着的那份报告文件与存证记录不一致（文件可能被替换或损坏）。比对以存证记录里的 SHA-256 为准。",
     # §5.4 字段标签与取值
@@ -113,19 +107,7 @@ COPY_STRINGS = (
     "服务器现存文件的 SHA-256：",
     "你上传的 PDF 的 SHA-256：",
     "比对基准：服务器现存文件的现算值（旧报告无存证记录）。",
-    # §5.5 边界
-    "03 / 边界",
-    "能证明什么，不能证明什么",
-    "能证明的",
-    "编号对应的报告由本系统生成：服务器上保存着这份报告的存证记录与 PDF 文件。",
-    "你上传的 PDF 与存证的那一份逐字节相同（SHA-256 一致时）——它自生成以来没有被改过。",
-    "核验页显示的结论数值（可疑度、风险档、证据解读、实际内核）就是生成时写进存证记录的那一份——只读记录，不重算。",
-    "不能证明的",
-    "送检图片在被送检之前是否真实：哈希只证明文件自计算那一刻起没有变，证明不了图片是何时、由谁、用什么方式得到的。",
-    "结论对不对：可疑度与风险档是自动流程给出的辅助线索，最终认定需要人工复核。",
-    "你没上传文件时，无法判断你手里那份 PDF 有没有被改过。",
-    "核验只是一致性比对：没有人「认证」过这份报告，它也不替你判断报告内容的真假。",
-    # §5.6 FAQ
+    # §5.6 FAQ（原「03 边界」整节已删，kicker 顺延为 03）
     "存证记录里记了什么？",
     "生成这一份报告时，系统在同一目录下写了一份存证记录：报告编号、生成时间、送检文件名、送检原图的 SHA-256（无图的报告没有）、可疑度、风险档、证据解读的那一句结论、实际内核的中文显示名，以及报告 PDF 自身的 SHA-256 与字节数。核验时只是把这份记录读出来给你看，不会重新算结论。",
     "什么是「一致」？什么是「不一致」？",
@@ -139,7 +121,8 @@ COPY_STRINGS = (
     "核验是公开 API 吗？",
     "不是。核验页是本机站点的一个页面，核验接口只给本页用：不写入 API 说明页的接口清单，不占用 API 密钥的月度额度，也不在运行状态的自检清单里。",
     # §5.7 页脚与无脚本
-    "核验只做文件一致性比对，不判断图片内容与结论真假；结论为辅助线索，最终认定需人工复核。",
+    "03 / 常见问题",
+    "核验只比对文件，不判断图片内容与结论真假；结论为辅助线索，最终认定需人工复核。",
     "报告核验需要 JavaScript；输入、比对与结果都在浏览器里调用本机接口完成。",
 )
 
@@ -183,9 +166,9 @@ def test_verify_route_serves_page():
     assert resp.mimetype == "text/html"
     body = resp.get_data(as_text=True)
     assert "<title>VeriLens · 明鉴 — 报告核验</title>" in body
-    for needle in ("/static/revamp/verify.css?v=20270102b",
-                   "/static/revamp/verify.js?v=20270102b",
-                   "/static/revamp/revamp.css?v=20270101a",
+    for needle in ("/static/revamp/verify.css?v=20270102c",
+                   "/static/revamp/verify.js?v=20270102c",
+                   "/static/revamp/revamp.css?v=20270102c",
                    "/static/vendor/ak-ui.min.css"):
         assert needle in body, needle
     assert re.search(r"<script[^>]+defer[^>]+verify\.js\?v=", body)
@@ -203,9 +186,10 @@ def test_no_external_resources_or_offsite_links():
     for href in re.findall(r'<link[^>]+href="([^"]+)"', src):
         assert href.startswith("/static/"), href
     assert re.search(r'<script[^>]+src="/static/revamp/verify\.js\?v=', src)
-    for href in ('href="/workbench"', 'href="/batch"', 'href="/verify"',
-                 'href="/developers"', 'href="#lookup"'):
+    # 顶栏只剩回封面的「← 返回」；表单内的锚点按钮仍在
+    for href in ('href="/"', 'href="#lookup"'):
         assert href in src, href
+    assert 'href="/batch"' not in src and 'href="/developers"' not in src
     assert "<form" not in src
     assert "mailto:" not in src
     assert 'type="email"' not in src
@@ -221,7 +205,7 @@ def test_single_brand_image_only():
     src = _page()
     assert src.count("<img") == 1
     tag = re.search(r"<img\b[^>]*>", src).group(0)
-    assert 'alt=""' in tag and 'width="34"' in tag and 'height="34"' in tag
+    assert 'alt=""' in tag and 'width="46"' in tag and 'height="46"' in tag
     assert '/static/revamp/assets/mark_d1.svg' in tag
 
 
@@ -236,8 +220,8 @@ def test_asset_versions_align_and_revamp_js_not_loaded():
     src = _page()
     css_v = re.search(r'verify\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'verify\.js\?v=([^"]+)"', src).group(1)
-    assert css_v == js_v == "20270102b", (css_v, js_v)
-    assert "revamp.css?v=20270101a" in src
+    assert css_v == js_v == "20270102c", (css_v, js_v)
+    assert "revamp.css?v=20270102c" in src
     assert "revamp.js" not in src
     assert re.search(r"<script[^>]+defer[^>]+verify\.js\?v=", src)
 
@@ -267,8 +251,10 @@ def test_sections_present_and_ids_unique():
     ids = re.findall(r'\sid="([^"]+)"', src)
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     assert not dupes, dupes
-    for sec in ("top", "lookup", "result", "boundary", "faq"):
+    for sec in ("top", "lookup", "result", "faq"):
         assert sec in ids, sec
+    # 整节删掉的「03 边界」不许留残骸
+    assert "boundary" not in ids
 
 
 def test_hook_ids_present():
@@ -287,31 +273,34 @@ def test_noscript_and_workbench_link():
     assert 'href="/workbench"' in block and "工作台" in text
 
 
-def test_faq_exactly_six_details_only_first_open():
+def test_faq_exactly_six_details_none_open():
+    """6 条 FAQ；2027-01-02 起默认**全部收起**（默认展开的大段机制解释等于没删）。"""
     src = _page()
     tags = re.findall(r'<details\b[^>]*class="vf-faq__q"[^>]*>', src)
     assert len(tags) == 6, len(tags)
     opened = [t for t in tags if re.search(r"\bopen\b", t)]
-    assert len(opened) == 1
-    assert re.search(r"\bopen\b", tags[0])
+    assert opened == [], opened
 
 
-def test_hero_note_cta_and_h1():
+def test_hero_cta_and_h1():
     src = _page()
     hero = _slice(src, 'id="top"', "</section>")
-    assert 'role="note"' in hero
+    assert 'role="note"' not in hero, "能证明/不能证明的黄框必须已删"
     assert "<h1" in hero
     assert 'href="#lookup"' in hero and ">输入报告编号</a>" in hero
-    assert 'href="/workbench"' in hero and ">工作台 →</a>" in hero
+    assert 'href="/workbench"' not in hero and "工作台 →" not in hero
+    assert "能证明的" not in src and "不能证明的" not in src
 
 
-def test_topbar_nav_and_aria_current():
+def test_topbar_back_link_only():
+    """2027-01-02 全站统一：顶栏只有一个「← 返回」（回封面 /），不再有每页一套的导航。"""
     src = _page()
-    nav = _slice(src, '<nav class="vf-nav"', "</nav>")
-    for label in ("工作台", "批量送检", "存证核验", "API 说明"):
-        assert label in nav, label
-    assert '<a href="/verify" aria-current="page">存证核验</a>' in nav
-    assert "明鉴" in src and "报告核验" in src
+    header = _slice(src, '<header class="rv-topbar">', "</header>")
+    assert header.count("<a ") == 1 and header.count("</a>") == 1
+    assert '<a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>' in header
+    assert "<nav" not in header
+    assert "明鉴" in header and "报告核验" in header
+    assert "vf-nav" not in src
 
 
 def test_labels_roles_and_file_input_contract():
@@ -340,7 +329,7 @@ def test_copy_strings_all_present():
 def test_state_and_error_messages_in_js():
     js = _js()
     for msg in ("请填写报告编号。",
-                "没有识别到报告编号。编号应形如 VL-20270102-153012-3efd03b4（或后缀为 noimg）；可直接粘贴含编号的文字。",
+                "没有识别到报告编号，应形如 VL-20270102-153012-3efd03b4。",
                 "只能上传 PDF 文件（.pdf）。",
                 "这份 PDF 超过 24MB 上限，未上传。请压缩或换一份再试。",
                 "你上传的文件是空的（0 字节）。",
@@ -432,21 +421,18 @@ def test_css_mobile_and_sha_rules():
     assert "min-height:44px" in media
     assert "grid-template-columns:1fr" in media
     assert "overflow-wrap:anywhere" in media
-    assert ".vf-bound{grid-template-columns:1fr}" in media
     assert "word-break:break-all" in css
     assert ".vf-sha" in css
 
 
 # ------------------------------------------------------------------ 入口（跨文件）
-def test_cover_has_two_verify_entries():
+def test_cover_has_no_verify_entry_but_report_links_verify():
+    """2027-01-02：封面只留 3 个入口（工作台 / 批量送检 / API 说明），不再列核验；核验从报告页进。"""
     src = COVER.read_text(encoding="utf-8")
-    nav = _slice(src, '<nav class="nav">', "</nav>")
+    assert 'href="/verify"' not in src
     cta = _slice(src, '<div class="cta">', "</div>")
-    for block in (nav, cta):
-        assert block.count('href="/verify"') == 1, block
-        assert ">存证核验</a>" in block
-    assert 'href="/batch"' in nav and 'href="/batch"' in cta
-    assert src.count('href="/verify"') == 2
+    assert re.findall(r'href="([^"]+)"', cta) == ["/workbench", "/batch", "/developers"]
+    assert '<nav' not in src
 
 
 def test_report_has_footer_link_and_success_panel_link():
@@ -458,7 +444,7 @@ def test_report_has_footer_link_and_success_panel_link():
     assert "encodeURIComponent(info.report_id" in src
     assert ">核验这份报告</a>" in src
     assert 'href="/batch"' not in src
-    assert "revamp.css?v=20270101a" in src
+    assert "revamp.css?v=20270102c" in src
     assert "revamp.js?v=20261231c" in src
 
 

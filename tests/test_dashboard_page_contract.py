@@ -3,8 +3,8 @@
 
 守六件事：
 1. **自包含**：无外域资源 / 站外链接 / 框架字样 / `<form>` / `mailto:` / 内联脚本与样式；
-2. **体积与版本**：三件套不超预算、`dashboard.css?v=` == `dashboard.js?v=` == `20270102a`、`defer`；
-3. **结构**：8 区块 + 27 钩子 + `trendTotal` + 7 标题 id 齐全且全页唯一、无 `data-path`；
+2. **体积与版本**：三件套不超预算、`dashboard.css?v=` == `20270102a` / `dashboard.js?v=` == `20270102b`、`defer`；
+3. **结构**：7 区块 + 27 钩子 + `trendTotal` + 6 标题 id 齐全且全页唯一、无 `data-path`；
 4. **文案逐字**：PRD §5 成稿（HTML 可见文本 + JS 源码）、零态 / 加载 / 失败句、禁用词 0 命中；
 5. **纪律**：ES5、无注入 API、无浏览器存储、无系统对话框、无计时器、无 `X-API-Key`、无字面 `100%`；
    CSS 令牌 / `:focus-visible` / `[hidden]` / 两档断点 / 无 `outline:none`；
@@ -38,9 +38,9 @@ HTML_BUDGET = 28 * 1024
 CSS_BUDGET = 14 * 1024
 JS_BUDGET = 22 * 1024
 
-BLOCK_IDS = ("main", "top", "risk", "trend", "kernels", "status", "recent", "notes")
+BLOCK_IDS = ("main", "top", "risk", "trend", "kernels", "status", "recent")
 TITLE_IDS = ("dbTitle", "riskTitle", "trendTitle", "kernelsTitle", "statusTitle",
-             "recentTitle", "notesTitle")
+             "recentTitle")
 HOOK_IDS = (
     "dbRefresh", "dbStamp", "dbLive", "dbAlert", "dbKpis", "dbKpisEmpty",
     "riskBars", "riskBarsEmpty", "riskUnrated",
@@ -75,47 +75,28 @@ INTERNAL_NAMES = ("ui_unet", "doc_unet", "daily_image", "dfst", "open_vmunet",
 
 # ---------------------------------------------------------------- HTML 成稿（可见文本）
 COPY_HTML = (
-    # 顶栏与品牌
-    "明鉴", "运营看板", "工作台", "批量送检", "存证核验", "API 控制台", "API 说明",
+    # 顶栏与品牌（2027-01-02 全局统一：只有「← 返回」）
+    "明鉴", "运营看板", "← 返回",
     # §5.1 首屏
     "运营看板 · 本机快照",
     "一屏看清这台机器上跑了什么",
-    "把散在各页的数据汇总到一屏：档案与文件、风险档分布、近 14 天分析量、内核使用、待复核积压、"
-    "报告与存证记录、API 密钥本月用量、批量任务与最近操作。所有数字都从本机现有存储与日志现读，"
-    "不重算结论、不跑推理。",
-    "这是运营参考页：数字只反映这台机器当前保存的数据，不对外、不做承诺，也不替代各功能页与报告里的结论。",
-    "刷新", "工作台 →", "数据时点：—",
-    "页面打开时读一次快照；数据不会自动更新，点「刷新」重新读取。",
+    "档案、风险、趋势、待复核与接入状态，一屏看全。",
+    "刷新", "数据时点：—",
     "正在读取本机数据…", "读取中…",
-    # §5.3 风险
+    # §5.3 风险（口径长注已删，只留标题与图）
     "01 / 风险分布", "风险档分布",
-    "口径：按每个存证文件在档案里「最近一次分析」的风险档计数（五档：低、轻度、中、高、严重）；"
-    "同一文件重复分析只算最近一次。",
     # §5.4 趋势
     "02 / 分析量", "近 14 天分析量",
-    "口径：按日统计本机审计日志里 analyze 事件的条数（成功与失败都算）；日期取事件时间的本地日期。"
-    "审计日志单文件超过 2MB 会轮转、只保留当前文件，更早的记录不在本图内；本图只描述已发生的事，不外推趋势。",
     # §5.5 内核
     "03 / 内核使用", "内核使用分布",
-    "口径：按每个存证文件在档案里「最近一次分析」实际使用的内核计数；标签与报告、批量导出里的"
-    "「实际内核」同一套显示名。",
     # §5.6 状态卡
     "04 / 运行与接入", "运行与接入状态",
-    "口径：以下五块分别读自待复核队列、报告目录、密钥存储、批次记录与内核清单；任一块读不到只影响该卡。",
     "待复核", "报告与存证", "API 密钥", "批量送检", "内核就绪",
     "去工作台待复核 →", "去核验 →", "打开控制台 →", "打开批量送检 →", "查看运行状态 →",
     # §5.7 最近操作
     "05 / 最近操作", "最近操作",
-    "口径：最近 8 条审计事件（新→旧）。文件名只显示归档名的尾段（时间戳与指纹后缀），"
-    "不显示原始文件名、来源地址与详细参数。",
-    # §5.8 口径与边界 + 页脚
-    "口径与边界",
-    "数据只来自这台机器上已有的记录：档案里每个文件的最近一次分析、操作审计日志、待复核队列、"
-    "报告目录、密钥存储与批次记录；不联网、不跑推理、不重算任何结论。",
-    "风险档、内核使用按「每个文件最近一次分析」计数；近 14 天分析量按审计事件计数——两套口径不同，不可相加对比。",
-    "API 预估费用沿用控制台的套餐公式结果，只是示意、不是账单；内测阶段不收费。",
-    "看板只是一张只读快照：数字会随后续操作变化，需要最新数字请点「刷新」。",
-    "统计仅反映这台机器当前保存的数据；API 预估费用为示意值，不构成账单；风险档与分数是辅助线索，最终认定需人工复核。",
+    # §5.8 页脚
+    "统计仅反映本机当前数据；API 预估费用为示意，不构成账单。",
 )
 
 # ---------------------------------------------------------------- JS 源码里的文案（含动态句的固定片段）
@@ -137,8 +118,8 @@ COPY_JS = (
     " 至 ",
     " 天，含今天）",
     "区间：—",
-    "区间内共 ",
-    " 条 analyze 事件。",
+    " 天共 ",
+    " 次分析。",
     "另有 ",
     " 条未落档（不在五档内），不计入本图。",
     "案例",
@@ -177,9 +158,9 @@ COPY_JS = (
 ZERO_COPY = (
     "还没有可汇总的数据：分析、复核、报告或密钥用量产生后会在这里出现。",
     "还没有已记录风险档的分析：先在工作台分析一张图片，这里才会出现分布。",
-    "近 14 天没有 analyze 事件记录（审计日志可能尚未生成，或事件已随轮转移出）。",
-    "还没有带内核记录的分析：分析过图片后这里会按实际使用的内核计数。",
-    "还没有操作记录：上传、分析、复核或生成报告后，这里会列出最近 8 条。",
+    "近 14 天暂无分析记录。",
+    "暂无内核使用记录。",
+    "还没有操作记录。",
     "待复核队列为空。",
     "还没有生成过报告。",
     "还没有 API 密钥记录。",
@@ -233,9 +214,9 @@ def test_dashboard_route_serves_page():
     body = resp.get_data(as_text=True)
     assert "<title>VeriLens · 明鉴 — 运营看板</title>" in body
     for needle in ("/static/vendor/ak-ui.min.css",
-                   "/static/revamp/revamp.css?v=20270101a",
+                   "/static/revamp/revamp.css?v=20270102c",
                    "/static/revamp/dashboard.css?v=20270102a",
-                   "/static/revamp/dashboard.js?v=20270102a"):
+                   "/static/revamp/dashboard.js?v=20270102b"):
         assert needle in body, needle
     assert re.search(r'<script[^>]+defer[^>]+dashboard\.js\?v=', body)
     assert "<base" not in body
@@ -272,7 +253,7 @@ def test_single_brand_image_only():
     src = _page()
     assert src.count("<img") == 1
     tag = re.search(r"<img\b[^>]*>", src).group(0)
-    assert 'alt=""' in tag and 'width="34"' in tag and 'height="34"' in tag
+    assert 'alt=""' in tag and 'width="46"' in tag and 'height="46"' in tag
     assert "/static/revamp/assets/mark_d1.svg" in tag
 
 
@@ -288,8 +269,8 @@ def test_asset_versions_align_and_revamp_js_not_loaded():
     src = _page()
     css_v = re.search(r'dashboard\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'dashboard\.js\?v=([^"]+)"', src).group(1)
-    assert css_v == js_v == "20270102a", (css_v, js_v)
-    assert "revamp.css?v=20270101a" in src
+    assert css_v == "20270102a" and js_v == "20270102b", (css_v, js_v)
+    assert "revamp.css?v=20270102c" in src
     assert "revamp.js" not in src
     assert re.search(r"<script[^>]+defer[^>]+dashboard\.js\?v=", src)
 
@@ -328,7 +309,8 @@ def test_sections_and_ids_unique():
     for block in BLOCK_IDS:
         assert block in ids, block
     assert set(ids) <= REGISTERED_IDS, sorted(set(ids) - REGISTERED_IDS)
-    assert 'class="db-nav"' in src
+    # 2027-01-02 全局统一：看板顶栏不再有自己的导航条
+    assert "db-nav" not in src
 
 
 def test_hook_ids_present():
@@ -356,29 +338,31 @@ def test_noscript_and_workbench_link():
     assert 'href="/workbench"' in block and ">工作台</a>" in block
 
 
-def test_topbar_nav_five_links_no_self():
+def test_topbar_back_link_only():
+    """2027-01-02 全站统一：顶栏只有一个「← 返回」，回封面 `/`，不再有一套每页不同的导航。"""
     src = _page()
-    nav = _slice(src, '<nav class="db-nav"', "</nav>")
-    assert 'aria-label="站点导航"' in nav
-    hrefs = re.findall(r'href="([^"]+)"', nav)
-    assert hrefs == ["/workbench", "/batch", "/verify", "/console", "/developers"]
-    assert "/dashboard" not in nav
-    for label in ("工作台", "批量送检", "存证核验", "API 控制台", "API 说明"):
-        assert ">%s</a>" % label in nav, label
+    header = _slice(src, '<header class="rv-topbar">', "</header>")
+    assert header.count("<a ") == 1 and header.count("</a>") == 1
+    assert '<a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>' in header
+    assert "<nav" not in header
+    for gone in ("/workbench", "/batch", "/verify", "/console", "/developers"):
+        assert gone not in header, gone
 
 
 def test_hero_cta_and_roles():
+    """首屏只留一句话副标题 + 刷新 + 时间戳：黄条 note 与「工作台 →」入口都已删。"""
     src = _page()
     hero = _slice(src, 'id="top"', "</section>")
-    assert 'role="note"' in hero and "<h1" in hero
+    assert "<h1" in hero and 'role="note"' not in hero
     assert '<button type="button"' in hero and 'id="dbRefresh"' in hero
     assert ">刷新</button>" in hero
-    assert 'href="/workbench"' in hero and ">工作台 →</a>" in hero
+    assert 'href="/workbench"' not in hero and "工作台 →" not in hero
     assert 'id="dbAlert" role="alert"' in src
     live = re.search(r'<p[^>]*id="dbLive"[^>]*>', src).group(0)
     assert 'role="status"' in live and 'aria-live="polite"' in live
     assert '<span class="db-stamp" id="dbStamp">数据时点：—</span>' in src
-    assert "页面打开时读一次快照；数据不会自动更新，点「刷新」重新读取。" in src
+    assert "页面打开时读一次快照" not in src
+    assert "这是运营参考页" not in src
 
 
 def test_cards_static_titles_links_and_error_slots():
@@ -459,7 +443,7 @@ def test_js_required_tokens():
                    "textContent", "createElement", "正在读取本机数据…", "数据已更新（",
                    "刷新失败：", "读取看板数据失败：", "数据时点：",
                    "该数据暂不可用。可点「刷新」重试。", "读取中…", "区间：",
-                   "区间内共 ", "条 analyze 事件。", "另有 ",
+                   " 天共 ", " 次分析。", "另有 ",
                    " 条未落档（不在五档内），不计入本图。",
                    "Accept", "application/json", "addEventListener", "click",
                    "disabled", "firstChild", "removeChild", "appendChild"):
@@ -592,15 +576,14 @@ def test_css_responsive_breakpoints():
 
 
 # ------------------------------------------------------------------ 入口（跨文件）
-def test_cover_nav_has_dashboard():
+def test_cover_has_no_dashboard_link_but_workbench_reaches_it():
+    """2027-01-02：封面不再列看板；看板改由工作台顶栏的「看板」入口可达（见 test_site_chrome）。"""
     src = COVER.read_text(encoding="utf-8")
-    nav = _slice(src, '<nav class="nav">', "</nav>")
-    assert '<a href="/dashboard">运营看板</a>' in nav
-    assert nav.index('href="/verify"') < nav.index('href="/dashboard"')
-    assert src.count('href="/dashboard"') == 1
-    assert src.count('href="/verify"') == 2
-    assert src.count('href="/batch"') >= 2
+    assert 'href="/dashboard"' not in src
+    assert 'href="/verify"' not in src
+    assert 'href="/console"' not in src
     assert '<base href="/static/revamp/">' in src
+    assert '<nav' not in src
 
 
 def test_readme_sentences_present():
@@ -767,7 +750,7 @@ var need = [
   '低', '轻度', '中', '高', '严重', '17 条', '14 条', '8 条',
   '自然照片（深度模型）', '手机截图',
   '区间：2026-12-20 至 2027-01-02（14 天，含今天）',
-  '区间内共 13 条 analyze 事件。', '01-02', '2027-01-02 共 0 条',
+  '近 14 天共 13 次分析。', '01-02', '2027-01-02 共 0 条',
   '7 条', '严重 3 · 高 2 · 中 2', '已人工复核 0 条 · 已标失效 0 条',
   '10 份报告', '含存证记录 0 份 · 旧报告（无存证记录）10 份',
   '启用 0 · 已撤销 1', '本月已计分析 0 次（账期 2027-01）',
@@ -822,9 +805,9 @@ for (var i = 0; i < cases.length; i++) {
     expectIn(out, ERR);
   }
   // 只降级该块：其它块仍渲染出数字
-  var others = ['已就绪 7 / 7', '区间内共 13 条 analyze 事件。', '…_20270101_230021_cc3fc7de.png'];
+  var others = ['已就绪 7 / 7', '近 14 天共 13 次分析。', '…_20270101_230021_cc3fc7de.png'];
   if (cases[i][0] !== 'runtime') { expectIn(out, '已就绪 7 / 7'); }
-  if (cases[i][0] !== 'trend') { expectIn(out, '区间内共 13 条 analyze 事件。'); }
+  if (cases[i][0] !== 'trend') { expectIn(out, '近 14 天共 13 次分析。'); }
   if (cases[i][0] !== 'recent') { expectIn(out, '…_20270101_230021_cc3fc7de.png'); }
   if (cases[i][0] === 'api') {
     expectIn(textOf('cardApi'), '—');
@@ -870,11 +853,11 @@ expect(plainOf('dbKpisEmpty') === '还没有可汇总的数据：分析、复核
 expect(__nodes.dbKpisEmpty.hidden === false, 'dbKpisEmpty 应显示');
 expect(textOf('riskBarsEmpty').indexOf('还没有已记录风险档的分析：先在工作台分析一张图片，这里才会出现分布。') >= 0, '风险零态');
 expect(__nodes.riskBarsEmpty.hidden === false, 'riskBarsEmpty 应显示');
-expect(plainOf('trendBarsEmpty') === '近 14 天没有 analyze 事件记录（审计日志可能尚未生成，或事件已随轮转移出）。', '趋势零态');
+expect(plainOf('trendBarsEmpty') === '近 14 天暂无分析记录。', '趋势零态');
 expect(__nodes.trendBarsEmpty.hidden === false, 'trendBarsEmpty 应显示');
-expect(plainOf('kernelBarsEmpty') === '还没有带内核记录的分析：分析过图片后这里会按实际使用的内核计数。', '内核零态');
+expect(plainOf('kernelBarsEmpty') === '暂无内核使用记录。', '内核零态');
 expect(__nodes.kernelBarsEmpty.hidden === false, 'kernelBarsEmpty 应显示');
-expect(plainOf('recentEmpty') === '还没有操作记录：上传、分析、复核或生成报告后，这里会列出最近 8 条。', '最近操作零态');
+expect(plainOf('recentEmpty') === '还没有操作记录。', '最近操作零态');
 expect(__nodes.recentEmpty.hidden === false, 'recentEmpty 应显示');
 expect(plainOf('cardReview') === '待复核队列为空。', '待复核卡零态：' + plainOf('cardReview'));
 expect(plainOf('cardReports') === '还没有生成过报告。', '报告卡零态：' + plainOf('cardReports'));

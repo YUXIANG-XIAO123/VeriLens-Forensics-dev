@@ -136,9 +136,9 @@ def test_dashboard_route_serves_page(env):
     body = resp.get_data(as_text=True)
     assert PAGE_TITLE in body
     for needle in ("/static/vendor/ak-ui.min.css",
-                   "/static/revamp/revamp.css?v=20270101a",
+                   "/static/revamp/revamp.css?v=20270102c",
                    "/static/revamp/dashboard.css?v=20270102a",
-                   "/static/revamp/dashboard.js?v=20270102a"):
+                   "/static/revamp/dashboard.js?v=20270102b"):
         assert needle in body, needle
     assert "<base" not in body
     assert "no-store" in resp.headers.get("Cache-Control", "")
@@ -146,7 +146,7 @@ def test_dashboard_route_serves_page(env):
 
 def test_dashboard_page_has_no_inline_script_or_style(env):
     body = env.client.get("/dashboard").get_data(as_text=True)
-    assert "/static/revamp/dashboard.js?v=20270102a" in body
+    assert "/static/revamp/dashboard.js?v=20270102b" in body
     assert body.count("<script") == 1
     assert "<style" not in body
 

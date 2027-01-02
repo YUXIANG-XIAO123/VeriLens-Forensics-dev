@@ -4,7 +4,7 @@
 守五件事：
 1. **自包含**：无外域资源、无站外链接、无框架字样、无 CDN/字体；
 2. **体积与版本**：三份资产不超预算、`?v=` 两处相等且脚本 defer；
-3. **结构**：六个区块 id 齐全、FAQ 恰好 9 条且只有第 1 条 open、关键钩子 id 都在；
+3. **结构**：六个区块 id 齐全、FAQ 恰好 9 条且默认全收起、关键钩子 id 都在；
 4. **文案逐字**：PRD 的状态与错误句在位、上限数字与 `api_keys.MAX_ACTIVE_KEYS` 一致、
    套餐数字与 `/developers` 逐项一致、禁用词 0 命中；
 5. **JS 纪律**：不拼 HTML、不落客户端存储、明文不落盘、金额常量不写第二套。
@@ -50,7 +50,7 @@ FORBIDDEN = (
 COPY_STRINGS = (
     "密钥已创建，明文只显示这一次",
     "关闭、刷新或离开本页后无法再次查看",
-    "内测阶段：以下套餐额度仅用于功能验证与演示",
+    "内测阶段 · 不产生费用，不扣款，非最终报价",
     "请先选择套餐。",
     "请填写密钥名称（1–32 个字符）。",
     "已有同名的启用密钥，换个名称，或先撤销旧的。",
@@ -175,7 +175,7 @@ def test_asset_versions_match():
     css_v = re.search(r'console\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'console\.js\?v=([^"]+)"', src).group(1)
     assert css_v and js_v and css_v == js_v, (css_v, js_v)
-    assert css_v == "20270101a"
+    assert css_v == "20270102a"
     assert re.search(r"<script[^>]+defer[^>]+console\.js\?v=", src)
 
 
@@ -212,14 +212,13 @@ def test_section_ids_present_and_unique():
         assert slug in ids, slug
 
 
-def test_faq_has_nine_details_with_single_open():
-    """FAQ 恰好 9 条 `<details class="faq__q">`，且只有第 1 条 `open`。"""
+def test_faq_has_nine_details_none_open():
+    """FAQ 恰好 9 条 `<details class="faq__q">`；2027-01-02 起默认**全部收起**。"""
     src = _page()
     tags = re.findall(r'<details class="faq__q"[^>]*>', src)
     assert len(tags) == 9, len(tags)
     opened = [tag for tag in tags if re.search(r"\bopen\b", tag)]
-    assert len(opened) == 1, opened
-    assert re.search(r"\bopen\b", tags[0]), "只有第 1 条带 open"
+    assert opened == [], opened
 
 
 def test_noscript_fallback_is_present():
@@ -239,23 +238,30 @@ def test_js_hook_ids_all_present():
 
 
 def test_hero_note_and_ctas():
-    """首屏：内测提示条（role=note）＋ 主按钮 → #create ＋ 到 API 说明 / 工作台。"""
+    """首屏（2027-01-02 精简）：一句话副标题 + 一行灰色 meta（无黄框）＋ 唯一的「创建密钥」按钮。
+
+    - 黄框 `.ietp` 已删；「内测阶段」这句事实仍要看得见（改成一行小字 `.hero__meta`）——
+      内测不扣款 / 预估费用（示意）非账单的口径一句不少；
+    - CTA 只剩 `#create`：`API 说明 →`、`工作台 →` 两个入口已删（控制台可从 API 说明页的 CTA 进）。
+    """
     src = _page()
     hero = src[src.index('id="top"') : src.index('id="overview"')]
-    assert 'role="note"' in hero
+    assert "ietp" not in hero and "ietp" not in _css()
+    assert 'class="hero__meta"' in hero
+    assert "内测阶段 · 不产生费用，不扣款，非最终报价" in hero
     assert 'href="#create"' in hero
-    assert 'href="/developers"' in hero
-    assert 'href="/workbench"' in hero
-    assert "内测阶段：以下套餐额度仅用于功能验证与演示" in hero
+    assert 'href="/developers"' not in hero and 'href="/workbench"' not in hero
+    assert hero.count("<a ") == 1
 
 
-def test_nav_structure_and_cta():
-    """nav：品牌 + 三个链接（/、/workbench、/developers）＋ CTA 指向 #create。"""
+def test_topbar_back_link_only():
+    """2027-01-02 全站统一：顶栏与另外四页同一份 markup —— 品牌 + 唯一的「← 返回」（回封面 /）。"""
     src = _page()
-    nav = src[src.index('<header class="nav"') : src.index("</header>")]
-    for href in ('href="/"', 'href="/workbench"', 'href="/developers"'):
-        assert href in nav, href
-    assert re.search(r'<a class="nav__cta" href="#create">创建密钥</a>', nav)
+    header = src[src.index('<header class="rv-topbar">') : src.index("</header>")]
+    assert header.count("<a ") == 1 and header.count("</a>") == 1
+    assert '<a class="rv-topbar__back" href="/" aria-label="返回主页">← 返回</a>' in header
+    assert "mark_d1.svg" in header and "明鉴" in header and "API 控制台" in header
+    assert 'class="nav"' not in src and "nav__" not in src
 
 
 def test_quickstart_tabs_and_base_placeholder():
@@ -266,9 +272,11 @@ def test_quickstart_tabs_and_base_placeholder():
     assert src.count('data-copy-code') == 3
     assert src.count("__BASE__") >= 3
     assert "location.origin" in _js()
-    for note in ("把 <code>vlk_你的密钥</code> 换成创建时复制的那一串",
-                 "密钥只放请求头"):
+    for note in ("把 <code>vlk_你的密钥</code> 换成创建时复制的那一串，仅放在请求头；",
+                 "不要写进代码仓库或聊天记录"):
         assert note in src, note
+    # 2027-01-02：三条提醒合并成一条，且不再指仓库路径（只留 API 说明链接）
+    assert "<code>docs/API接入指南.md</code>" not in src
 
 
 def test_console_does_not_claim_public_api_number():
@@ -443,9 +451,11 @@ def test_delete_action_copy_is_present():
     """删除按钮 / 二态确认 / 结果提示的文案逐字在位（JS 或 HTML 均算）。"""
     blob = _combined_copy()
     for needle in ("删除", "确认删除", "删除中…", "删除失败：", "已删除：",
-                   "已撤销的记录可以删除", "删除后这条记录与它的当月用量一并移除、不可恢复",
+                   "删除后这条记录与它的当月用量一并移除、不可恢复",
                    "启用中的密钥需先撤销才能删除"):
         assert needle in blob, needle
+    # 列表下的 note 压成一句（删除语义保留在按钮/确认与 FAQ 里）
+    assert "密钥只保存哈希，明文只在创建时显示一次；启用中的密钥需先撤销才能删除。" in _page()
     # 既有「只存哈希 / 明文只显示一次」的说明不能被改没
     for keep in ("密钥只保存哈希", "关闭、刷新或离开本页后无法再次查看"):
         assert keep in blob, keep
