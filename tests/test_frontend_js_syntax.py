@@ -38,6 +38,8 @@ SCRIPTS = (
     "app/static/revamp/console.js",
     # 批量送检（/batch，2027-01 第二轮）：外链 JS，选图/提交/轮询/导出都在这里
     "app/static/revamp/batch.js",
+    # 报告存证核验（/verify，2027-01-02 第三轮）：外链 JS，输入/上传/结果渲染都在这里
+    "app/static/revamp/verify.js",
 )
 # 保底查找路径（本机 Node 可能不在 PATH 上）
 NODE_FALLBACKS = (r"F:\node\node.exe", r"C:\Program Files\nodejs\node.exe", "/usr/bin/node", "/usr/local/bin/node")

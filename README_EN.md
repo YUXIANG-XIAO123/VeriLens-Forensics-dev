@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
-  <img src="https://img.shields.io/badge/tests-882%20passed-1F883D" alt="882 tests passing">
+  <img src="https://img.shields.io/badge/tests-1037%20passed-1F883D" alt="1037 tests passing">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -154,7 +154,7 @@ Both launch scripts open the cover page (`/`) first; the workbench lives at `/wo
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                882 tests and fixtures
+tests/                1037 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```
@@ -179,6 +179,7 @@ scripts/              Launch and maintenance scripts
 - The workbench has a separate Batch page (`/batch`): up to 10 images per batch, ≤ 24MB per request, processed one at a time on the server (no parallel speed-up); per-image results match the single-image path, and no combined batch verdict is produced. Video, animated GIF, PDF and audio are not supported; the API (`/api/*`) remains single-image, synchronous
 - On the Batch page, `auto` guesses each image's type and follows the suggested detection mode (same as the workbench pre-selection). Each result row links to the report page, which recomputes with the default mode — rows submitted with an explicit kernel may therefore show a different score on the report page
 - Runs on Windows locally; no container image yet
+- Report verification page (/verify): looks up the attestation record by report ID and can compare an uploaded report PDF by SHA-256; it only shows that the file has not changed since hashing — not that the image content or the conclusion is true — and provides no HMAC or signature.
 
 ## Team
 

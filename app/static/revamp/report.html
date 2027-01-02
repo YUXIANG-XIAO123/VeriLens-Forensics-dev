@@ -75,7 +75,7 @@
 
   <div id="resultBox"></div>
 
-  <p class="rv-footer">本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。</p>
+  <p class="rv-footer">本报告由 VeriLens · 明鉴 自动化流程生成，结论供辅助参考，最终认定需人工复核。<a href="/verify">核验这份报告 →</a></p>
 </div>
 
 <!-- 2026-12-31（F04）：报告页此前没有任何灯箱标记 —— 三张证据图「看起来能点、点了没反应」。
@@ -171,7 +171,9 @@
         + '<div class="rv-actions"><a class="ak-button ak-button--action" style="text-decoration:none" href="'
         + RV.esc(url) + '" download>下载 PDF</a>'
         + '<a class="ak-button ak-button--outline" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="'
-        + RV.esc(url) + '?inline=1">在线阅读</a></div></section>');
+        + RV.esc(url) + '?inline=1">在线阅读</a>'
+        + '<a class="ak-button ak-button--outline" style="text-decoration:none;margin-left:8px" href="/verify?report_id='
+        + encodeURIComponent(info.report_id || "") + '">核验这份报告</a></div></section>');
       try {
         var a = document.createElement("a");
         a.href = url; a.download = info.filename || "";
