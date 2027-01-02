@@ -22,6 +22,10 @@
 
 <p align="center"><sub>A real screen recording, compressed to GIF: upload a sample image, confirm the detected image type, run the analysis, read the verdict in the general view, open the evidence reading, send the same file again, then switch to the pro view for the decision basis and the read-out panel</sub></p>
 
+![Recent build: API console creating a key and exporting usage](docs/assets/readme/console.gif)
+
+<p align="center"><sub>Recent build: the API console (<code>/console</code>) — create a key, see the one-time plaintext (masked on screen), put it away, watch the new row appear in the list with its usage bar, then export this month's usage as CSV (illustrative data, not a bill)</sub></p>
+
 ## What it is for
 
 The same screenshot, moved to another device or re-compressed, can flip a detector's verdict.
@@ -51,8 +55,14 @@ per-kernel readiness lights under the detection-mode selector. The pro view lays
 chain — fusion weights, per-channel scores, localization source, tunable read-out panel — with a
 runtime status and self-check panel on the right. Four tabs sit at the top of the workbench: upload,
 pending review, version compare, archive; the later three use stat bars, search and filter controls
-and thumbnail cards, with a lightbox on click. All screenshots are taken from the local build,
-using neutral WeChat wallet / Meituan demo samples without personal or platform billing details.
+and thumbnail cards, with a lightbox on click. The cover now keeps three entries only — workbench,
+Batch (`/batch`) and API docs (`/developers`) — and every feature page shares a "← Back" top bar.
+The workbench top bar leads to Batch, the operations dashboard, report verification and the report
+page; the API docs page leads to the API console (`/console`), and the report page to verification
+(`/verify`). Batch lives on its own page, not as a workbench tab. The four pages added in 2027-01 —
+`/dashboard`, `/console`, `/batch` and `/verify` — are shown in the next section. All screenshots
+are taken from the local build, using neutral WeChat wallet / Meituan demo samples without personal
+or platform billing details.
 
 <table>
 <tr>
@@ -97,6 +107,34 @@ using neutral WeChat wallet / Meituan demo samples without personal or platform 
 </tr>
 </table>
 
+## Recent builds (2027-01)
+
+The four pages added in 2027-01, captured from the same local build on an isolated instance.
+Samples come from `examples/demo` only; the key list shows prefixes only, and the one-time
+plaintext in the GIF is masked.
+
+<table>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/dashboard.jpg" width="100%" alt="Operations dashboard: cases, risk distribution and 14-day analysis volume">
+  <br><sub><b>Operations dashboard</b> · <code>/dashboard</code>: cases and analyzed files, risk distribution, 14-day trend, kernel usage, pending review, key usage, batch jobs and recent activity on one page; read-only over local data, API cost is indicative</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/batch.jpg" width="100%" alt="Batch screening: result table for four neutral samples with CSV export">
+  <br><sub><b>Batch screening</b> · <code>/batch</code>: 1–10 images per batch, processed one at a time on the server (no parallel speed-up); same per-image rules as the single path, medium and above queued for review, batch CSV export</sub>
+</td>
+</tr>
+<tr>
+<td width="50%">
+  <img src="docs/assets/readme/console.jpg" width="100%" alt="API console: monthly overview and key list">
+  <br><sub><b>API console</b> · <code>/console</code> (internal preview): create a key (plaintext shown once), prefix-only list, revoke and delete, monthly quota progress with indicative cost, export this month's usage as CSV (illustrative, not a bill)</sub>
+</td>
+<td width="50%">
+  <img src="docs/assets/readme/verify.jpg" width="100%" alt="Report verification: uploaded report PDF matches the SHA-256 record">
+  <br><sub><b>Report verification</b> · <code>/verify</code>: look up the attestation record by report ID and optionally upload the report PDF to compare SHA-256, returning match / mismatch; it only proves the file is unchanged since hashing, not that the image content is true</sub>
+</td>
+</tr>
+</table>
 
 ## Capability and limits
 
