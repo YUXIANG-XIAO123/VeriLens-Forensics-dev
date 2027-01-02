@@ -31,11 +31,13 @@ DOCS_PAGE = REVAMP / "api_docs.html"
 DOCS_CSS = REVAMP / "api_docs.css"
 
 # 体积预算（架构 §5.5；JS 由 22KB 调到 26KB：2027-01 增量新增「删除已撤销记录」
-# 的二态确认 + DELETE 请求 + 成功/失败回写，代码净增约 3KB，不是压缩放水 ——
-# 仍是 ES5 手写、无框架、无外链库）
+# 的二态确认 + DELETE 请求 + 成功/失败回写，代码净增约 3KB；再由 26KB 调到 32KB：
+# 2027-01-02 最后一轮新增「导出本月用量 CSV」——纯函数 buildUsageCsv（转义 + 防公式注入）
+# + Blob 下载 + 可用性同步，净增约 3.7KB。不是压缩放水 —— 仍是 ES5 手写、无框架、无外链库、
+# 无新依赖）
 HTML_BUDGET = 46 * 1024
 CSS_BUDGET = 20 * 1024
-JS_BUDGET = 26 * 1024
+JS_BUDGET = 32 * 1024
 
 # 禁用词（PRD §8 + 架构 §8.11）
 FORBIDDEN = (
@@ -77,6 +79,7 @@ HOOK_IDS = (
     "oncePanel", "onceTitle", "onceMeta", "onceSecret", "onceCopy", "onceMsg", "onceClose",
     "keysCount", "keysLive", "keysAlert", "actionMsg", "keysRetry", "keysEmpty", "keysWrap",
     "keysTable", "keysBody", "actionLive",
+    "exportCsv", "exportLive",
 )
 
 
@@ -175,7 +178,7 @@ def test_asset_versions_match():
     css_v = re.search(r'console\.css\?v=([^"]+)"', src).group(1)
     js_v = re.search(r'console\.js\?v=([^"]+)"', src).group(1)
     assert css_v and js_v and css_v == js_v, (css_v, js_v)
-    assert css_v == "20270102b"
+    assert css_v == "20270102c"
     assert re.search(r"<script[^>]+defer[^>]+console\.js\?v=", src)
 
 
@@ -588,6 +591,166 @@ for (var i = 0; i < cases.length; i++) {
   if (got !== want) { console.error('CASE ' + i + ' got: ' + got); process.exit(2); }
   if (got.indexOf('。。') >= 0) { console.error('DOUBLE FULL STOP: ' + got); process.exit(3); }
 }
+console.log('OK');
+"""
+    proc = subprocess.run([node], input=script, text=True, capture_output=True, timeout=60)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "OK" in proc.stdout
+
+
+# ------------------------------------------------------------------ 29..33 导出本月用量 CSV（2027-01-02 最后一轮）
+CSV_HEAD = ("账期,密钥名称,密钥前缀,套餐,状态,本月已计次数,本月额度,放行上限,"
+            "最近使用,预估费用（示意，非账单）")
+
+
+def test_export_toolbar_present_and_disabled_by_default():
+    """`#keys` 区块里有一行工具栏：导出按钮（默认 disabled）+ 播报位；文案与 title 逐字。"""
+    src = _page()
+    bar = src[src.index('<div class="keys__bar">'): src.index("</div>", src.index('<div class="keys__bar">'))]
+    assert 'id="exportCsv"' in bar
+    assert 'class="btn-ghost"' in bar and 'type="button"' in bar
+    assert ">导出本月用量 CSV</button>" in bar
+    assert " disabled" in bar, "没数据/没加载完时按钮必须默认禁用"
+    assert 'title="还没有可导出的密钥"' in bar
+    assert 'id="exportLive"' in bar
+    live = re.search(r'<span[^>]*id="exportLive"[^>]*>', bar).group(0)
+    assert 'role="status"' in live and 'aria-live="polite"' in live
+    # 位置：密钥区、#keysCount 之后、列表状态句之前
+    keys = src[src.index('id="keys"') : src.index('id="quickstart"')]
+    assert keys.index('id="keysCount"') < keys.index('class="keys__bar"') < keys.index('id="keysLive"')
+    # 不新增解释性长文案：工具栏里只有按钮 + 播报位，没有第二个 <p>
+    assert "<p" not in bar
+
+
+def test_export_css_toolbar_is_one_line_and_wraps_on_mobile():
+    """工具栏一行（按钮不截断文字）；≤860 竖排整宽、播放位居中，390 不溢出。"""
+    css = _css()
+    assert ".keys__bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;" in css
+    assert ".keys__bar .btn-ghost{white-space:nowrap}" in css
+    mobile = css[css.index("@media (max-width:860px)") :]
+    assert ".keys__bar{flex-direction:column;align-items:stretch;gap:8px}" in mobile
+    assert ".keys__bar .btn-ghost{width:100%;min-height:44px}" in mobile
+
+
+def test_export_js_has_bom_crlf_columns_and_download():
+    """JS 侧：BOM、CRLF、列名逐字、转义 + 防公式注入、Blob + createObjectURL + download、文件名。"""
+    js = _js()
+    for needle in ("var CSV_BOM = '\\uFEFF';", "var CSV_CRLF = '\\r\\n';",
+                   "var CSV_MIME = 'text/csv;charset=utf-8';",
+                   "function buildUsageCsv(keys, period)",
+                   "var CSV_FORMULA_HEAD = /^[=+\\-@\\t\\r]/;",
+                   'text.split(\'"\').join(\'""\')',
+                   "new Blob([CSV_BOM + text], { type: CSV_MIME })",
+                   "W.URL.createObjectURL(blob)", "a.download = filename",
+                   "verilens-用量-示意非账单-", "a.style.display = 'none'",
+                   "MSG.expDoneHead + fmtInt(count) + MSG.expDoneTail"):
+        assert needle in js, needle
+    for col in ("账期", "密钥名称", "密钥前缀", "套餐", "状态", "本月已计次数", "本月额度",
+                "放行上限", "最近使用", "预估费用（示意，非账单）"):
+        assert "'%s'" % col in js, col
+    # 播报句与按钮 title
+    assert "expDoneHead: '已导出：'" in js
+    assert "expDoneTail: ' 把密钥（示意数据，非账单）。'" in js
+    assert "expTitle: '导出当前列表与本月用量（示意，非账单）'" in js
+    # 不改后端：导出这一块不碰网络（整份 JS 里 fetch 只出现在 apiGet / apiPost / apiDelete）
+    export_block = _js_slice("var CSV_BOM", "function csvBlob(")
+    assert "fetch(" not in export_block and "XMLHttpRequest" not in export_block
+    assert "apiGet(" not in export_block and "apiPost(" not in export_block
+    assert js.count("fetch(") == 3, js.count("fetch(")
+
+
+def test_export_button_enable_condition_follows_keys():
+    """按钮可用性只看本地快照：已加载 + 非损坏 + keys 非空；三处同步（列表渲染 / 损坏 / 失败）。"""
+    js = _js()
+    can = _js_slice("function canExportCsv(", "function syncExportButton(")
+    assert "state.loaded" in can and "state.corrupt" in can
+    assert "state.keys.length > 0" in can
+    sync = _js_slice("function syncExportButton(", "function csvBlob(")
+    assert "btn.disabled = !ok" in sync
+    assert "MSG.expTitle" in sync and "MSG.expEmpty" in sync and "MSG.expCorrupt" in sync
+    # 渲染列表 / 损坏态 / 读取失败 三处都会重算按钮状态
+    assert "syncExportButton();" in _js_slice("function renderList(", "function focusAct(")
+    assert "syncExportButton();" in _js_slice("function setCorrupt(", "function loadFailed(")
+    assert "syncExportButton();" in _js_slice("function loadFailed(", "/* ── 8.")
+    # 入口接上
+    assert "safe('exportCsv', initExport);" in _js_slice("function boot(", "if (D.readyState")
+    # 点击时才判一次可用性（防止键盘 / 旧状态点出来空导出）
+    handler = _js_slice("function onExportCsv(", "function initExport(")
+    assert "if (!canExportCsv()) { syncExportButton(); return; }" in handler
+
+
+def test_node_build_usage_csv_rows_escaping_and_formula_guard():
+    """Node 真跑 `buildUsageCsv`：两行成表、转义、防公式注入、从未使用、金额两位、空列表、文件名。"""
+    import os
+    import shutil
+    import subprocess
+
+    node = None
+    for name in ("node", "node.exe"):
+        node = shutil.which(name)
+        if node:
+            break
+    if not node:
+        for cand in (r"F:/node/node.exe", r"C:/Program Files/nodejs/node.exe",
+                     "/usr/bin/node", "/usr/local/bin/node"):
+            if os.path.isfile(cand):
+                node = cand
+                break
+    if not node:
+        pytest.skip("本机没有 Node，跳过 CSV 构建可执行断言（结构断言已过）")
+
+    block = _js_slice("var CSV_BOM", "function csvBlob(")
+    script = "var MSG = { never: '从未使用' };\n" + block + r"""
+var HEAD = '""" + CSV_HEAD + r"""';
+function eq(got, want, tag) {
+  if (got !== want) { console.error(tag + ' got=' + JSON.stringify(got) + ' want=' + JSON.stringify(want)); process.exit(2); }
+}
+// ① 正常两行：一把启用（有用量）、一把已撤销（从未使用）
+var two = buildUsageCsv([
+  { name: '理赔审核', prefix: 'vlk_ab12cd34', plan_name: '团队版', state: 'active',
+    used: 12, quota: 5000, hard_cap: 10000, last_used_at: '2027-01-02 21:00:00', est_cost: 0.5 },
+  { name: '联调', prefix: 'vlk_ef56gh78', plan_name: '内测邀请', state: 'revoked',
+    used: 0, quota: 500, hard_cap: 500, last_used_at: null, est_cost: 0 }
+], '2027-01');
+var rows = two.split('\r\n');
+eq(rows[0], HEAD, 'HEADER');
+eq(rows[1], '2027-01,理赔审核,vlk_ab12cd34,团队版,启用,12,5000,10000,2027-01-02 21:00:00,0.50', 'ROW1');
+eq(rows[2], '2027-01,联调,vlk_ef56gh78,内测邀请,已撤销,0,500,500,从未使用,0.00', 'ROW2');
+eq(rows.length, 4, 'TAIL');            // 末行以 CRLF 收尾 → 最后一段是空串
+eq(rows[3], '', 'CRLF-END');
+eq(two.indexOf('\r\n'), two.indexOf('\n') - 1, 'CRLF');   // 换行是 CRLF 不是裸 LF
+
+// ② 转义：逗号 / 引号 / 换行 → 双引号包裹 + 引号翻倍
+var tricky = buildUsageCsv([{ name: '逗号,引号"与\n换行', prefix: 'vlk_x', plan_name: '团队版',
+  state: 'active', used: 1, quota: 5000, hard_cap: 10000, last_used_at: null,
+  est_cost: 1.005 }], '2027-01');
+eq(tricky.split('\r\n')[1],
+   '2027-01,"逗号,引号""与\n换行",vlk_x,团队版,启用,1,5000,10000,从未使用,1.00', 'ESCAPE');
+
+// ③ 防公式注入：= + - @ Tab CR 开头前置单引号（前置发生在加引号之前）
+eq(csvCell('=SUM(A1)'), "'=SUM(A1)", 'F-=');
+eq(csvCell('+1'), "'+1", 'F-+');
+eq(csvCell('-1'), "'-1", 'F--');
+eq(csvCell('@cmd'), "'@cmd", 'F-@');
+eq(csvCell('\tX'), "'\tX", 'F-TAB');
+eq(csvCell('\rX'), '"\'\rX"', 'F-CR');      // 以 CR 开头 → 先前置 '，再因含 CR 加引号
+eq(csvCell('正常'), '正常', 'F-OK');
+eq(csvCell(null), '', 'NULL');
+// 走整表也生效
+var evil = buildUsageCsv([{ name: '=1+1', prefix: 'vlk_e', plan_name: '@p', state: 'active',
+  used: 0, quota: 0, hard_cap: 500, last_used_at: null, est_cost: 1 }], '');
+eq(evil.split('\r\n')[1], "当月,'=1+1,vlk_e,'@p,启用,0,0,500,从未使用,1.00", 'EVIL');
+eq(evil.split('\r\n')[0], HEAD, 'EMPTY-PERIOD-HEAD');
+
+// ④ 空列表 / 缺字段：空列表只回表头一行；缺 hard_cap 回落 quota；金额两位小数
+eq(buildUsageCsv([], '2027-01'), HEAD + '\r\n', 'EMPTY-LIST');
+var sparse = buildUsageCsv([{ name: '只有名字' }], '2027-01');
+eq(sparse.split('\r\n')[1], '2027-01,只有名字,,,已撤销,0,0,0,从未使用,0.00', 'SPARSE');
+eq(buildUsageCsv(null, '2027-01'), HEAD + '\r\n', 'NULL-LIST');
+
+// ⑤ 文件名：含「用量」「示意非账单」与账期；空账期回落「当月」
+eq(csvFileName('2027-01'), 'verilens-用量-示意非账单-2027-01.csv', 'NAME');
+eq(csvFileName(''), 'verilens-用量-示意非账单-当月.csv', 'NAME-EMPTY');
 console.log('OK');
 """
     proc = subprocess.run([node], input=script, text=True, capture_output=True, timeout=60)

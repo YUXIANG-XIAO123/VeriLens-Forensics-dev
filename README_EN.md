@@ -10,7 +10,7 @@
   <a href="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml"><img src="https://github.com/YUXIANG-XIAO123/VeriLens-Forensics-dev/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/kernels-7-6E40C9" alt="7 kernels">
-  <img src="https://img.shields.io/badge/tests-1344%20passed-1F883D" alt="1344 tests passing">
+  <img src="https://img.shields.io/badge/tests-1349%20passed-1F883D" alt="1349 tests passing">
   <img src="https://img.shields.io/badge/status-public-2EA44F" alt="public">
 </p>
 
@@ -146,7 +146,7 @@ Open `http://127.0.0.1:5000`. The first analysis loads the weights: 20–25 s co
 
 Set `VERILENS_PYTHON` to pick a specific interpreter; otherwise the launch scripts use the active conda env, a repo-local `.venv`, then `python` on PATH.
 
-Both launch scripts open the cover page (`/`) first; the workbench lives at `/workbench`. The cover keeps three entries only: the workbench, `/batch` and `/developers` (API platform, internal preview; see also [docs/API接入指南.md](docs/API接入指南.md), Chinese). To issue an internal preview key yourself, open `/console` (API console, internal preview).
+Both launch scripts open the cover page (`/`) first; the workbench lives at `/workbench`. The cover keeps three entries only: the workbench, `/batch` and `/developers` (API platform, internal preview; see also [docs/API接入指南.md](docs/API接入指南.md), Chinese). To issue an internal preview key yourself, open `/console` (API console, internal preview); the console can also export this month's usage as CSV (illustrative, not a bill).
 
 ## Layout
 
@@ -154,7 +154,7 @@ Both launch scripts open the cover page (`/`) first; the workbench lives at `/wo
 app/                  Flask app, routes and service orchestration
 app/static/revamp/    Workbench front end (general / pro views)
 forensics/            Kernels, fusion, evidence reading
-tests/                1344 tests and fixtures
+tests/                1349 tests and fixtures
 docs/                 Acceptance records, evaluations, decisions
 scripts/              Launch and maintenance scripts
 ```

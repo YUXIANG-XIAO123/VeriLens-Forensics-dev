@@ -49,7 +49,12 @@ var MSG = {
   copyFail: '复制失败，请手动选中文本复制',
   revoked: '已撤销：这把密钥立即失效，后续调用返回 401。',
   deleted: '已删除：这条记录与它的当月用量已移除，不可恢复。',
-  never: '从未使用'
+  never: '从未使用',
+  expDoneHead: '已导出：',
+  expDoneTail: ' 把密钥（示意数据，非账单）。',
+  expTitle: '导出当前列表与本月用量（示意，非账单）',
+  expEmpty: '还没有可导出的密钥',
+  expCorrupt: '密钥存储不可用，暂时不能导出'
 };
 
 /* ── 复制：Clipboard API 优先，失败退回 textarea + execCommand ── */
@@ -495,6 +500,7 @@ function renderList() {
       ? ('共 ' + fmtInt(keys.length) + ' 把 · 启用 ' + fmtInt(activeCount) + ' 把')
       : '');
   }
+  syncExportButton();
 }
 function focusAct(keyId, act) {
   var btns = q('#keysBody button');
@@ -674,6 +680,7 @@ function setCorrupt() {
   }
   var retry = id('keysRetry');
   if (retry) { retry.hidden = false; }
+  syncExportButton();
 }
 function loadFailed(reason) {
   var why = stripEnd(reason) || '服务暂时不可用';
@@ -681,6 +688,94 @@ function loadFailed(reason) {
   txt(id('keysLive'), '密钥列表读取失败：' + why + '。请刷新重试；存储文件不会被改动。');
   var retry = id('keysRetry');
   if (retry) { retry.hidden = false; }
+  syncExportButton();
+}
+
+/* ── 7.5 导出本月用量 CSV（2027-01-02 最后一轮） ──
+   纯前端：把当前已载入的 key 列表与本月用量拼成 CSV（UTF-8 BOM + CRLF），Blob 下载。
+   不改后端、不请求接口、不拼 HTML；金额只做 toFixed(2) 展示，费率仍在后端。
+   转义与批量导出的 CSV 同口径：逗号/引号/换行/CR 用双引号包起来、引号翻倍；
+   以 = + - @ Tab CR 开头的字段前置单引号防表格公式注入。构建段可被测试原样提取单测。 */
+var CSV_BOM = '\uFEFF';
+var CSV_MIME = 'text/csv;charset=utf-8';
+var CSV_CRLF = '\r\n';
+var CSV_HEAD = ['账期', '密钥名称', '密钥前缀', '套餐', '状态', '本月已计次数',
+  '本月额度', '放行上限', '最近使用', '预估费用（示意，非账单）'].join(',');
+var CSV_NEED_QUOTE = /[",\r\n]/;
+var CSV_FORMULA_HEAD = /^[=+\-@\t\r]/;
+
+function csvCell(value) {
+  var text = (value === null || value === undefined) ? '' : String(value);
+  if (CSV_FORMULA_HEAD.test(text)) { text = "'" + text; }
+  if (CSV_NEED_QUOTE.test(text)) { text = '"' + text.split('"').join('""') + '"'; }
+  return text;
+}
+function csvStateLabel(stateName) {
+  return stateName === 'active' ? '启用' : '已撤销';
+}
+function buildUsageCsv(keys, period) {
+  var list = keys || [];
+  var label = String(period || '');
+  if (!label) { label = '当月'; }
+  var lines = [CSV_HEAD];
+  var i, item, quota, hard;
+  for (i = 0; i < list.length; i++) {
+    item = list[i] || {};
+    quota = Number(item.quota) || 0;
+    hard = Number(item.hard_cap) || quota;
+    lines.push([
+      csvCell(label),
+      csvCell(item.name || ''),
+      csvCell(item.prefix || ''),
+      csvCell(item.plan_name || ''),
+      csvCell(csvStateLabel(item.state)),
+      csvCell(Number(item.used) || 0),
+      csvCell(quota),
+      csvCell(hard),
+      csvCell(item.last_used_at ? String(item.last_used_at) : MSG.never),
+      csvCell((Number(item.est_cost) || 0).toFixed(2))
+    ].join(','));
+  }
+  return lines.join(CSV_CRLF) + CSV_CRLF;
+}
+function csvFileName(period) {
+  var label = String(period || '');
+  if (!label) { label = '当月'; }
+  return 'verilens-用量-示意非账单-' + label + '.csv';
+}
+function canExportCsv() {
+  return !!(state.loaded && !state.corrupt && state.keys && state.keys.length > 0);
+}
+function syncExportButton() {
+  var btn = id('exportCsv');
+  if (!btn) { return; }
+  var ok = canExportCsv();
+  btn.disabled = !ok;
+  btn.setAttribute('title', ok ? MSG.expTitle : (state.corrupt ? MSG.expCorrupt : MSG.expEmpty));
+}
+function csvBlob(text) {
+  return new Blob([CSV_BOM + text], { type: CSV_MIME });
+}
+function triggerDownload(blob, filename) {
+  var href = W.URL.createObjectURL(blob);
+  var a = D.createElement('a');
+  a.href = href;
+  a.download = filename;
+  a.style.display = 'none';
+  D.body.appendChild(a);
+  a.click();
+  D.body.removeChild(a);
+  setTimeout(function () { W.URL.revokeObjectURL(href); }, 1000);
+}
+function onExportCsv() {
+  if (!canExportCsv()) { syncExportButton(); return; }
+  var count = state.keys.length;
+  triggerDownload(csvBlob(buildUsageCsv(state.keys, state.period)), csvFileName(state.period));
+  txt(id('exportLive'), MSG.expDoneHead + fmtInt(count) + MSG.expDoneTail);
+}
+function initExport() {
+  on(id('exportCsv'), 'click', function () { safe('exportCsv', onExportCsv); });
+  syncExportButton();
 }
 
 /* ── 8. 拉取列表 + 概览（一次请求拿同一份快照） ── */
@@ -722,6 +817,7 @@ function boot() {
   safe('create', initCreate);
   safe('list', initList);
   safe('tabs', initTabs);
+  safe('exportCsv', initExport);
   safe('refresh', refreshAll);
 }
 if (D.readyState === 'loading') {

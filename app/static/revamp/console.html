@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VeriLens · API 控制台（内测）</title>
 <meta name="description" content="VeriLens 明鉴 API 控制台（内测）：自助签发内测 API 密钥，查看本月用量与预估费用（示意）。内测阶段只计量，不收费。">
-<link rel="stylesheet" href="/static/revamp/console.css?v=20270102b">
-<script defer src="/static/revamp/console.js?v=20270102b"></script>
+<link rel="stylesheet" href="/static/revamp/console.css?v=20270102c">
+<script defer src="/static/revamp/console.js?v=20270102c"></script>
 </head>
 <body>
 
@@ -142,6 +142,11 @@
   <p class="kick">03 / 密钥</p>
   <h2 class="sec__title" id="keysTitle">我的密钥</h2>
   <p class="lead" id="keysCount"></p>
+  </div>
+
+  <div class="keys__bar">
+  <button type="button" class="btn-ghost" id="exportCsv" disabled title="还没有可导出的密钥">导出本月用量 CSV</button>
+  <span class="live" id="exportLive" role="status" aria-live="polite"></span>
   </div>
 
   <p class="live" id="keysLive" role="status">正在读取密钥列表…</p>
