@@ -5,6 +5,8 @@
       GET /report        鉴定报告页（含送检原图、证据图、结论、下载 PDF）
       GET /console       API 控制台（内测）：创建/撤销/删除 API 密钥、看本月用量
       GET /batch         批量送检页（2027-01）：一次选 1–10 张，服务端排队逐张分析
+      GET /verify        报告存证核验页（2027-01-02 第三轮）：按编号读存证记录、可上传 PDF 比对
+      POST /verify/api/verify  页面自用核验接口（不是公开 API：不进 api[]、不计密钥额度）
 接口：POST /api/upload    multipart 字段 file，返回 SHA256 存证信息
       POST /api/analyze   上传（或指定已存证文件）→ 双通道分析 → 融合结论
       GET  /api/kernels   可用内核清单
@@ -46,6 +48,7 @@ from .routes.report import report_bp
 from .routes.review import review_bp
 from .routes.status import status_bp
 from .routes.upload import upload_bp
+from .routes.verify import verify_bp
 
 log = logging.getLogger(__name__)
 
@@ -133,6 +136,8 @@ def create_app() -> Flask:
     app.register_blueprint(console_bp)
     # 2027-01（第二轮）：批量送检（/batch 页面 + /api/batch/* 四个视图 / 三条路由规则）
     app.register_blueprint(batch_bp)
+    # 2027-01-02（第三轮）：报告存证核验（/verify 页面自用接口，不是公开 API）
+    app.register_blueprint(verify_bp)
 
     @app.route("/")
     def index():
@@ -159,6 +164,11 @@ def create_app() -> Flask:
     def batch_page():
         return send_from_directory(_REVAMP_DIR, "batch.html")
 
+    # 2027-01-02（第三轮）：报告存证核验页 —— 同法直出静态页；接口在 verify_bp（页面自用）
+    @app.route("/verify")
+    def verify_page():
+        return send_from_directory(_REVAMP_DIR, "verify.html")
+
     # 2026-11-26：直接访问 /api 时给说明页，不要抛 Flask 的裸 404
     @app.route("/api")
     def api_index():
@@ -172,8 +182,10 @@ def create_app() -> Flask:
     @app.errorhandler(404)
     def _not_found(err):
         # 接口路径按 JSON 返回，页面路径回到封面（避免出现英文 Not Found 页）
+        # 2027-01-02（R-A）：`/verify/api/*` 是页面自用的 JSON 接口，未知子路径同样返回 JSON 404
+        #   （否则会被 302 到 HTML 首页，前端 fetch 只跟到一页 HTML，无法给出可诊断提示）。
         path = request.path or ""
-        if path.startswith("/api/"):
+        if path.startswith("/api/") or path == "/verify/api" or path.startswith("/verify/api/"):
             return jsonify({"success": False, "message": "接口不存在：%s" % path}), 404
         # 静态资源与媒体文件保持 404，不要重定向（否则路径穿越测试会被转成 302）
         if path.startswith("/static/") or path.startswith("/media/"):

@@ -77,8 +77,15 @@ EXEMPT_BATCH_RULES = {
     "/api/batch/jobs/<job_id>",
     "/api/batch/jobs/<job_id>/export.csv",
 }
+# 2027-01-02（第三轮）：报告存证核验 —— 页面自用接口，**不是对外公开 API**：
+#   · 不进 `/developers` 的 22 条 data-path、不进 `/api/health` 的 api[]、不参与 api_keys.charge 计次；
+#   · 只服务 `/verify` 页面（接口路径以 `/verify/api/` 开头，不在 `/api/` 命名空间下）；
+#   · 带 `X-API-Key` 也走页面口令门禁（密钥对它无效）；未知 `/verify/api/*` 返回 JSON 404；
+#   · 恰好 1 条路由规则，与 EXEMPT_CONSOLE_RULES / EXEMPT_BATCH_RULES 同一体例。
+EXEMPT_VERIFY_RULES = {"/verify/api/verify"}
 PAGE_ROUTES = {
-    "/", "/batch", "/console", "/cover", "/developers", "/main", "/main/report", "/report", "/workbench",
+    "/", "/batch", "/console", "/cover", "/developers", "/main", "/main/report", "/report", "/verify",
+    "/workbench",
 }
 
 # 允许的唯一一条站外链接（lead 裁决 C-7）：只放行这一个前缀，多一条就失败
@@ -271,13 +278,14 @@ def test_documented_paths_are_real_routes():
     assert not unknown, "页面写了不存在的路由：%s" % unknown
 
     # 未被文档覆盖的路由只允许这几类：非接口路由（页面/静态/重定向）、
-    # 控制台管理接口与批量送检接口（显式豁免，见 EXEMPT_CONSOLE_RULES / EXEMPT_BATCH_RULES）、
+    # 控制台管理接口、批量送检接口与核验页面自用接口（显式豁免，见 EXEMPT_*_RULES）、
     # 查询串写法那一条
     undocumented = sorted(
         r for r in rules
         if r not in documented and r not in EXEMPT_RULES
         and r not in PAGE_ROUTES and r not in EXEMPT_CONSOLE_RULES
         and r not in EXEMPT_BATCH_RULES
+        and r not in EXEMPT_VERIFY_RULES
     )
     assert undocumented == ["/api/report/download"], (
         "除 GET /api/report/download?report_id=（查询串写法）外，真实路由都应被文档覆盖：%s" % undocumented
@@ -299,6 +307,31 @@ def test_batch_rules_are_exactly_three_and_real_routes():
     assert not any(p.startswith("/api/batch") for _, p in _page_endpoints(_page()))
     # 22 条 / 外链 1 条 / TOC 10 项 / health 清单 由既有用例继续守，此处只确认「豁免 ≠ 文档化」
     assert len(WHITELIST) == 22
+
+
+def test_verify_rules_are_exactly_one_and_real_routes():
+    """防放水（2027-01-02 第三轮）：核验豁免**恰好 1 条**、真实注册、且不在页面清单里。
+
+    核验接口只给 `/verify` 页面用，不是对外 API。这里同时确认 `EXEMPT_VERIFY_RULES`
+    没被顺手塞进别的路由（多一条 / 改名都红）、`/verify` 页面路由已被 `PAGE_ROUTES`
+    认领、`/developers` 里 0 条 `/verify` 的 data-path、`WHITELIST` 仍 22 条。
+    """
+    app = create_app()
+    rules = {r.rule for r in app.url_map.iter_rules()}
+    assert EXEMPT_VERIFY_RULES == {"/verify/api/verify"}  # 恰 1 条，集合相等
+    assert EXEMPT_VERIFY_RULES <= rules, sorted(EXEMPT_VERIFY_RULES - rules)
+    assert "/verify" in PAGE_ROUTES
+    documented = {p for _, p in _page_endpoints(_page())}
+    assert not any(p.startswith("/verify") for p in documented)  # 页面不新增 data-path
+    assert not ((EXEMPT_CONSOLE_RULES | EXEMPT_BATCH_RULES | EXEMPT_VERIFY_RULES) & documented)
+    assert len(WHITELIST) == 22
+
+
+def test_verify_api_not_documented_on_developers_page():
+    """核验接口不公开：`/developers` 页面源码与可见文本里都不出现 `/verify`。"""
+    src = _page()
+    assert "/verify/api" not in src and "/verify" not in src
+    assert "/verify/api/verify" not in _visible_text(src)
 
 
 # ------------------------------------------------------------------ 7..10 结构、渐进增强、复制、占位符
